@@ -128,7 +128,8 @@ acceptable for a staging build.
 - `payload/shadow/o3ksu_shadow.c` — module skeleton (builds against DDK kdir);
 - `payload/shadow/Makefile` — kbuild stub;
 - `payload/shadow/README.md` — build, config-slot offsets, open items;
-- loader/payload integration is TODO (see section 3).
+- payload loader integration: `payload/o3p.c` `o3_shadow_install()`
+  (`O3P_O1_SHADOW=1`, see section 9).
 
 ## 8. Licensing
 
@@ -136,3 +137,44 @@ The module is an original clean-room implementation (GPL-2.0). The design was
 derived from public KernelSU source and from black-box analysis of a community
 launcher's *behaviour* (issue #2 attachments); no third-party code is copied and
 no third-party binaries are redistributed.
+
+## 9. Payload loader integration (implemented, staging)
+
+`payload/o3p.c` now contains `o3_shadow_install()`:
+
+- runs only when `O3P_O1_SHADOW=1` and after a successful `ksu_load()`;
+- reads the shim from `O3P_SHADOW_KO` (default `/data/local/tmp/o3ksu_shadow.ko`);
+- relinks all UNDEF symbols of the shim to absolute kallsyms addresses (same
+  `kallsyms_patch()` path used for the KSU LKM);
+- resolves `sys_call_table`, `ksu_syscall_dispatcher`, `ksu_dispatcher_nr`,
+  `ksu_install_fd`, `ksu_patch_text`, `invoke_syscall`, `__arm64_sys_setresuid`,
+  `__tracepoint_sys_enter` in one kallsyms scan;
+- patches the shim's `o3_cfg` in place (ET_REL: file offset = section offset +
+  st_value) and `finit_module()`s it from a memfd;
+- target uid: `O3P_O1_SHADOW_UID`, else the first existing manager dir
+  (`me.weishu.kernelsu`, `com.sukisu.ultra`, `com.rifsxd.ksunext`).
+
+Required built-in LKM: the tiann v3.3.1 blob (`O3P_KSU_FORK=tiann`). Other
+forks have a different dispatcher / install_fd ABI; the loader prints
+`O3SHADOW_SYM_MISSING` or `O3SHADOW_LOAD rc<0` and the payload keeps running
+with rootd only.
+
+Artifacts built on 2026-11-08 (staging, never copy over the release blob):
+
+- `libo3p.so` (with the loader): 1,500,980 B, sha256
+  `f87be0516d8dfab2d1298583bf6ec9ef0332eec6cff24796e7e137572f518730`;
+  release v3.3.5 blob stays `fef5e065…`;
+- `o3ksu_shadow.ko`: 18,248 B, sha256
+  `366d8592c0a78b587b1df206e1f850e04a7225b3a156f592a8a60bf6f62467c4`.
+
+Hardware test (jinghu, after T1):
+
+1. push `o3ksu_shadow.ko` and the staging payload to `/data/local/tmp/`;
+2. `O3P_SELINUX_PROFILE=o1 O3P_KSU_FORK=tiann O3P_O1_SHADOW=1 \
+   O3P_SHADOW_KO=/data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3p_shadow`;
+3. expect `KSU_BLOB_OK`, `KSU_LOADER … missing=0`, `KSU_INSMOD_OUT:[rc=0]`,
+   `KSU_MODULE LIVE`, then `O3SHADOW_SYM got=8`, `O3SHADOW_LOAD rc=0`;
+4. `lsmod | grep -E 'kernelsu|o3ksu_shadow'`; `su -c id`; manager shows
+   LKM working. `getenforce` stays Enforcing only after the hide layer exists
+   (otherwise it may flip to Permissive — acceptable for staging);
+5. capture `dmesg | grep -E 'O3SHADOW|ksufd'` plus a clean-boot logcat.

@@ -65,6 +65,9 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
 | `O3P_CODEPATCH` | `1` | 旧 KernelSU init 补丁（`mov w0,#1`→`#0`）；v3 默认加载未修改模块。 |
 | `O3P_NOSEL` | `1` | 跳过 stage 0（SELinux）——仅调试。 |
 | `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。O1 profile 会自动设置：其 `sys_call_table` 在 EL2 hypervisor 下无法打补丁，因此 root 只由 `@o3p_rootd` 提供。 |
+| `O3P_O1_SHADOW` | `1` | O1 试验路径：内置 tiann v3.3.1 LKM 加载成功后，再加载 `o3ksu_shadow.ko` 影子表垫片，把 `invoke_syscall` 重定向到模块内的影子 syscall 表。App 默认不启用，需要 `O3P_SHADOW_KO`。 |
+| `O3P_SHADOW_KO` | 路径 | 影子表模块路径（默认 `/data/local/tmp/o3ksu_shadow.ko`）。 |
+| `O3P_O1_SHADOW_UID` | uid | KernelSU 管理器 uid（用于垫片的 task_work）；未设置时按已知管理器目录自动探测。 |
 | `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 248 符号表 + slide 重链接。 |
 | `O3P_KSU_FORK` | `tiann`/`next`/`sukisu` | 强制使用某个内置 LKM，而非按管理器选择。 |
 | `O3P_CUSTOM_KO` | 路径 | 加载用户自选的 `.ko`（v3.1），替代内置 blob。载荷先做基础校验（ELF64 AArch64 `ET_REL`、`.modinfo` 的 `name=kernelsu`、同一内核系列）；文件不可读、被拒绝或 `insmod` 失败时自动退回内置自适应 LKM。 |
@@ -97,7 +100,9 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
 - 二进制在 v3.3.5 中未变（`libo3p.so` 1,496,668 B，sha256 `fef5e065…`）；O1
-  改动仅在 App 侧 —— O1 profile 导出 `O3P_NOKSU=1`。O1 上内置 LKM 必须保持不
-  加载：tracepoint hook 一旦生效，其 dispatcher 槽仍是 `__arm64_sys_ni_syscall`，
+  改动仅在 App 侧 —— 发布的 O1 profile 导出 `O3P_NOKSU=1`。另有试验路径
+  `O3P_O1_SHADOW=1`（见 `docs/O1_KERNELSU_SHADOW.md`）：加载 tiann LKM 后再加载
+  影子 syscall 表垫片；在该方案通过真机验证前，O1 上内置 LKM 必须保持不加载：
+  tracepoint hook 一旦生效，其 dispatcher 槽仍是 `__arm64_sys_ni_syscall`，
   pid 1/zygote/uid 2000 的系统调用会在第二次运行后返回 `-ENOSYS` 直到重启；
   `@o3p_rootd` 仍提供 uid 0。见 `docs/TESTING_O1.md`。

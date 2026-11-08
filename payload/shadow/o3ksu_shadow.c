@@ -12,13 +12,12 @@
  * kprobe on invoke_syscall() to redirect dispatch through the shadow
  * table.  The real table is never written.
  *
- * The userspace loader patches `o3_cfg` in .data before finit_module()
- * (addresses from /proc/kallsyms, target manager uid, dispatcher slot).
- * See docs/O1_KERNELSU_SHADOW.md and payload/shadow/README.md.
+ * The userspace loader patches `o3_cfg` in .data before finit_module();
+ * see docs/O1_KERNELSU_SHADOW.md and payload/shadow/README.md.
  *
- * Skeleton status: invoke_syscall swap, tracepoint defuse/restore and the
- * manager setresuid -> ksu_install_fd path are implemented.  The
- * ksu_patch_text redirection and the SELinux hide layer are TODO.
+ * Skeleton status: invoke_syscall swap, tracepoint defuse/restore,
+ * ksu_patch_text -> shadow redirection and the manager setresuid ->
+ * ksu_install_fd path are implemented.  SELinux hide layer is TODO.
  */
 
 #include <linux/module.h>
@@ -32,28 +31,27 @@
 #include <asm/ptrace.h>
 
 #define O3_SHADOW_MAGIC    0x4f335348u /* "O3SH" */
-#define O3_SHADOW_VERSION  1u
+#define O3_SHADOW_VERSION  2u
 
 /* O1 sys_call_table: 469 entries (3752 bytes / 8). */
 #define O3_SHADOW_NR       469
 
-#define O3_KSU_INSTALL_FD_OFF       0x11500ul
-#define O3_KSU_INSTALL_FD_MAGIC     0x6fbb3035u
-#define O3_KSU_INSTALL_FD_MAGIC_OFF (O3_KSU_INSTALL_FD_OFF - 4)
+#define O3_KSU_INSTALL_FD_MAGIC 0x6fbb3035u
 
-/* Filled by the loader before finit_module(). */
+/* Filled by the loader before finit_module(). Keep in sync with README. */
 struct o3_shadow_cfg {
 	u32 magic;
 	u32 version;
 	u32 target_uid;
-	u32 dispatcher_slot;
+	u32 dispatcher_slot;	/* unused; slot is read from dispatcher_nr */
 	u32 flags;
 	u32 reserved;
 	u64 sys_call_table;
 	u64 dispatcher;
-	u64 ksu_base;
-	u64 ksu_patch_text;
-	u64 invoke_syscall;
+	u64 dispatcher_nr;	/* address of KSU's u32 ksu_dispatcher_nr */
+	u64 install_fd;		/* KSU ksu_install_fd address */
+	u64 ksu_patch_text;	/* optional, for shadow redirection */
+	u64 invoke_syscall;	/* optional, kprobe symbol fallback */
 	u64 setresuid;
 	u64 setprocattr;
 	u64 tracepoint_sys_enter;
@@ -79,7 +77,14 @@ static bool o3_kp_setresuid_ok;
 static struct callback_head o3_install_cb;
 static atomic_t o3_install_queued = ATOMIC_INIT(0);
 
-/* ---------- tracepoint defuse/restore ---------- */
+/* ---------- helpers ---------- */
+
+static u32 o3_read_u32(u64 addr)
+{
+	if (!addr)
+		return 0;
+	return READ_ONCE(*(volatile u32 *)(uintptr_t)addr);
+}
 
 static void o3_tp_write(void *funcs)
 {
@@ -95,23 +100,20 @@ static void o3_tp_restore(void)
 	}
 }
 
-/* ---------- KSU install fd ---------- */
-
 static int o3_call_install_fd(void)
 {
 	u32 magic;
 	int (*install_fd)(void);
 
-	if (!o3_cfg.ksu_base)
+	if (!o3_cfg.install_fd)
 		return -EINVAL;
-	magic = READ_ONCE(*(volatile u32 *)(o3_cfg.ksu_base +
-					    O3_KSU_INSTALL_FD_MAGIC_OFF));
+	magic = o3_read_u32(o3_cfg.install_fd - 4);
 	if (magic != O3_KSU_INSTALL_FD_MAGIC) {
 		pr_err("O3SHADOW: KSU magic mismatch %#x, skip install_fd\n",
 		       magic);
 		return -EINVAL;
 	}
-	install_fd = (int (*)(void))(o3_cfg.ksu_base + O3_KSU_INSTALL_FD_OFF);
+	install_fd = (int (*)(void))(uintptr_t)o3_cfg.install_fd;
 	pr_info("O3SHADOW: install fd -> %d\n", install_fd());
 	return 0;
 }
@@ -136,19 +138,28 @@ static int o3_invoke_pre(struct kprobe *p, struct pt_regs *regs)
 }
 
 /*
- * ksu_patch_text(addr, src, len, flags).  TODO: for len == 8 writes that
- * target sys_call_table[nr], redirect them into the shadow table instead
- * of letting KSU patch the read-only real page.  Log-only for now.
+ * ksu_patch_text(addr, src, len, flags): KSU patching sys_call_table[nr]
+ * would fail on O1; mirror the write into the shadow entry so dispatch
+ * still uses the new handler.  The real (read-only) page is untouched.
  */
 static int o3_patch_pre(struct kprobe *p, struct pt_regs *regs)
 {
 	unsigned long addr = regs->regs[0];
 	unsigned long src = regs->regs[1];
 	unsigned long len = regs->regs[2];
+	unsigned long tbl = (unsigned long)o3_cfg.sys_call_table;
+	unsigned long idx;
 
-	if (len == sizeof(unsigned long) && addr && src)
-		pr_info("O3SHADOW: ksu_patch_text %#lx len=%lu deferred\n",
-			addr, len);
+	if (len != sizeof(unsigned long) || !addr || !src || !tbl)
+		return 0;
+	if (addr < tbl || addr >= tbl + O3_SHADOW_NR * sizeof(unsigned long))
+		return 0;
+	if (addr & (sizeof(unsigned long) - 1))
+		return 0;
+	idx = (addr - tbl) / sizeof(unsigned long);
+	WRITE_ONCE(o3_shadow[idx], READ_ONCE(*(unsigned long *)(uintptr_t)src));
+	pr_info("O3SHADOW: patch %#lx -> shadow[%lu]=%#lx\n", addr, idx,
+		o3_shadow[idx]);
 	return 0;
 }
 
@@ -174,6 +185,7 @@ static int o3_setresuid_pre(struct kprobe *p, struct pt_regs *regs)
 static int __init o3_shadow_init(void)
 {
 	unsigned int i;
+	u32 slot;
 	int ret;
 
 	if (o3_cfg.magic != O3_SHADOW_MAGIC ||
@@ -181,18 +193,22 @@ static int __init o3_shadow_init(void)
 		pr_err("O3SHADOW: bad cfg magic/version\n");
 		return -EINVAL;
 	}
-	pr_info("O3SHADOW: init table=%#llx disp=%#llx slot=%u uid=%u\n",
-		o3_cfg.sys_call_table, o3_cfg.dispatcher,
-		o3_cfg.dispatcher_slot, o3_cfg.target_uid);
-
 	if (!o3_cfg.sys_call_table || !o3_cfg.dispatcher ||
-	    o3_cfg.dispatcher_slot >= O3_SHADOW_NR)
+	    !o3_cfg.dispatcher_nr || !o3_cfg.invoke_syscall)
+		return -EINVAL;
+
+	slot = o3_read_u32(o3_cfg.dispatcher_nr);
+	pr_info("O3SHADOW: init table=%#llx disp=%#llx slot=%u uid=%u\n",
+		o3_cfg.sys_call_table, o3_cfg.dispatcher, slot,
+		o3_cfg.target_uid);
+	if (!slot || slot >= O3_SHADOW_NR)
 		return -EINVAL;
 
 	/* 1. defuse KSU's sys_enter tracepoint while building the shadow. */
 	if (o3_cfg.tracepoint_sys_enter) {
-		o3_tp_funcs_slot = (void __rcu **)(o3_cfg.tracepoint_sys_enter +
-				offsetof(struct tracepoint, funcs));
+		o3_tp_funcs_slot = (void __rcu **)(uintptr_t)
+			(o3_cfg.tracepoint_sys_enter +
+			 offsetof(struct tracepoint, funcs));
 		o3_saved_tp_funcs = READ_ONCE(*o3_tp_funcs_slot);
 		pr_info("O3SHADOW: tracepoint funcs %#lx (defuse)\n",
 			(unsigned long)o3_saved_tp_funcs);
@@ -202,13 +218,13 @@ static int __init o3_shadow_init(void)
 	/* 2. copy real table; put dispatcher into the free slot. */
 	for (i = 0; i < O3_SHADOW_NR; i++)
 		o3_shadow[i] = READ_ONCE(
-			((const unsigned long *)o3_cfg.sys_call_table)[i]);
-	o3_shadow[o3_cfg.dispatcher_slot] = o3_cfg.dispatcher;
+			((const unsigned long *)(uintptr_t)o3_cfg.sys_call_table)[i]);
+	o3_shadow[slot] = o3_cfg.dispatcher;
 	WRITE_ONCE(o3_ready, true);
 
 	/* 3. redirect invoke_syscall() to the shadow table. */
 	o3_kp_invoke.pre_handler = o3_invoke_pre;
-	o3_kp_invoke.addr = (kprobe_opcode_t *)o3_cfg.invoke_syscall;
+	o3_kp_invoke.addr = (kprobe_opcode_t *)(uintptr_t)o3_cfg.invoke_syscall;
 	ret = register_kprobe(&o3_kp_invoke);
 	if (ret) {
 		pr_err("O3SHADOW: register invoke_syscall failed: %d\n", ret);
@@ -219,10 +235,11 @@ static int __init o3_shadow_init(void)
 	/* 4. dispatch works now: restore KSU's sys_enter hook. */
 	o3_tp_restore();
 
-	/* 5. log KSU's later patch_text attempts. */
+	/* 5. mirror KSU's later sys_call_table patches into the shadow. */
 	if (o3_cfg.ksu_patch_text) {
 		o3_kp_patch.pre_handler = o3_patch_pre;
-		o3_kp_patch.addr = (kprobe_opcode_t *)o3_cfg.ksu_patch_text;
+		o3_kp_patch.addr =
+			(kprobe_opcode_t *)(uintptr_t)o3_cfg.ksu_patch_text;
 		if (!register_kprobe(&o3_kp_patch))
 			o3_kp_patch_ok = true;
 		else
@@ -232,15 +249,15 @@ static int __init o3_shadow_init(void)
 	/* 6. manager setresuid -> ksu_install_fd. */
 	if (o3_cfg.setresuid) {
 		o3_kp_setresuid.pre_handler = o3_setresuid_pre;
-		o3_kp_setresuid.addr = (kprobe_opcode_t *)o3_cfg.setresuid;
+		o3_kp_setresuid.addr =
+			(kprobe_opcode_t *)(uintptr_t)o3_cfg.setresuid;
 		if (!register_kprobe(&o3_kp_setresuid))
 			o3_kp_setresuid_ok = true;
 		else
 			pr_warn("O3SHADOW: setresuid kprobe failed\n");
 	}
 
-	pr_info("O3SHADOW: ready slot=%u probes=%d\n",
-		o3_cfg.dispatcher_slot,
+	pr_info("O3SHADOW: ready slot=%u probes=%d\n", slot,
 		(int)o3_kp_invoke_ok + (int)o3_kp_patch_ok +
 		(int)o3_kp_setresuid_ok);
 	return 0;
@@ -269,4 +286,4 @@ module_exit(o3_shadow_exit);
 
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("o3root O1 shadow syscall table shim for KernelSU (skeleton)");
-MODULE_VERSION("0.1.0");
+MODULE_VERSION("0.2.0");

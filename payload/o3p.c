@@ -1149,6 +1149,132 @@ static int ksu_load(unsigned long long slide){
   return ksu_try_load(b,len,slide,"builtin");
 }
 
+/* ===== O1 shadow syscall-table shim loader (docs/O1_KERNELSU_SHADOW.md) =====
+ * The real sys_call_table page cannot be written from the KernelSU LKM on
+ * XRING O1.  The shim module (payload/shadow/o3ksu_shadow.ko) keeps a copy of
+ * the table in its own .bss, transplants the KSU dispatcher slot, defuses the
+ * sys_enter tracepoint while installing and kprobes invoke_syscall to
+ * redirect dispatch to the copy.  This loader resolves the addresses the
+ * shim needs, patches its `o3_cfg` in .data and finit_module()s it from a
+ * memfd right after the KSU LKM is live.
+ *
+ * Env:
+ *   O3P_O1_SHADOW=1        enable (requires a working slide)
+ *   O3P_SHADOW_KO=path     shim module (default /data/local/tmp/o3ksu_shadow.ko)
+ *   O3P_O1_SHADOW_UID=uid  KernelSU manager uid (else auto-detect)
+ */
+#define O3_SHADOW_MAGIC 0x4f335348u /* "O3SH" */
+struct o3_shadow_cfg {
+  unsigned int  magic, version, target_uid, dispatcher_slot, flags, reserved;
+  unsigned long long sys_call_table, dispatcher, dispatcher_nr, install_fd,
+                     ksu_patch_text, invoke_syscall, setresuid, setprocattr,
+                     tracepoint_sys_enter;
+};
+
+static int ksym_lookup(const char *const *names, unsigned long long *out, int n){
+  int i; for(i=0;i<n;i++) out[i]=0;
+  int old=kptr_get(); if(old<0)return 0;
+  if(old!=0 && kptr_set(0))return 0;
+  FILE *f=fopen("/proc/kallsyms","r");
+  if(!f){ if(old!=0)kptr_set(old); return 0; }
+  char line[512], nm[192]; unsigned long long a; char t; int found=0;
+  while(fgets(line,sizeof line,f)){
+    if(sscanf(line,"%llx %c %191s",&a,&t,nm)!=3||!a)continue;
+    for(i=0;i<n;i++) if(!out[i]&&!strcmp(nm,names[i])){ out[i]=a; found++; break; }
+    if(found==n)break;
+  }
+  fclose(f); if(old!=0)kptr_set(old);
+  return found;
+}
+static unsigned int o3_shadow_uid(void){
+  const char *e=getenv("O3P_O1_SHADOW_UID");
+  if(e&&*e){ unsigned long v=strtoul(e,0,10); if(v)return (unsigned int)v; }
+  static const char *const p[]={
+    "/data/data/me.weishu.kernelsu","/data/user/0/me.weishu.kernelsu",
+    "/data/data/com.sukisu.ultra","/data/user/0/com.sukisu.ultra",
+    "/data/data/com.rifsxd.ksunext","/data/user/0/com.rifsxd.ksunext"};
+  unsigned i; for(i=0;i<sizeof(p)/sizeof(p[0]);i++){ struct stat st; if(stat(p[i],&st)==0&&st.st_uid)return (unsigned int)st.st_uid; }
+  return 0;
+}
+/* Patch the shim's o3_cfg symbol in place (ET_REL: file offset = sh_offset + st_value). */
+static int o3_shadow_write_cfg(unsigned char *d,size_t len,const struct o3_shadow_cfg *cfg){
+  if(len<64||d[0]!=0x7f)return -1;
+  unsigned long long shoff; unsigned short shentsize=0,shnum=0;
+  memcpy(&shoff,d+0x28,8); memcpy(&shentsize,d+0x3a,2); memcpy(&shnum,d+0x3c,2);
+  if(shentsize<64||shnum==0||shnum>512)return -2;
+  if(shoff+(unsigned long long)shentsize*shnum>len)return -3;
+  int i,k;
+  for(i=0;i<(int)shnum;i++){
+    unsigned char *sh=d+shoff+(size_t)i*shentsize; unsigned int type=0;
+    memcpy(&type,sh+4,4); if(type!=2)continue;
+    unsigned long long soff=0,ssize=0,entsize=24; unsigned int link=0;
+    memcpy(&soff,sh+0x18,8); memcpy(&ssize,sh+0x20,8); memcpy(&link,sh+0x28,4); memcpy(&entsize,sh+0x38,8);
+    if(entsize<24||link>=shnum||soff+ssize>len)continue;
+    unsigned char *shr=d+shoff+(size_t)link*shentsize; unsigned long long stoff=0,stsize=0;
+    memcpy(&stoff,shr+0x18,8); memcpy(&stsize,shr+0x20,8);
+    if(stoff+stsize>len)continue;
+    const char *str=(const char*)(d+stoff);
+    int cnt=(int)(ssize/entsize);
+    for(k=0;k<cnt;k++){
+      unsigned char *sy=d+soff+(size_t)k*entsize; unsigned int no=0; unsigned short shndx=0;
+      memcpy(&no,sy,4); memcpy(&shndx,sy+6,2);
+      if(shndx==0||shndx>=shnum||no==0||no>=stsize)continue;
+      if(strcmp(str+no,"o3_cfg"))continue;
+      unsigned char *tsh=d+shoff+(size_t)shndx*shentsize; unsigned long long toff=0,tsize=0,addr=0;
+      memcpy(&toff,tsh+0x18,8); memcpy(&tsize,tsh+0x20,8); memcpy(&addr,sy+8,8);
+      if(addr+sizeof(*cfg)>tsize||toff+addr+sizeof(*cfg)>len)return -5;
+      memcpy(d+toff+addr,cfg,sizeof(*cfg));
+      return 0;
+    }
+  }
+  return -6;
+}
+static int o3_finit_buf(unsigned char *b,size_t len,const char *name){
+#ifndef SYS_memfd_create
+#define SYS_memfd_create __NR_memfd_create
+#endif
+#ifndef SYS_finit_module
+#define SYS_finit_module __NR_finit_module
+#endif
+  int fd=(int)syscall(SYS_memfd_create,name,0);
+  if(fd<0)return -errno;
+  size_t off=0;
+  while(off<len){ ssize_t w=write(fd,b+off,len-off); if(w<=0){int e=errno;close(fd);return -e;} off+=(size_t)w; }
+  if(lseek(fd,0,SEEK_SET)!=0){int e=errno;close(fd);return -e;}
+  int rc=(int)syscall(SYS_finit_module,fd,"",0);
+  {int e=errno; close(fd); if(rc<0)return -e;}
+  return 0;
+}
+static int o3_shadow_install(void){
+  stage_note("O3SHADOW_BEGIN");
+  const char *path=getenv("O3P_SHADOW_KO");
+  if(!path||!*path)path="/data/local/tmp/o3ksu_shadow.ko";
+  size_t len=0; unsigned char *b=ko_read_file(path,&len);
+  if(!b){ printf("O3SHADOW_KO_MISSING path=%s",path); putchar(10); fflush(stdout); stage_note("O3SHADOW_KO_MISSING"); return -1; }
+  int found=0,missing=0; int rr=kallsyms_patch(b,len,&found,&missing);
+  if(rr!=0||missing>0){
+    printf("O3SHADOW_RELINK rr=%d found=%d missing=%d",rr,found,missing); putchar(10); fflush(stdout);
+    free(b); stage_note("O3SHADOW_RELINK_FAIL"); return -1;
+  }
+  static const char *const names[8]={"sys_call_table","ksu_syscall_dispatcher","ksu_dispatcher_nr",
+    "ksu_install_fd","ksu_patch_text","invoke_syscall","__arm64_sys_setresuid","__tracepoint_sys_enter"};
+  unsigned long long a[8]; int got=ksym_lookup(names,a,8);
+  struct o3_shadow_cfg cfg; memset(&cfg,0,sizeof cfg);
+  cfg.magic=O3_SHADOW_MAGIC; cfg.version=2u; cfg.target_uid=o3_shadow_uid();
+  cfg.sys_call_table=a[0]; cfg.dispatcher=a[1]; cfg.dispatcher_nr=a[2]; cfg.install_fd=a[3];
+  cfg.ksu_patch_text=a[4]; cfg.invoke_syscall=a[5]; cfg.setresuid=a[6]; cfg.tracepoint_sys_enter=a[7];
+  printf("O3SHADOW_SYM got=%d uid=%u table=0x%llx disp=0x%llx nr=0x%llx fd=0x%llx patch=0x%llx inv=0x%llx suid=0x%llx tp=0x%llx",
+    got,cfg.target_uid,a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7]); putchar(10); fflush(stdout);
+  if(!a[0]||!a[1]||!a[2]||!a[3]||!a[4]||!a[5]){ free(b); stage_note("O3SHADOW_SYM_MISSING"); return -1; }
+  int cr=o3_shadow_write_cfg(b,len,&cfg);
+  if(cr){ printf("O3SHADOW_CFG_FAIL rc=%d",cr); putchar(10); fflush(stdout); free(b); stage_note("O3SHADOW_CFG_FAIL"); return -1; }
+  int rc=o3_finit_buf(b,len,"o3ksu_shadow");
+  free(b);
+  printf("O3SHADOW_LOAD rc=%d target_uid=%u",rc,cfg.target_uid); putchar(10); fflush(stdout);
+  { char m[128]; snprintf(m,sizeof m,"O3SHADOW_LOAD rc=%d",rc); stage_note(m); }
+  return rc;
+}
+
 static void armed_tail(pid_t pid){
  printf("UIDNOW uid=%d euid=%d gid=%d\n",(int)getuid(),(int)geteuid(),(int)getgid());
  {struct __user_cap_header_struct hh;struct __user_cap_data_struct dd[2];memset(dd,0,sizeof dd);hh.version=_LINUX_CAPABILITY_VERSION_3;hh.pid=0;
@@ -1157,7 +1283,7 @@ static void armed_tail(pid_t pid){
  if(g_armed){
   root_proof();
   stage_note("ROOT_OK");
-  if(g_un){ if(!getenv("O3P_NOKSU")) ksu_load(g_un-INIT_USER_NS_STATIC); } else { printf("KSU_SKIP no_slide\n");fflush(stdout); }
+  if(g_un){ if(!getenv("O3P_NOKSU")){ int krc=ksu_load(g_un-INIT_USER_NS_STATIC); if(krc==0&&getenv("O3P_O1_SHADOW")) o3_shadow_install(); } } else { printf("KSU_SKIP no_slide\n");fflush(stdout); }
   if(access("/data/local/tmp/o3p_post.sh",F_OK)==0){run_sh("sh /data/local/tmp/o3p_post.sh","/data/local/tmp/o3p_post.out",25000);read_file_print("/data/local/tmp/o3p_post.out","POSTOUT");}
   rootd_start();rootd_cmd("id; echo ---; getenforce");
  }
