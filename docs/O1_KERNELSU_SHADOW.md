@@ -178,3 +178,23 @@ Hardware test (jinghu, after T1):
    LKM working. `getenforce` stays Enforcing only after the hide layer exists
    (otherwise it may flip to Permissive — acceptable for staging);
 5. capture `dmesg | grep -E 'O3SHADOW|ksufd'` plus a clean-boot logcat.
+
+### v2 loader (2026-11-09)
+
+The loader is now two-phase and fail-safe:
+
+- `o3_shadow_prepare()` runs **before** the KSU LKM is loaded: reads the shim,
+  relinks its UNDEF symbols and resolves `sys_call_table`, `invoke_syscall`,
+  `__arm64_sys_setresuid`, `__tracepoint_sys_enter`;
+- `o3_shadow_install()` runs **after** `KSU_MODULE LIVE`: one kallsyms scan for
+  `ksu_syscall_dispatcher`, `ksu_dispatcher_nr`, `ksu_install_fd`,
+  `ksu_patch_text`, then patches `o3_cfg`, `finit_module()`s the shim and writes
+  `/data/local/tmp/o3shadow_report.txt` (modules/enforce/uptime);
+- if the shim fails to load, `o3_ksu_rollback()` calls
+  `delete_module("kernelsu")` so the KSU sys_enter tracepoint is unregistered and
+  the device cannot get stuck in `-ENOSYS`.
+
+Markers: `O3SHADOW_PREP`, `O3SHADOW_SYM`, `O3SHADOW_LOAD`, `O3SHADOW_ROLLBACK`.
+Staging payload `libo3p-o1shadow.so` = 1,503,156 B sha256
+`f117674f0fe91ff94db53a7253eb57173cb1dd0c4bde0276b479740c7a5d133e` (same
+`o3ksu_shadow.ko` 366d8592…).

@@ -89,9 +89,17 @@ Module exit unregisters the probes and restores the saved tracepoint funcs.
   (`O3P_KSU_FORK=tiann`) because the symbol/dispatcher/install_fd ABI is
   version-specific; `O3P_NO_KSU`/`O3P_NOKSU` remain supported fallbacks.
 
-Loader markers: `O3SHADOW_BEGIN`, `O3SHADOW_SYM got=…`,
-`O3SHADOW_LOAD rc=…`; failures: `O3SHADOW_KO_MISSING`,
-`O3SHADOW_RELINK_FAIL`, `O3SHADOW_SYM_MISSING`, `O3SHADOW_CFG_FAIL`.
+v2 is two-phase: `o3_shadow_prepare()` (before KSU load) reads/relinks the shim
+and resolves the kernel symbols; `o3_shadow_install()` (after `KSU_MODULE LIVE`)
+does one kallsyms scan for the KSU symbols, patches `o3_cfg` and
+`finit_module()`s it. On failure `o3_ksu_rollback()` deletes the `kernelsu`
+module so its tracepoint cannot cause an `-ENOSYS` storm, and
+`/data/local/tmp/o3shadow_report.txt` captures modules/enforce/uptime.
+
+Loader markers: `O3SHADOW_PREP`, `O3SHADOW_BEGIN`, `O3SHADOW_SYM got=…`,
+`O3SHADOW_LOAD rc=…`, `O3SHADOW_ROLLBACK`; failures: `O3SHADOW_KO_MISSING`,
+`O3SHADOW_RELINK_FAIL`, `O3SHADOW_PREP_FAIL`, `O3SHADOW_SYM_MISSING`,
+`O3SHADOW_CFG_FAIL`.
 
 ## Open items / TODO
 
