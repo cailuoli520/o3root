@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security policy
-    url: https://github.com/zsw125/o3root/blob/main/SECURITY.md
+    url: https://gitlab.com/125-group1/o3rrrr/-/blob/main/SECURITY.md
     about: Report a vulnerability in this project privately via the Security tab.
   - name: Documentation
-    url: https://github.com/zsw125/o3root#readme
+    url: https://gitlab.com/125-group1/o3rrrr#readme
     about: Read the README, docs/ARCHITECTURE.md and docs/AGENT_HANDOFF.md first.
