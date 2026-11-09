@@ -8,8 +8,8 @@ preserved locally and in the mirrors below.
 
 | Location | Access | Notes |
 |---|---|---|
-| `https://gitlab.com/125-group1/o3rrrr` | private | primary mirror, 3 branches + all tags |
-| Codeberg `https://codeberg.org/zsw125/1` | backup | second mirror (pending upload) |
+| `https://gitlab.com/125-group1/o3rrrr` | private | primary mirror, 3 branches + 11 tags |
+| `https://codeberg.org/zsw125/1` | public (switch to private recommended) | second mirror, 3 branches + 11 tags |
 | Offline bundle | local | `o3root-all-2026-11-09.bundle` (3 branches, 11 tags) |
 
 Restore the repository from the bundle:
