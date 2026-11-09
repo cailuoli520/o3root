@@ -198,3 +198,28 @@ Markers: `O3SHADOW_PREP`, `O3SHADOW_SYM`, `O3SHADOW_LOAD`, `O3SHADOW_ROLLBACK`.
 Staging payload `libo3p-o1shadow.so` = 1,503,156 B sha256
 `f117674f0fe91ff94db53a7253eb57173cb1dd0c4bde0276b479740c7a5d133e` (same
 `o3ksu_shadow.ko` 366d8592…).
+
+### App staging APK (2026-11-09)
+
+The branch can also build a complete BETA APK so testers do not need adb:
+
+```sh
+cd app
+BETA=1 SHADOW=1 BETA_VERSION=3.3.6-o1-shadow-test BETA_CODE=27 \
+  PAYLOAD=<libo3p-o1shadow.so> SHADOW_KO=<o3ksu_shadow.ko> bash build.sh
+```
+
+The `SHADOW=1` build generates `BuildInfo.O1_SHADOW = true`, bundles
+`assets/o3ksu_shadow.ko`, and enables the O1 shadow branch in the app: the O1
+gate marks the profile active only for the analysed kernel string, the two
+confirmation dialogs describe the staging risks before anything runs, the app
+stages the shim to `/data/local/tmp/o3ksu_shadow.ko` and exports
+`O3P_SELINUX_PROFILE=o1 O3P_KSU_FORK=tiann O3P_O1_SHADOW=1 O3P_SHADOW_KO=…
+O3P_O1_SHADOW_UID=<manager uid>`. A tiann KernelSU manager is required (the app
+can install the bundled APK); custom `.ko` is disabled in this mode. The stable
+(v3.3.5) build is unaffected: `O1_SHADOW` is `false` in the tracked
+`BuildInfo.java`, and `SHADOW` defaults to `0`.
+
+Staging APK: `o3root2-v3.3.6-o1-shadow-test.apk` (14255700 B, sha256 `1c8deb8c188aca12220c20aa52d4623cf94dd791ffaca7486fb354178ce0da47`,
+versionCode 27). The `payload/shadow/o3ksu_shadow.ko` file is committed so the
+APK can be rebuilt without external artifacts.

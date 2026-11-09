@@ -25,6 +25,14 @@ PY=${PY:-python3}
 BETA=${BETA:-0}
 BETA_VERSION=${BETA_VERSION:-3.2.1-console}
 BETA_CODE=${BETA_CODE:-18}
+SHADOW=${SHADOW:-0}
+SHADOW_KO=${SHADOW_KO:-$PWD/../payload/shadow/o3ksu_shadow.ko}
+if [ "$SHADOW" = "1" ]; then
+  SHADOWBOOL=true
+  [ -f "$SHADOW_KO" ] || { echo "shadow ko not found: $SHADOW_KO" >&2; exit 2; }
+else
+  SHADOWBOOL=false
+fi
 PAYLOAD=${PAYLOAD:-$PWD/../payload/build/libo3p.so}
 D8_JAR=${D8_JAR:-$BUILD_TOOLS/lib/d8.jar}
 JBIN=${JAVA_HOME:+$JAVA_HOME/bin/}
@@ -38,7 +46,12 @@ ZIPALIGN=$(pick "$BUILD_TOOLS/zipalign")
 [ -f "$D8_JAR" ] || { echo "d8.jar not found: $D8_JAR" >&2; exit 2; }
 
 rm -rf build
-mkdir -p build/cp build/classes build/dex build/lib/arm64-v8a build/gen
+mkdir -p build/cp build/classes build/dex build/lib/arm64-v8a build/gen build/assets
+cp -r assets/. build/assets/
+if [ "$SHADOW" = "1" ]; then
+  cp "$SHADOW_KO" build/assets/o3ksu_shadow.ko
+  echo "shadow ko: $SHADOW_KO"
+fi
 cp "$ANDROID_JAR" build/cp/android.jar
 for a in api provider aidl shared; do cp "$SHIZUKU_JARS/$a-classes.jar" "build/cp/$a.jar"; done
 cp "$PAYLOAD" build/lib/arm64-v8a/libo3p.so
@@ -51,6 +64,7 @@ package o3.st.root1;
 
 final class BuildInfo {
     static final boolean CONSOLE = true;
+    static final boolean O1_SHADOW = $SHADOWBOOL;
     static final String VERSION = "$BETA_VERSION";
 }
 JAVA
@@ -96,7 +110,7 @@ fi
 
 "$AAPT2" compile --dir res -o build/res.zip
 "$AAPT2" link --manifest "$MANIFEST" -I build/cp/android.jar \
-  --min-sdk-version 31 --target-sdk-version 34 -o build/base.apk -A assets build/res.zip
+  --min-sdk-version 31 --target-sdk-version 34 -o build/base.apk -A build/assets build/res.zip
 
 BASE="$PWD/build" "$PY" - <<'PY'
 import zipfile, os

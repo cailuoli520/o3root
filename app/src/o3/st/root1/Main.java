@@ -85,6 +85,10 @@ public class Main extends Activity implements PayloadSink {
     private boolean o1Confirmed;
     private String o1DevName;
     private boolean o1Exact;
+    private boolean o1Shadow;
+    private boolean o1ShadowActive;
+    private byte[] shadowKoBytes;
+    private int o1ShadowUid;
 
     static final String EXPECT_FP =
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
@@ -117,6 +121,12 @@ public class Main extends Activity implements PayloadSink {
         applyWindowTheme();
         append("O3 Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
         append("payload=" + payloadPath);
+        if (BuildInfo.O1_SHADOW) {
+            o1Shadow = true;
+            shadowKoBytes = loadAsset("o3ksu_shadow.ko");
+            append("O1 shadow staging build" + (shadowKoBytes == null
+                    ? "（垫片资产缺失！）" : "（垫片 " + shadowKoBytes.length + " B）"));
+        }
         restoreCustomKo();
         checkFirmware();
         Shizuku.addBinderReceivedListenerSticky(new BindListener(this));
@@ -543,6 +553,12 @@ public class Main extends Activity implements PayloadSink {
             o1Profile = true;
             o1DevName = o1Dev;
             o1Exact = o1Kernel;
+            o1ShadowActive = o1Shadow && o1Kernel;
+            if (o1Shadow) {
+                append("O1 影子表 staging 资产就绪；"
+                        + (o1ShadowActive ? "精确内核对齐，启用影子表模式"
+                                         : "当前为未分析内核构建，回退 skip-KSU 模式"));
+            }
             /* O1's sys_call_table lives in the EL2-protected "Kernel code"
                range, so the KernelSU LKM's text patch cannot land; its
                sys_enter tracepoint hook would then turn execve/newfstatat for
@@ -553,7 +569,9 @@ public class Main extends Activity implements PayloadSink {
                 clearCustomKo("O1 模式不支持自定义内核模块（sys_call_table 受 EL2 只读保护）");
             }
             if (koView != null) {
-                koView.setText("内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
+                koView.setText(o1ShadowActive
+                        ? "内核模块: 影子 syscall 表 + 内置 tiann KernelSU（staging）"
+                        : "内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
                 koView.setTextColor(MUTED);
             }
             if (koPickView != null) {
@@ -561,18 +579,33 @@ public class Main extends Activity implements PayloadSink {
                 koPickView.setTextColor(DEV);
             }
             if (tvKsu != null) {
-                tvKsu.setText("O1 不加载");
+                tvKsu.setText(o1ShadowActive ? "影子模式（待加载）" : "O1 不加载");
                 tvKsu.setTextColor(MUTED);
             }
             if (o1Kernel) {
-                append("固件门禁通过（O1 实验性：" + o1Dev + " / " + kv + "）");
-                append("⚠ O1 支持为社区实测（jinghu / OS4.0.0.16）反馈可用，维护者未独立复验；"
-                        + "O1 模式不加载 KernelSU，root 由 @o3p_rootd 提供");
-                if (warnView != null) {
-                    warnView.setText("O1 实验性支持（社区实测，维护者未复验）：不加载 KernelSU，root 由 rootd 提供");
-                    warnView.setTextColor(WARN);
+                if (o1ShadowActive) {
+                    append("固件门禁通过（O1 影子表 staging：" + o1Dev + " / " + kv + "）");
+                    append("⚠ staging 测试构建：加载 tiann KernelSU LKM 与 o3ksu_shadow 影子表垫片；"
+                            + "需要 KernelSU 管理器；失败会自动卸载 LKM，重启可恢复，不写分区");
+                    if (warnView != null) {
+                        warnView.setText("O1 影子表 staging（实验性）：需 KernelSU 管理器；"
+                                + "失败自动回滚，重启可恢复");
+                        warnView.setTextColor(WARN);
+                    }
+                } else {
+                    append("固件门禁通过（O1 实验性：" + o1Dev + " / " + kv + "）");
+                    append("⚠ O1 支持为社区实测（jinghu / OS4.0.0.16）反馈可用，维护者未独立复验；"
+                            + "O1 模式不加载 KernelSU，root 由 @o3p_rootd 提供");
+                    if (warnView != null) {
+                        warnView.setText("O1 实验性支持（社区实测，维护者未复验）：不加载 KernelSU，root 由 rootd 提供");
+                        warnView.setTextColor(WARN);
+                    }
                 }
             } else {
+                if (o1Shadow) {
+                    append("O1 影子模式仅支持已分析的精确内核构建；"
+                            + "当前为未分析构建，已回退到 skip-KSU 实验模式");
+                }
                 append("固件门禁通过（O1 宽松模式：" + o1Dev + " / " + kv + "）");
                 append("⚠ 该内核构建未做静态分析：按 OS4.0.0 / 6.18.21-android17 系列放行，"
                         + "偏移可能不匹配；如失败请导出日志反馈");
@@ -725,7 +758,7 @@ public class Main extends Activity implements PayloadSink {
         }
         if (!fwOk) {
             btn.setEnabled(false);
-        } else if (!mgrOk && !o1Profile) {
+        } else if (!mgrOk && (!o1Profile || o1ShadowActive)) {
             btn.setText("安装 KernelSU 管理器");
             btn.setEnabled(true);
         } else if (netRisk) {
@@ -853,12 +886,21 @@ public class Main extends Activity implements PayloadSink {
         if (!mgrOk) {
             adoptManager(detectManager());
         }
-        if (!mgrOk && !o1Profile) {
+        if (!mgrOk && (!o1Profile || o1ShadowActive)) {
             append("KernelSU 管理器未安装：开始安装内置管理器…");
             btn.setEnabled(false);
             btn.setText("正在安装管理器…");
             new Thread(new ManagerInstaller(this), "installer").start();
             return;
+        }
+        if (o1ShadowActive && mgrOk && mgrFork != null && !"tiann".equals(mgrFork)) {
+            append("O1 影子表 staging 仅支持 tiann KernelSU 管理器（当前检测到 "
+                    + mgrFork + "）；请安装内置管理器后再试");
+            return;
+        }
+        if (o1ShadowActive) {
+            o1ShadowUid = managerUid("me.weishu.kernelsu");
+            append("O1 影子模式：manager uid=" + o1ShadowUid);
         }
         if (running) {
             append("正在运行，请稍候");
@@ -932,6 +974,10 @@ public class Main extends Activity implements PayloadSink {
     }
 
     void showO1Warning() {
+        if (o1ShadowActive) {
+            showO1ShadowWarning();
+            return;
+        }
         String dev = o1DevName == null ? "?" : o1DevName;
         String kv = System.getProperty("os.version", "");
         String mode = o1Exact ? "已分析构建（实验性）" : "未分析构建（宽松模式）";
@@ -954,6 +1000,31 @@ public class Main extends Activity implements PayloadSink {
         b.show();
     }
 
+    void showO1ShadowWarning() {
+        String dev = o1DevName == null ? "?" : o1DevName;
+        String kv = System.getProperty("os.version", "");
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("O1 影子表 staging：风险与说明");
+        b.setMessage("这是 staging 测试构建（不是正式版）：会在 O1 上加载 tiann KernelSU LKM，"
+                + "并安装 o3ksu_shadow 影子 syscall 表垫片。\n"
+                + "设备：" + dev + "\n" + kv + "\n\n"
+                + "开始前请确认：\n"
+                + "• 已安装 tiann KernelSU 管理器（缺失时应用会用内置 APK 代装）\n"
+                + "• 不写分区、不做持久化；仅当前开机有效，重启即恢复\n"
+                + "• 加载失败时载荷会自动卸载 KernelSU（O3SHADOW_ROLLBACK），"
+                + "不会把系统留在 -ENOSYS 状态；仍建议准备好 fastboot\n"
+                + "• SELinux 预期保持 Enforcing；如异常请重启并回传日志\n"
+                + "• 请勿在主力机上测试\n\n"
+                + "预期成功日志：KSU_MODULE LIVE → O3SHADOW_PREP got=4 → "
+                + "O3SHADOW_SYM got=4 → O3SHADOW_LOAD rc=0；随后 KernelSU 管理器应显示"
+                + "“工作中［越狱模式］”。\n\n"
+                + "测试后请把完整运行日志、/data/local/tmp/o3shadow_report.txt 与设备信息"
+                + "回传到 GitHub issue #3。");
+        b.setPositiveButton("我了解，继续", new O1WarnNext(this));
+        b.setNegativeButton("取消", null);
+        b.show();
+    }
+
     void showO1Checkbox() {
         CheckBox cb = new CheckBox(this);
         cb.setText("我已了解这是实验性支持，愿意承担设备无法启动的风险，"
@@ -965,7 +1036,9 @@ public class Main extends Activity implements PayloadSink {
         box.addView(cb, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle("再次确认：O1 实验性支持");
+        b.setTitle(o1ShadowActive
+                ? "再次确认：O1 影子表 staging 测试"
+                : "再次确认：O1 实验性支持");
         b.setView(box);
         b.setPositiveButton("开始提权", new O1WarnStart(this));
         b.setNegativeButton("取消", null);
@@ -977,7 +1050,9 @@ public class Main extends Activity implements PayloadSink {
 
     void startAfterO1Warning() {
         o1Confirmed = true;
-        append("O1: 用户已确认实验性风险，开始提权流程");
+        append(o1ShadowActive
+                ? "O1 影子表 staging：用户已确认风险，开始加载 KernelSU + 影子表"
+                : "O1: 用户已确认实验性风险，开始提权流程");
         startPayloadRun();
     }
 
@@ -989,7 +1064,12 @@ public class Main extends Activity implements PayloadSink {
         rootOk = false;
         btn.setEnabled(false);
         btn.setText("运行中…");
-        if (o1Profile) {
+        if (o1ShadowActive) {
+            append("O1 影子表 staging：加载 tiann KernelSU LKM（6.18.32 build）与 "
+                    + "o3ksu_shadow 垫片；影子表接管后真实 sys_call_table 不被写入");
+            tvKsu.setText("影子模式（加载中）");
+            tvKsu.setTextColor(MUTED);
+        } else if (o1Profile) {
             append("O1 模式：跳过内置 KernelSU LKM（sys_call_table 受 EL2 保护），"
                     + "root 由 @o3p_rootd 提供");
             tvKsu.setText("O1 模式");
@@ -1000,8 +1080,13 @@ public class Main extends Activity implements PayloadSink {
         if (runBootId != null) {
             append("boot_id=" + runBootId);
         }
-        new Thread(new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
-                customKoExtPath, customKoForced, o1Profile ? "o1" : null), "payload").start();
+        if (o1ShadowActive) {
+            new Thread(new PayloadRunner(payloadPath, this, "tiann", null, null, null,
+                    false, "o1", shadowKoBytes, true, o1ShadowUid), "payload").start();
+        } else {
+            new Thread(new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
+                    customKoExtPath, customKoForced, o1Profile ? "o1" : null), "payload").start();
+        }
     }
 
     public void onLine(String line) {
@@ -1020,6 +1105,14 @@ public class Main extends Activity implements PayloadSink {
         if (line.indexOf("KSU_PATCH_OK") >= 0) {
             ui.post(new StatusTask(this, 4));
         }
+        if (line.indexOf("O3SHADOW_LOAD rc=0") >= 0) {
+            ksuOk = true;
+            ui.post(new StatusTask(this, 3));
+        }
+        if (line.indexOf("O3SHADOW_ROLLBACK") >= 0) {
+            ksuOk = false;
+            ui.post(new StatusTask(this, 4));
+        }
     }
 
     public void onExit(int code) {
@@ -1031,7 +1124,20 @@ public class Main extends Activity implements PayloadSink {
         append("payload exit=" + code);
         diagnose();
         btn.setEnabled(true);
-        if (o1Profile && rootOk && !ksuOk) {
+        if (o1ShadowActive && rootOk && ksuOk) {
+            btn.setText("打开 KernelSU");
+            tvKsu.setText("影子表已加载");
+            tvKsu.setTextColor(OK);
+            append("✔ O1 影子表 staging 成功：KernelSU LKM 工作中，@o3p_rootd 常驻；"
+                    + "请打开 KernelSU 管理器查看“工作中［越狱模式］”并回传日志");
+        } else if (o1ShadowActive && rootOk && !ksuOk) {
+            btn.setText("再次运行");
+            tvKsu.setText("影子表未加载");
+            tvKsu.setTextColor(WARN);
+            append("⚠ O1 影子表未加载成功：若日志出现 O3SHADOW_ROLLBACK，说明垫片安装失败且 "
+                    + "KernelSU 已自动卸载；请重启后把日志与 /data/local/tmp/o3shadow_report.txt "
+                    + "发到 issue #3");
+        } else if (o1Profile && rootOk && !ksuOk) {
             btn.setText("再次运行");
             tvKsu.setText("O1 不加载");
             tvKsu.setTextColor(ACCENT);
@@ -1084,6 +1190,31 @@ public class Main extends Activity implements PayloadSink {
         return null;
     }
 
+    private byte[] loadAsset(String name) {
+        try {
+            java.io.InputStream in = getAssets().open(name);
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) {
+                bos.write(b, 0, n);
+            }
+            in.close();
+            return bos.toByteArray();
+        } catch (Throwable t) {
+            append("asset " + name + " 读取失败: " + t);
+            return null;
+        }
+    }
+
+    private int managerUid(String pkg) {
+        try {
+            return getPackageManager().getPackageUid(pkg, 0);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
     void copyLog() {
         try {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -1119,7 +1250,7 @@ public class Main extends Activity implements PayloadSink {
         if (rootOk && ksuOk) {
             return;
         }
-        if (o1Profile && rootOk) {
+        if (o1Profile && rootOk && !o1ShadowActive) {
             return;
         }
         String s = logBuf.toString();
@@ -1162,6 +1293,11 @@ public class Main extends Activity implements PayloadSink {
         } else {
             tip = "未取到 KASLR slide——重试";
         }
+        if (o1ShadowActive && tip == null && s.indexOf("O3SHADOW_LOAD rc=0") < 0) {
+            tip = s.indexOf("O3SHADOW_ROLLBACK") >= 0
+                    ? "影子表安装失败，KernelSU 已自动卸载（看 O3SHADOW_PREP/SYM/LOAD 与 o3shadow_report.txt）"
+                    : "影子表未安装（看 O3SHADOW_* 标记与 /data/local/tmp/o3shadow_report.txt）";
+        }
         if (tip != null) {
             append("诊断: " + tip);
         }
@@ -1170,6 +1306,11 @@ public class Main extends Activity implements PayloadSink {
     // ---- custom .ko (user supplied LKM) ----
 
     void pickKo() {
+        if (o1ShadowActive) {
+            append("O1 影子模式使用内置 tiann KernelSU LKM 与影子表，不支持自定义内核模块");
+            Toast.makeText(this, "O1 影子模式不支持自定义内核模块", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (o1Profile) {
             append("O1 模式不支持自定义内核模块：sys_call_table 受 EL2 Stage-2 只读保护，"
                     + "KernelSU 系 LKM 的 hook 会让 pid1/zygote/adbd 的系统调用返回 -ENOSYS；"
@@ -1445,6 +1586,11 @@ public class Main extends Activity implements PayloadSink {
 
     void updateKoView() {
         if (koView == null) {
+            return;
+        }
+        if (o1ShadowActive) {
+            koView.setText("内核模块: 影子 syscall 表 + 内置 tiann KernelSU（staging）");
+            koView.setTextColor(MUTED);
             return;
         }
         if (o1Profile) {
