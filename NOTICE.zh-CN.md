@@ -28,8 +28,8 @@
     同时内置管理器 APK 与未修改的官方 LKM；载荷在
     加载时生成*运行时副本*（经 `/proc/kallsyms` 重定位符号）再加载；v3 默认不改 init
     立即数（`O3P_CODEPATCH=1` 可回退旧补丁）。**唯一例外**是 v3.3.7 的 O1
-    影子模式：为阻止 LKM 在被 NOP 掉影子表就绪前注册 `sys_enter` tracepoint，
-    载荷会在运行时副本里把该注册调用（一条 `CALL26`）改成 NOP；真实
+    影子模式：为阻止 LKM 在被 改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`）影子表就绪前注册 `sys_enter` tracepoint，
+    载荷会在运行时副本里把该注册调用（一条 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）；真实
     `sys_call_table` 与仓库内 LKM 文件均不改。离线 `payload/ksu/relink_ksu.py`
     做同样的重定位。
 - 运行时/离线重定位只改写 ELF 符号值（以及 `.init.text` 的一处 `mov` 立即

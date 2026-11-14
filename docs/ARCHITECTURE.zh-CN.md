@@ -253,7 +253,7 @@ v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
    `invoke_syscall`、`__arm64_sys_setresuid`、`__tracepoint_sys_enter`、
    `tracepoint_probe_register_prio`、`tracepoint_probe_unregister`），打印
    `O3SHADOW_PREP got=6`；随后 `ksu_load()` 在私有内存副本里把 tiann LKM 的
-   `sys_enter` 注册调用（`.init.text+0x420` 的 `CALL26`）改成 NOP
+   `sys_enter` 注册调用（`.init.text+0x420` 的 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）
    （`KSU_TP_NOP n=1`），`insmod` 后才允许注册。
 3. `o3_shadow_install()` 解析 5 个 KSU 符号（`ksu_syscall_dispatcher`、
    `ksu_dispatcher_nr`、`ksu_install_fd`、`ksu_patch_text`、

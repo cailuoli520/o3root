@@ -11,9 +11,9 @@ and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v3.3.7** (latest stable, 2026-11-14), `release/o3root2-v3.3.7.apk`
-  (`14,251,604 B`, `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`,
+  (`14,255,700 B`, `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`,
   versionCode 29 / `3.3.7`). It adds the **O1 KernelSU shadow syscall table**:
-  on the two analysed O1 kernels the payload NOPs the stock tiann v3.3.1 LKM's
+  on the two analysed O1 kernels the payload neutralises the stock tiann v3.3.1 LKM's
   `sys_enter` registration (the `CALL26` at `.init.text+0x420`), loads the LKM,
   then loads `o3ksu_shadow.ko`, which copies the 469-entry `sys_call_table` into
   module memory, puts KSU's dispatcher in the `ksu_dispatcher_nr` slot,
@@ -26,7 +26,7 @@ and leaves a root daemon for the current boot. Read this file first, then
   carries the v3.3.6 dual O1 `selinux_state` constants and the both-kernel
   gate, the v3.3.5 skip-KSU fallback, the two-step confirmation, and the
   v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload changed
-  again: `libo3p.so` 1,504,460 B sha256 `36dd2cf3…`, `o3p.bin` 85,744 B; the
+  again: `libo3p.so` 1,504,652 B sha256 `902a0420…`, `o3p.bin` 85,936 B; the
   APK bundles `assets/o3ksu_shadow.ko` (18,712 B, sha256 `d1d295d5…`).
   Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, `14,243,344 B`,
   sha256 `c53bc16b…`, versionCode 28; O1 dual constants, no shadow mode)
@@ -121,7 +121,7 @@ bash scripts/fetch-toolchain.sh   # android.jar, build-tools r34, Shizuku jars, 
 
 # payload  (needs an NDK clang)
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# reference result: 85,744 B payload (o3p.bin); libo3p.so 1,504,460 B, sha256 36dd2cf3…0164
+# reference result: 85,936 B payload (o3p.bin); libo3p.so 1,504,652 B, sha256 902a0420…0164
 
 # O1 shadow shim (needs the DDK android17-6.18 kdir; app/build.sh copies it by default)
 make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
@@ -177,7 +177,7 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
    result is `Undefined instruction` with the module stuck in `coming` (see
    `docs/APP_O3_ROOT.md`). The O1 shadow flow does patch one CALL26 in the
    **in-memory copy** of the tiann LKM (its `tracepoint_probe_register_prio`
-   call becomes a NOP) so the shim can register KSU's `sys_enter` handler last;
+   call is rewritten to `mov w0,#0` and its `CALL26` relocation is cleared, so both the loader and the `cbnz w0` check stay safe) so the shim can register KSU's `sys_enter` handler last;
    the committed LKM file stays unmodified and this applies only with
    `O3P_O1_SHADOW=1`.
 3. **The write primitive can only write `0` or a controlled-page pointer.**

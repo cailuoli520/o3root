@@ -63,14 +63,14 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      85,744 B（载荷）
+# build/o3p.bin      85,936 B（载荷）
 # build/libo3p.so    载荷 + 三个 LKM（blob v2 trailer）
 ```
 
 `build-payload.sh` 只需要 `NDK_CC`。KernelSU LKM 位于
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`；默认输出与
-`release/o3root2-v3.3.7.apk` 里的参考构建一致（`libo3p.so` 1,504,460 B，
-`sha256 36dd2cf3…`；`o3p.bin` 85,744 B，`sha256 c6a9ff18…`）。v3.3.7 的
+`release/o3root2-v3.3.7.apk` 里的参考构建一致（`libo3p.so` 1,504,652 B，
+`sha256 902a0420…`；`o3p.bin` 85,936 B，`sha256 c6a9ff18…`）。v3.3.7 的
 payload 有变化（新增 O1 影子表加载器）；v3.3.6 的 `libo3p.so` 1,496,860 B /
 `sha256 36a56153…`、`o3p.bin` 78,144 B，以及 v3.3.5 的 1,496,668 B /
 `sha256 fef5e065…` 都仅作为历史参考。v3.3（`sha256 c98a9ced…`）与 v3.2（旧载荷
@@ -180,12 +180,12 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 
 参考构建（v3.3.7，`release/o3root2-v3.3.7.apk`）：
 
-- APK `14,251,604` 字节
-- `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`
+- APK `14,255,700` 字节
+- `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`
 - versionCode 29 / versionName `3.3.7`（2026-11-14）
-- payload `libo3p.so` `1,504,460` 字节（配官方 LKM + O1 影子表加载器），
-  `sha256 36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；
-  容器内 `o3p.bin` 85,744 字节，`sha256 c6a9ff18…`
+- payload `libo3p.so` `1,504,652` 字节（配官方 LKM + O1 影子表加载器），
+  `sha256 902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`；
+  容器内 `o3p.bin` 85,936 字节，`sha256 c6a9ff18…`
 - APK 资产 `assets/o3ksu_shadow.ko` `18,712` 字节，
   `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`
 
@@ -238,7 +238,7 @@ payload 同时携带两个常量并按 release 字符串选择，App 门禁同�
 v3.3.5 在新代 OTA 上会因旧常量失败。
 
 v3.3.7 把 O1 影子 syscall 表并入正式版：两代精确内核上，载荷先把内置 tiann
-v3.3.1 LKM 的 `sys_enter` 注册调用（`.init.text+0x420` 的 `CALL26`）改成 NOP，
+v3.3.1 LKM 的 `sys_enter` 注册调用（`.init.text+0x420` 的 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），
 加载 LKM 后再加载 `o3ksu_shadow.ko`。垫片把 469 项 `sys_call_table` 复制进模块
 内存、把 KSU dispatcher 写进 `ksu_dispatcher_nr` 槽、在 `invoke_syscall` 上挂
 kprobe 把分发重定向到影子表，最后以 `INT_MIN` 优先级注册 KSU 的 `sys_enter`

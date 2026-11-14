@@ -33,7 +33,7 @@ licenses and redistribution terms.
     generates a *runtime copy* with rebased symbols (via `/proc/kallsyms`);
     v3 applies no init patch by default (legacy `O3P_CODEPATCH=1` restores it),
     then loads that copy. On O1 in shadow mode the runtime copy additionally has
-    one `CALL26` in `.init.text` rewritten to a `NOP` (its
+    one `CALL26` in `.init.text` rewritten to `mov w0,#0` with its relocation cleared (its
     `tracepoint_probe_register_prio` call is deferred to the shim); the
     committed LKM file is still unmodified. The offline `payload/ksu/relink_ksu.py` does the same rebasing.
 - The runtime/offline rebasing only rewrites ELF symbol values (and, only in

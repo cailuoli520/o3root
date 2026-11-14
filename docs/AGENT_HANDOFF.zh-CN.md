@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 发布 | v3.3.7，`release/o3root2-v3.3.7.apk`（14,251,604 B，sha256 `425c4e63…`，versionCode 29；O1 影子 syscall 表实验支持并入正式版——两代已分析 O1 内核上自动加载 tiann KernelSU LKM + `o3ksu_shadow.ko` 垫片，失败回退 skip-KSU `@o3p_rootd`；双代 `selinux_state` 常量、两步确认、LogBox/LKM 修复保留；无控制台）。上一稳定版 v3.3.6（14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与更早的 v3.3（sha256 `c98a9ced…`）、v3.2 保留在 tag |
+| 发布 | v3.3.7，`release/o3root2-v3.3.7.apk`（14,255,700 B，sha256 `62e48d19…`，versionCode 29；O1 影子 syscall 表实验支持并入正式版——两代已分析 O1 内核上自动加载 tiann KernelSU LKM + `o3ksu_shadow.ko` 垫片，失败回退 skip-KSU `@o3p_rootd`；双代 `selinux_state` 常量、两步确认、LogBox/LKM 修复保留；无控制台）。上一稳定版 v3.3.6（14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与更早的 v3.3（sha256 `c98a9ced…`）、v3.2 保留在 tag |
 | 测试构建 | v3.2.1-console，`release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256 `9cba365a…`；隐藏 root 控制台；历史版本，v3.3.7 没有公开发布的控制台构建） |
 | O1 测试构建 | v3.3.5-o1-test（历史），`release/test/o3root2-v3.3.5-o1-test.apk`（14,247,440 B，sha256 `405158cc…`；v3.3.5 + 隐藏控制台；**只适用于旧代 OS4.0.0.x，在新代 OS4.0.5.0 / 4.0.6.0 上会因旧 `selinux_state` 常量失败**；也没有影子模式；新 OTA 请用正式版 v3.3.7；旧代**社区实测于 `jinghu`，维护者未独立复验**）。上一 O1 测试构建 v3.3.4-o1-test 保留在 `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）。另有未发布的 O1 影子表 staging 包 `3.3.6-o1-shadow-test`（versionCode 27，`o1-ksu-shadow` 分支，tag `o1-shadow-table-test2`），不是发布件，功能已并入 v3.3.7 |
 | 已验证设备 | 小米 Pad 9 Pro Max `yingtian`，HyperOS `OS4.0.16.0.XBMCNXM`，内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` |
@@ -244,7 +244,7 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   只读，LKM 的文本补丁落不下去；若 LKM 注册了 `sys_enter` tracepoint，会把系统
   调用改写到仍是 `__arm64_sys_ni_syscall` 的槽，让 pid 1/zygote/uid 2000 直到
   重启前持续 `-ENOSYS`。O1 的合法加载路径只有 v3.3.7 影子模式（先把该注册调用
-  改成 NOP，再加载 LKM 与 `o3ksu_shadow.ko`）；宽松内核 / 垫片资产缺失 / 垫片
+  改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），再加载 LKM 与 `o3ksu_shadow.ko`）；宽松内核 / 垫片资产缺失 / 垫片
   失败时保持 `O3P_NOKSU=1` + `@o3p_rootd` 回退。
 
 ## v2.0 — 自适应 LKM（2026-10-25）
@@ -530,7 +530,7 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   模式：要求 tiann KernelSU 管理器（缺失时用内置 APK 代装），并把
   `o3ksu_shadow.ko`（18,712 B，sha256 `d1d295d5…`）推到
   `/data/local/tmp`。载荷在 `insmod` 前把内置 tiann v3.3.1 LKM 的 `sys_enter`
-  tracepoint 注册调用（`.init.text+0x420` 的 `CALL26`）改成 NOP，加载 LKM 后
+  tracepoint 注册调用（`.init.text+0x420` 的 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），加载 LKM 后
   加载垫片：垫片把 469 项 `sys_call_table` 复制进模块 `.bss`、把 KSU dispatcher
   写进 `ksu_dispatcher_nr` 槽、在 `invoke_syscall` 上挂 kprobe 把分发重定向到
   影子表，最后以 `INT_MIN` 优先级调用 `tracepoint_probe_register_prio` 注册
@@ -547,14 +547,14 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   成功后管理器显示 LKM 工作中，SELinux 回到 Enforcing（LKM late-load 的
   `setenforce(true)`）。回退路径仍打印 `SELWRITE target=0x…959629`（旧代
   `…958629`）、`ENFORCE:[0]`、`UIDNOW`、rootd 行，SELinux Permissive。
-- **载荷/资产**：`libo3p.so` 1,504,460 B sha256
-  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；
-  `o3p.bin` 85,744 B sha256
+- **载荷/资产**：`libo3p.so` 1,504,652 B sha256
+  `902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`；
+  `o3p.bin` 85,936 B sha256
   `c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`；
   APK 内 `assets/o3ksu_shadow.ko` 18,712 B sha256 `d1d295d5…`。v3.3.6 的
   `libo3p.so` 1,496,860 B / `o3p.bin` 78,144 B 作为历史保留。
-- **发布**：正式版 v3.3.7，`release/o3root2-v3.3.7.apk`，14,251,604 B，sha256
-  `425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`，
+- **发布**：正式版 v3.3.7，`release/o3root2-v3.3.7.apk`，14,255,700 B，sha256
+  `62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`，
   versionCode 29 / `3.3.7`，日期 2026-11-14。上一正式版 v3.3.6 继续可用；
   `v3.3.5-o1-test` 与未发布的 `3.3.6-o1-shadow-test`（versionCode 27）均为
   历史。

@@ -11,7 +11,7 @@ O3 Root 用一个 APK 同时覆盖两条差异很大的流程。这份文档记�
 |---|---|---|
 | 门禁 | 精确机型指纹 **且** 精确内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | O1 代号 + 两代已分析内核之一；同一系列的其他构建走宽松模式 |
 | 内核常量 | 单一 `selinux_state` | 双常量，按 `uname().release` 选择（旧 OS4.0.0.x / 新 OS4.0.5.0–4.0.6.0） |
-| KernelSU | 官方 tiann LKM 直接加载，管理器自动打开 | 影子 syscall 表：NOP 掉 LKM 的 `sys_enter` 注册，加载 shim，最后注册 handler；失败自动卸载 LKM |
+| KernelSU | 官方 tiann LKM 直接加载，管理器自动打开 | 影子 syscall 表：改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`） LKM 的 `sys_enter` 注册，加载 shim，最后注册 handler；失败自动卸载 LKM |
 | 自定义 `.ko` | 支持 | 影子模式下禁用 |
 | 预期终态 | `uid=0`、`KSU_MODULE LIVE`、Enforcing、网络正常 | 影子：`O3SHADOW_LOAD rc=0` + Enforcing；回退：仅 rootd、Permissive |
 | 硬件状态 | `yingtian` 已真机验证（v3.0–v3.2.1，v3.3.4 复验） | 旧代 rootd：社区实测一次（issue #2）；影子模式：**仅静态分析** |

@@ -13,7 +13,7 @@
 ## 状态
 
 - 发布 **v3.3.7**（最新稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
-  （`14,251,604 B`，`sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`，
+  （`14,255,700 B`，`sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`，
   versionCode 29 / `3.3.7`）。它把 O1 **影子 syscall 表**实验支持并入正式版：
   在两代已分析 O1 内核上，App 自动要求 tiann KernelSU 管理器并加载内置 tiann
   v3.3.1 LKM；载荷在 `insmod` 前把该 LKM 的 `sys_enter` tracepoint 注册调用改成
@@ -24,7 +24,7 @@
   垫片失败时载荷 `delete_module("kernelsu")` 并回退 skip-KSU `@o3p_rootd` 路径，
   不会把设备留在 `-ENOSYS` 状态。v3.3.6 的双代 `selinux_state` 常量（新代
   `0xffffffc082959630` / 旧代 `0xffffffc082958630`）与利用逻辑不变。payload/资产
-  有变化：`libo3p.so` 1,504,460 B（sha256 `36dd2cf3…`）、`o3p.bin` 85,744 B
+  有变化：`libo3p.so` 1,504,652 B（sha256 `902a0420…`）、`o3p.bin` 85,936 B
   （sha256 `c6a9ff18…`）、APK 内 `assets/o3ksu_shadow.ko` 18,712 B（sha256
   `d1d295d5…`）。上一稳定版 v3.3.6（`release/o3root2-v3.3.6.apk`，`14,243,344 B`，
   sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（`release/o3root2-v3.3.5.apk`，
@@ -74,7 +74,7 @@ OS4.0.x、`6.18.21-android17…-4k` 系列的其他内核走“宽松模式”�
 payload 同时携带两代 O1 常量、按内核 release 字符串选择（`O3P_SELINUX_PROFILE=o1`
 不再强制旧常量），App 门禁同时接受两代内核串、两代都显示为“已分析构建”。v3.3.7
 在两代**已分析**内核上启用 O1 影子模式：载荷先把 tiann LKM 的 `sys_enter`
-tracepoint 注册调用改成 NOP 再 `insmod`，然后加载 `o3ksu_shadow.ko` 垫片——垫片
+tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`） 再 `insmod`，然后加载 `o3ksu_shadow.ko` 垫片——垫片
 把 469 项 syscall 表复制进模块内存、把 KSU dispatcher 写进 `ksu_dispatcher_nr`
 槽、用 `invoke_syscall` kprobe 把分发重定向到影子表，最后才以 `INT_MIN` 优先级注册
 KSU 的 sys_enter handler；真实 `sys_call_table` 不被写。垫片失败则
@@ -112,8 +112,8 @@ bash scripts/fetch-toolchain.sh   # android.jar、build-tools r34、Shizuku jars
 
 # payload（需要 NDK clang）
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# 参考结果（v3.3.7）：payload（o3p.bin）85,744 B；含三种 LKM 的 libo3p.so
-# 1,504,460 B，sha256 36dd2cf3…40164
+# 参考结果（v3.3.7）：payload（o3p.bin）85,936 B；含三种 LKM 的 libo3p.so
+# 1,504,652 B，sha256 902a0420…40164
 
 # app（需要 SDK + Shizuku jars + 你自己的 keystore；见 docs/BUILD.md）
 # SHADOW 默认 1：把 payload/shadow/o3ksu_shadow.ko 打进 APK assets（18,712 B），
@@ -134,7 +134,7 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
 
 | 路径 | 内容 |
 |---|---|
-| `payload/o3p.c` | 利用载荷（C）：UAF 触发、页回收、RB 写原语、两阶段、KASLR slide、KernelSU 重链接/kallsyms 加载（默认不打补丁，旧 `O3P_CODEPATCH=1` 才有补丁）、O1 影子模式 loader（`O3P_O1_SHADOW`：NOP 掉 LKM 的 tracepoint 注册、下发垫片、失败回滚）、rootd |
+| `payload/o3p.c` | 利用载荷（C）：UAF 触发、页回收、RB 写原语、两阶段、KASLR slide、KernelSU 重链接/kallsyms 加载（默认不打补丁，旧 `O3P_CODEPATCH=1` 才有补丁）、O1 影子模式 loader（`O3P_O1_SHADOW`：改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`） LKM 的 tracepoint 注册、下发垫片、失败回滚）、rootd |
 | `payload/ksu/` | `ksu_symtab.h`（上游各 fork 的 248 个 KernelSU 符号并集，供 relink 回退）、`mksymtab.py`（重新生成单 LKM 表）、`relink_ksu.py`（离线重链接参考实现） |
 | `payload/shadow/` | `o3ksu_shadow.c`（O1 影子 syscall 表垫片：469 项表复制、dispatcher 槽、`invoke_syscall` kprobe、影子表就绪后注册 KSU handler）、`Makefile`、`o3ksu_shadow.ko`（GPL-2.0，18,712 B，打进 APK assets）、`README.md`（cfg v3 契约与构建） |
 | `payload/lkm/` | 官方 `android17-6.18` LKM（GPL-3.0，未修改）：KernelSU v3.3.1、KernelSU-Next v3.4.2、SukiSU-Ultra v4.2.1-r2 |
@@ -160,7 +160,7 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
    **绝对不要**改 `+0x148` 的 `bl setenforce`：该槽位带 `CALL26` 重定位，加载器会重写它，
    结果是 `Undefined instruction`、模块卡在 `coming`（见 `docs/APP_O3_ROOT.md`）。
    O1 影子流程**确实会改** tiann LKM 的**内存副本**：把它的
-   `tracepoint_probe_register_prio` 注册调用（一条 `CALL26`）改成 NOP，好让垫片
+   `tracepoint_probe_register_prio` 注册调用（一条 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），好让垫片
    在影子表就绪后最后注册 KSU `sys_enter` handler；仓库内 LKM 文件保持不变，
    且只在 `O3P_O1_SHADOW=1` 时发生。
 3. **写原语只能写 `0` 或“受控页指针”。** 它写入 `[forged_node]` 并解引用
@@ -198,11 +198,11 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
     （只读），KSU 的 `stop_machine` 文本补丁无法落地；若直接加载 LKM 并让它注册
     `sys_enter` tracepoint，syscallno 会被改到 `ksu_dispatcher_nr`，导致
     pid1/zygote/uid2000 的 `execve`/`newfstatat` 返回 `-ENOSYS` 直到重启。
-    v3.3.7 的合法路径只有：先把 LKM 的 tracepoint 注册调用 NOP 掉、加载 LKM、
+    v3.3.7 的合法路径只有：先把 LKM 的 tracepoint 注册调用 改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`）、加载 LKM、
     再加载 `o3ksu_shadow.ko`，让影子表接管分发并最后注册 KSU handler；真实
     `sys_call_table` 从不被写。宽松内核 / 垫片资产缺失 / 垫片安装失败时保持
     v3.3.5 的 skip-KSU 行为（`O3P_NOKSU=1` + `@o3p_rootd`）。不要用普通加载替换
-    影子模式、不要移除 NOP-before-insmod 顺序，也不要声称影子模式已在真机验证。
+    影子模式、不要移除 先中和 CALL26 再 insmod 的顺序，也不要声称影子模式已在真机验证。
 12. **O1 两个 `selinux_state` 常量都承重，按内核 release 字符串选择 —— 不要
     退化成单一常量。** v3.3.6 起 payload 同时携带旧代
     `0xffffffc082958630`（`g1d099fcb35e0` / OS4.0.0.x）和新代

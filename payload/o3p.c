@@ -1127,7 +1127,14 @@ static int ksu_nop_tp_register(unsigned char *b,size_t len,unsigned long long *o
       unsigned int sym=(unsigned int)(r_info>>32), rtype=(unsigned int)(r_info&0xffffffffu);
       if(sym!=(unsigned int)tgt||rtype!=O3_R_AARCH64_CALL26)continue;
       if(r_off+4>tsize||toff+r_off+4>len)continue;
-      b[toff+r_off]=0x1f; b[toff+r_off+1]=0x20; b[toff+r_off+2]=0x03; b[toff+r_off+3]=0xd5;
+      /* F1 pre-flight: never leave a live CALL26 under a rewritten instruction.
+         arm64's apply_relocate_add() re-applies CALL26 as (insn & ~0x03ffffff)|imm26;
+         on a NOP that yields 0xd4000000 (BRK/exception space).  So:
+           1) write "mov w0, #0" (0x52800000) so the caller's cbnz w0 check passes;
+           2) mark the relocation R_AARCH64_NONE (r_info=0) so the loader skips it. */
+      b[toff+r_off]=0x00; b[toff+r_off+1]=0x00; b[toff+r_off+2]=0x80; b[toff+r_off+3]=0x52;
+      { unsigned long long z=0; memcpy(r+8,&z,8); memcpy(r+16,&z,8); }
+      printf("KSU_TP_NOP_RELOC off=0x%llx sym=%u type=%u -> mov w0,#0 + R_AARCH64_NONE",r_off,sym,rtype); putchar(10); fflush(stdout);
       if(off_out&&!n)*off_out=toff+r_off;
       n++;
     }

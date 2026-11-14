@@ -51,7 +51,7 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
    `/data/local/tmp/o3p_ksu.ko`，从 fork 出的 `/system/bin/sh` 执行 `insmod`。
    v3.3.5 起 O1 profile 曾导出 `O3P_NOKSU=1`；v3.3.7 起在已分析的 O1 内核上
    默认走影子表模式（`O3P_O1_SHADOW=1`）：载荷先把内置 LKM 的 sys_enter
-   tracepoint 注册调用改成 NOP，加载 LKM 后再加载 `o3ksu_shadow.ko`，由垫片
+   tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），加载 LKM 后再加载 `o3ksu_shadow.ko`，由垫片
    在影子表就绪后注册 KernelSU handler，因此不需要写只读的 `sys_call_table`；
    宽松内核或垫片资产缺失时回退为不加载 LKM，root 由 `@o3p_rootd` 提供。
    v3.3.6 起
@@ -74,7 +74,7 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
 | `O3P_CODEPATCH` | `1` | 旧 KernelSU init 补丁（`mov w0,#1`→`#0`）；v3 默认加载未修改模块。 |
 | `O3P_NOSEL` | `1` | 跳过 stage 0（SELinux）——仅调试。 |
 | `O3P_SELINUX_PROFILE` | `o1` | 选择 O1（XRING）内核 profile；App 对识别到的 O1 机型会自动导出。v3.3.6 起它只标记“这是 O1”，`selinux_state` 地址仍由 `uname` release 字符串在两代常量之间选择（新代 `…959630` / 旧代 `…958630`），不再强制旧常量。 |
-| `O3P_O1_SHADOW` | `1` | O1 影子模式（App 在两代已分析的 O1 内核上自动启用）：`insmod` 前把内置 tiann LKM 的 `sys_enter` tracepoint 注册调用改成 NOP，加载 LKM 后再加载影子垫片；垫片在影子表就绪后才注册 KernelSU 的 handler。真实 `sys_call_table` 从不写入。 |
+| `O3P_O1_SHADOW` | `1` | O1 影子模式（App 在两代已分析的 O1 内核上自动启用）：`insmod` 前把内置 tiann LKM 的 `sys_enter` tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），加载 LKM 后再加载影子垫片；垫片在影子表就绪后才注册 KernelSU 的 handler。真实 `sys_call_table` 从不写入。 |
 | `O3P_SHADOW_KO` | 路径 | 影子表模块路径（默认 `/data/local/tmp/o3ksu_shadow.ko`；App 会从 assets 暂存）。 |
 | `O3P_O1_SHADOW_UID` | uid | KernelSU 管理器 uid（按已知管理器目录自动探测；App 也会传入）。 |
 | `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。旧 O1 回退路径会在宽松内核或影子垫片资产缺失时设置它；该模式下 root 只由 `@o3p_rootd` 提供。 |
@@ -112,11 +112,11 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.7 中有变化：`libo3p.so` 1,504,460 B，sha256
-  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；
-  `o3p.bin` 85,744 B —— 同时包含 O1 双代 `selinux_state` 常量与影子表集成。
+- 二进制在 v3.3.7 中有变化：`libo3p.so` 1,504,652 B，sha256
+  `902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`；
+  `o3p.bin` 85,936 B —— 同时包含 O1 双代 `selinux_state` 常量与影子表集成。
   影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
-  调用改成 NOP（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
+  调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe
   `invoke_syscall` 换表，最后才用
   `tracepoint_probe_register_prio(..., INT_MIN)` 注册 KernelSU 的 `sys_enter`

@@ -16,7 +16,7 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   point at their own commits; earlier tags `v3.1.1` (`93618ac`) and `v3.1`
   (`db24088`) stay where they are.
 - Releases: **v3.3.7** is marked **Latest** with `o3root2-v3.3.7.apk`
-  (14,251,604 B, sha256 `425c4e63…`) and `SHA256SUMS.txt`; it adds the O1
+  (14,255,700 B, sha256 `62e48d19…`) and `SHA256SUMS.txt`; it adds the O1
   KernelSU shadow syscall table (static-analysis only, see below). **v3.3.6**
   (14,243,344 B, sha256 `c53bc16b…`) is the previous stable release (O1 dual
   `selinux_state` constants), with **v3.3.5** (14,243,344 B, sha256

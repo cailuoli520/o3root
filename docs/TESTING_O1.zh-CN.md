@@ -75,7 +75,7 @@ v3.3.6 让 payload 同时携带两代常量，按内核 release 字符串选择�
 
 - **影子模式自动启用**：仅在两代精确内核串上生效，不需要额外开关。载荷在
   `insmod` 前把内置 tiann v3.3.1 KernelSU LKM 的 `sys_enter` tracepoint 注册
-  调用（`.init.text+0x420` 的 `CALL26`）改成 NOP；加载 LKM 后再加载
+  调用（`.init.text+0x420` 的 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）；加载 LKM 后再加载
   `o3ksu_shadow.ko`。垫片把 469 项 `sys_call_table` 复制进模块内存、把 KSU
   dispatcher 写进 `ksu_dispatcher_nr` 槽、在 `invoke_syscall` 上挂 kprobe 把
   分发重定向到影子表，最后以 `INT_MIN` 优先级注册 KSU 的 `sys_enter` handler。
@@ -94,9 +94,9 @@ v3.3.6 让 payload 同时携带两代常量，按内核 release 字符串选择�
   里仍带 “staging” 字样，属滞后措辞，v3.3.7 已是正式版）；成功后按钮为
   **打开 KernelSU** 并自动拉起管理器，而不是 **再次运行**。影子模式成功时终端
   SELinux 回到 **Enforcing**；回退路径仍以 Permissive 结束。
-- **载荷/垫片有变化**：v3.3.7 的 `libo3p.so` 1,504,460 B，sha256
-  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；
-  `o3p.bin` 85,744 B。APK 内 `assets/o3ksu_shadow.ko` 18,712 B，sha256
+- **载荷/垫片有变化**：v3.3.7 的 `libo3p.so` 1,504,652 B，sha256
+  `902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`；
+  `o3p.bin` 85,936 B。APK 内 `assets/o3ksu_shadow.ko` 18,712 B，sha256
   `d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`。
 - **正式版没有隐藏 root 控制台**：root 请通过日志里的 `ROOTD_OUT` 行、KernelSU
   管理器或 `adb` 验证。历史测试构建 `v3.3.5-o1-test`（含控制台）只适用旧代，且在
@@ -113,7 +113,7 @@ zygote / uid2000 的 `execve`、`newfstatat` 等从第二次运行起开始返�
 直到重启。首次 `v3.3.4-o1-test` 运行正好命中此问题。
 
 v3.3.5 起改为跳过 LKM、只用 `@o3p_rootd`。v3.3.7 的影子模式是**唯一合法的
-O1 LKM 加载路径**：先 NOP 掉那次注册调用，等影子表接管分发后才让垫片注册 KSU
+O1 LKM 加载路径**：先 改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`）那次注册调用，等影子表接管分发后才让垫片注册 KSU
 的 handler，从而避免 `-ENOSYS` 窗口；失败则自动卸载 LKM 并回退。
 
 ## 要求
@@ -136,8 +136,8 @@ adb install -r release/o3root2-v3.3.7.apk
 # 如果 MIUI 拒绝：先在开发者选项里允许“USB 安装”
 ```
 
-先核对产物：14,251,604 B，sha256
-`425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`
+先核对产物：14,255,700 B，sha256
+`62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`
 （versionCode 29 / versionName `3.3.7`）。versionCode 29 高于历史测试构建
 （26）；从 `v3.3.5-o1-test` 换回正式版可直接覆盖安装，反过来需要先卸载或用
 `adb install -r -d`。
@@ -237,7 +237,7 @@ KernelSU——按回退标准记录，并反馈失败原因。
 
 开 issue（GitLab 主仓库；历史 GitHub issue #2 / #3 仅作记录），附上：
 
-- **APK 文件名及其 sha256**（`o3root2-v3.3.7.apk` 对应 `425c4e63…`）—— 用于锁定
+- **APK 文件名及其 sha256**（`o3root2-v3.3.7.apk` 对应 `62e48d19…`）—— 用于锁定
   确切产物；
 - 设备代号、完整 `Build.FINGERPRINT`、`uname -r` / 内核行，以及 OS4 构建号
   （`OS4.0.0.x` 还是 `OS4.0.5.0` / `4.0.6.0`）；

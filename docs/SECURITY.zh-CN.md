@@ -97,7 +97,7 @@ root 并加载 KernelSU。
    补丁**；`policycap` 干净，所以 KSU 自己 `setenforce(1)` 不影响网络。
    `O3P_CODEPATCH=1` 才会回退旧补丁（那时才需要下面的旧脏写注意事项）。O1 上有
    两条路径：v3.3.7 影子模式（仅两代精确内核）会在 `insmod` 前把私有内存副本里
-   tiann LKM 的 `sys_enter` 注册调用改成 NOP，加载 LKM 与 `o3ksu_shadow.ko`
+   tiann LKM 的 `sys_enter` 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），加载 LKM 与 `o3ksu_shadow.ko`
    垫片、影子表接管分发后才允许注册 handler（真实 `sys_call_table` 不写，失败
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。

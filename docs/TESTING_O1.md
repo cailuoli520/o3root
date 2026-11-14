@@ -58,7 +58,7 @@ Check yours on the device with `uname -r`.
   custom `.ko` picker, and runs the payload with
   `O3P_SELINUX_PROFILE=o1 O3P_KSU_FORK=tiann O3P_O1_SHADOW=1
   O3P_O1_SHADOW_UID=<manager uid> O3P_SHADOW_KO=<staged path>`. The payload:
-  1. NOPs the stock tiann v3.3.1 LKM's `sys_enter` registration (the `CALL26`
+  1. neutralises the stock tiann v3.3.1 LKM's `sys_enter` registration (the `CALL26`
      at `.init.text+0x420`) in the **in-memory copy** — the committed LKM file
      is unchanged;
   2. loads the LKM;
@@ -78,8 +78,8 @@ Check yours on the device with `uname -r`.
 - **Unchanged:** the v3.3.6 gate (both analysed kernels exact; other
   `6.18.21-android17…-4k` builds accepted in relaxed mode), the dual
   `selinux_state` selection, the exploit logic and the rootd protocol.
-- The payload changed in v3.3.7: `libo3p.so` 1,504,460 B (`sha256 36dd2cf3…`),
-  `o3p.bin` 85,744 B; the APK also embeds `assets/o3ksu_shadow.ko`
+- The payload changed in v3.3.7: `libo3p.so` 1,504,652 B (`sha256 902a0420…`),
+  `o3p.bin` 85,936 B; the APK also embeds `assets/o3ksu_shadow.ko`
   (18,712 B, `sha256 d1d295d5…`).
 
 ## Why the LKM used to be skipped
@@ -100,8 +100,8 @@ table is live, so a failure rolls back cleanly to the rootd path.
 - **Shizuku in shell mode** (`uid=2000`, `u:r:shell:s0`); for the shadow path
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
-- The v3.3.7 stable APK: `release/o3root2-v3.3.7.apk`, 14,251,604 B,
-  `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`,
+- The v3.3.7 stable APK: `release/o3root2-v3.3.7.apk`, 14,255,700 B,
+  `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`,
   versionCode 29.
 - Android 17 note: Shizuku 13.5.4 crashes on Android 17
   (`AbstractMethodError: IProcessObserver.onProcessStarted`). O1 testers need a
@@ -122,7 +122,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
    adb install -r release/o3root2-v3.3.7.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
    # versionCode=29  versionName=3.3.7
-   sha256sum release/o3root2-v3.3.7.apk   # 425c4e63…b09b
+   sha256sum release/o3root2-v3.3.7.apk   # 62e48d19…b09b
    ```
 
    Older build? v3.3.5 is code 25 and v3.3.6 is code 28 (both lower than 29, so

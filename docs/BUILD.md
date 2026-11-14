@@ -65,14 +65,14 @@ PAYLOAD=.../payload/build/libo3p.so           # default is this
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      85,744 B (payload)
-# build/libo3p.so    1,504,460 B (payload + three LKMs, blob v2 trailer)
+# build/o3p.bin      85,936 B (payload)
+# build/libo3p.so    1,504,652 B (payload + three LKMs, blob v2 trailer)
 ```
 
 `build-payload.sh` only needs `NDK_CC`. The KernelSU LKM is in
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`; the default output matches
 the reference build in `release/o3root2-v3.3.7.apk`
-(`libo3p.so` 1,504,460 B, `sha256 36dd2cf3…`) and `o3p.bin` 85,744 B
+(`libo3p.so` 1,504,652 B, `sha256 902a0420…`) and `o3p.bin` 85,936 B
 (`sha256 c6a9ff18…`). The v3.3.7 payload adds the O1 shadow-shim loader
 (`O3P_O1_SHADOW`, deferred `sys_enter` registration) on top of the v3.3.6
 dual-generation `selinux_state` constants; the previous stable v3.3.6 payload
@@ -125,7 +125,7 @@ and testers reported v3.3.5 failed on it because its payload only had the
 legacy constant. v3.3.5 made the O1 profile set `O3P_NOKSU=1` because the
 KernelSU LKM's `sys_call_table` page patch cannot land under the O1 EL2
 hypervisor (the page is read-only); v3.3.7 adds the **shadow syscall-table**
-path for the two analysed kernels instead: the payload NOPs the LKM's
+path for the two analysed kernels instead: the payload neutralises the LKM's
 `sys_enter` registration call, loads the LKM, then `o3ksu_shadow.ko` redirects
 `invoke_syscall` to a private table and only then registers KSU's handler
 (markers `KSU_TP_NOP`, `O3SHADOW_PREP got=6`, `O3SHADOW_SYM got=5`,
@@ -222,11 +222,11 @@ The app's LogBox shows every payload stage; use **Export log** to write
 
 Reference build (v3.3.7, `release/o3root2-v3.3.7.apk`):
 
-- APK `14,251,604` bytes
-- `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`
-- payload `libo3p.so` `1,504,460` bytes (with the stock LKM),
-  `sha256 36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`;
-  `o3p.bin` `85,744` bytes, `sha256
+- APK `14,255,700` bytes
+- `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`
+- payload `libo3p.so` `1,504,652` bytes (with the stock LKM),
+  `sha256 902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`;
+  `o3p.bin` `85,936` bytes, `sha256
   c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`.
 - shadow shim `assets/o3ksu_shadow.ko` (also `payload/shadow/o3ksu_shadow.ko`)
   `18,712` bytes,

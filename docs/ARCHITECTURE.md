@@ -282,8 +282,8 @@ reboot):
    `tracepoint_probe_register_prio` and `tracepoint_probe_unregister`, fills
    the cfg block, and stages the shim from `O3P_SHADOW_KO` (default
    `/data/local/tmp/o3ksu_shadow.ko`).
-2. `ksu_try_load()` NOPs the stock tiann v3.3.1 LKM's deferred registration
-   (`CALL26` at `.init.text+0x420` → `NOP` in the in-memory copy) and insmods
+2. `ksu_try_load()` neutralises the stock tiann v3.3.1 LKM's deferred registration
+   (`CALL26` at `.init.text+0x420` -> `mov w0,#0` with the relocation cleared in the in-memory copy) and insmods
    it. Markers: `KSU_TP_NOP n=1 off=0x…`, then `KSU_MODULE LIVE`.
 3. `o3_shadow_install()` resolves `ksu_syscall_dispatcher`, `ksu_dispatcher_nr`,
    `ksu_install_fd`, `ksu_patch_text` and `ksu_sys_enter_handler`, writes the

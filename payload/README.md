@@ -57,7 +57,7 @@ readable.
    harmless (`O3P_CODEPATCH=1` restores the legacy patch). It writes
    `/data/local/tmp/o3p_ksu.ko` and `insmod`s it from a forked `/system/bin/sh`.
    On analyzed O1 kernels the app enables `O3P_O1_SHADOW=1`: the payload first
-   NOPs the LKM's `sys_enter` tracepoint registration, loads the LKM, then
+   neutralises the LKM's `sys_enter` tracepoint registration, loads the LKM, then
    loads the shadow shim, which redirects `invoke_syscall` through a private
    copy of the syscall table and registers KernelSU's handler when that table
    is live — see `docs/O1_KERNELSU_SHADOW.md`.
@@ -117,9 +117,9 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary changed in v3.3.7 (`libo3p.so` 1,504,460 B, sha256
-  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`;
-  `o3p.bin` 85,744 B): it carries both O1 `selinux_state` constants (legacy
+- The binary changed in v3.3.7 (`libo3p.so` 1,504,652 B, sha256
+  `902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`;
+  `o3p.bin` 85,936 B): it carries both O1 `selinux_state` constants (legacy
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` ->
   `0xffffffc082958630`, current OS4.0.5.0 / OS4.0.6.0
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k` ->

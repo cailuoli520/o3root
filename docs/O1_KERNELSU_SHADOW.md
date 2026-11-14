@@ -34,11 +34,18 @@ else is live:
    `tracepoint_probe_unregister` through kallsyms, fills a cfg block
    (`struct o3_shadow_cfg`, v3), and stages the shim from `O3P_SHADOW_KO`
    (default `/data/local/tmp/o3ksu_shadow.ko`).
-2. **Patch the in-memory LKM copy.** Before `insmod`, the payload rewrites the
-   stock tiann v3.3.1 LKM's deferred registration — the `CALL26` at
-   `.init.text+0x420` (its `tracepoint_probe_register_prio` call) — to `NOP`
-   (`1f 20 03 d5`) **in the runtime copy only**. The committed `payload/lkm/`
-   file stays byte-identical. Then it loads the LKM.
+2. **Neutralise the in-memory LKM copy.** Before `insmod`, the payload
+   rewrites the stock tiann v3.3.1 LKM's deferred registration — the `CALL26`
+   at `.init.text+0x420` (its `tracepoint_probe_register_prio` call) — to
+   `mov w0, #0` (`0x52800000`) and clears that relocation entry to
+   `R_AARCH64_NONE` **in the runtime copy only**. Both steps are mandatory: a
+   literal `NOP` (`0xd503201f`) would be re-relocated by `apply_relocate_add()`
+   as `(0xd503201f & ~0x03ffffff) | imm26` = `0xd4000000`-class BRK/exception
+   instruction, and even an untouched `w0` (the low 32 bits of
+   `__tracepoint_sys_enter`) would make the following `cbnz w0` take the error
+   path and fail `insmod`. `mov w0,#0` reports success and the shim registers
+   the real handler later. The committed `payload/lkm/` file stays
+   byte-identical. Then it loads the LKM.
 3. **Install the shim.** `o3_shadow_install()` resolves the KSU symbols
    (`ksu_syscall_dispatcher`, `ksu_dispatcher_nr`, `ksu_install_fd`,
    `ksu_patch_text`, `ksu_sys_enter_handler`), writes the cfg and
@@ -74,7 +81,7 @@ kernels. In `armed_tail`, after the cred swap:
 
 ```text
 if (O3P_O1_SHADOW) o3_shadow_prepare();     # 6 symbols; O3SHADOW_PREP got=6
-ksu_try_load();                              # NOPs the CALL26 first; KSU_TP_NOP
+ksu_try_load();                              # rewrites the CALL26 to `mov w0,#0`, clears its relocation; KSU_TP_NOP
 if (shadow && ksu load failed) -> O3SHADOW_KSU_LOAD_FAIL
 else if (o3_shadow_install() != 0) -> o3_ksu_rollback()   # O3SHADOW_ROLLBACK
 ```
@@ -182,10 +189,10 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 
 ## Artifacts and build
 
-- Shipped APK: `release/o3root2-v3.3.7.apk` (14,251,604 B, `sha256 425c4e63…`);
+- Shipped APK: `release/o3root2-v3.3.7.apk` (14,255,700 B, `sha256 62e48d19…`);
   embedded `assets/o3ksu_shadow.ko` 18,712 B,
   `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`;
-  embedded `lib/arm64-v8a/libo3p.so` 1,504,460 B, `sha256 36dd2cf3…`.
+  embedded `lib/arm64-v8a/libo3p.so` 1,504,652 B, `sha256 902a0420…`.
 - Build (DDK `android17-6.18` kdir required):
 
   ```bash

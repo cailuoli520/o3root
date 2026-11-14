@@ -88,7 +88,7 @@ The payload (`payload/o3p.c`) runs it only with `O3P_O1_SHADOW=1`:
 - `o3_shadow_prepare()` — before the LKM load; resolves 6 symbols and stages
   the shim from `O3P_SHADOW_KO` (default `/data/local/tmp/o3ksu_shadow.ko`);
   marker `O3SHADOW_PREP got=6`;
-- `ksu_try_load()` — NOPs the stock tiann v3.3.1 LKM's `CALL26` at
+- `ksu_try_load()` — neutralises the stock tiann v3.3.1 LKM's `CALL26` at
   `.init.text+0x420` in the in-memory copy (`KSU_TP_NOP`), then insmods;
 - `o3_shadow_install()` — resolves 5 KSU symbols (`O3SHADOW_SYM got=5`),
   writes the cfg, `finit_module`s the shim (`O3SHADOW_LOAD rc=0`) and writes

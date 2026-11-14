@@ -8,8 +8,8 @@
 ## 产物（v1.8，历史）
 
 > 当前发布件是 **v3.3.7**（稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
-> （14,251,604 B，sha256
-> `425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`，
+> （14,255,700 B，sha256
+> `62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`，
 > versionCode 29）；上一稳定版 **v3.3.6**：`release/o3root2-v3.3.6.apk`
 > （14,243,344 B，sha256
 > `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
@@ -878,7 +878,7 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
      `O3SHADOW_PREP got=6`。
   3. `ksu_load()` 在私有内存副本里把 tiann v3.3.1 LKM 的 `sys_enter` 注册调用
      （`.init.text+0x420` 的 `CALL26`，指向 `tracepoint_probe_register_prio`）
-     改成 NOP（`KSU_TP_NOP n=1 off=0x…`），再按 kallsyms/relink 流程
+     改写成 `mov w0,#0` 并清除 `CALL26` 重定位（日志 `KSU_TP_NOP n=1 off=0x…`），再按 kallsyms/relink 流程
      `insmod`（`KSU_MODULE LIVE`）。仓库里的 LKM 文件不变，补丁只作用于运行时
      副本。
   4. `o3_shadow_install()` 解析 5 个 KSU 符号（`ksu_syscall_dispatcher`、
@@ -905,11 +905,11 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   显示 LKM 工作中，SELinux 回到 Enforcing（LKM late-load `setenforce(true)`）。
   回退路径仍打印 `SELWRITE target=0x…959629`（旧代 `…958629`）、
   `ENFORCE:[0]`、`UIDNOW`、rootd 行，终态 Permissive。
-- 产物：正式版 `release/o3root2-v3.3.7.apk` 14,251,604 B，sha256
-  `425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`，
-  versionCode 29 / versionName 3.3.7；载荷 `libo3p.so` 1,504,460 B sha256
-  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`，容器内
-  `o3p.bin` 85,744 B sha256
+- 产物：正式版 `release/o3root2-v3.3.7.apk` 14,255,700 B，sha256
+  `62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`，
+  versionCode 29 / versionName 3.3.7；载荷 `libo3p.so` 1,504,652 B sha256
+  `902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`，容器内
+  `o3p.bin` 85,936 B sha256
   `c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`；APK 资产
   `assets/o3ksu_shadow.ko` 18,712 B sha256
   `d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`。
