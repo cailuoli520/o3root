@@ -23,10 +23,12 @@ git push --mirror origin
 
 ## Builds and APKs
 
-Release APKs are **not** published in this repository. They are distributed as
-netdisk packages with SHA256 manifests; see the pinned post in the community
-channel. The source and build instructions are in `docs/BUILD.md` /
-`docs/BUILD.zh-CN.md`.
+Release APKs are committed under `release/` in this repository and recorded in
+`release/SHA256SUMS.txt` (historical builds and test builds under `release/test/`
+and `release/beta/`). Netdisk packages mirror the same artifacts with their own
+SHA256 manifests; see the pinned post in the community channel. The source and
+build instructions are in `docs/BUILD.md` / `docs/BUILD.zh-CN.md`.
+
 
 ## History
 
