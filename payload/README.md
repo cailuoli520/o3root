@@ -56,6 +56,11 @@ readable.
    init patch): `policycap` stays clean, so KernelSU's own `setenforce(1)` is
    harmless (`O3P_CODEPATCH=1` restores the legacy patch). It writes
    `/data/local/tmp/o3p_ksu.ko` and `insmod`s it from a forked `/system/bin/sh`.
+   On analyzed O1 kernels the app enables `O3P_O1_SHADOW=1`: the payload first
+   NOPs the LKM's `sys_enter` tracepoint registration, loads the LKM, then
+   loads the shadow shim, which redirects `invoke_syscall` through a private
+   copy of the syscall table and registers KernelSU's handler when that table
+   is live — see `docs/O1_KERNELSU_SHADOW.md`.
 7. **rootd**: forks a detached root daemon; the parent execs the payload with
    `--rootd`, which listens on the abstract unix socket `@o3p_rootd` and only
    accepts peers with uid 0 or 2000 (SO_PEERCRED). Clients: `--shell "<cmd>"`.
@@ -70,8 +75,11 @@ unset.
 | `O3P_SELDIRTY` | `1` | legacy stage-0 write: 8 bytes at `selinux_state` (dirties `policycap[]`, ends Permissive, network breaks once Enforcing returns). v3 default is the clean unaligned zero at `selinux_state-7`. |
 | `O3P_CODEPATCH` | `1` | legacy KernelSU init patch (`mov w0,#1` → `#0`); v3 default loads the LKM unmodified. |
 | `O3P_NOSEL` | `1` | skip stage 0 (SELinux) entirely — debugging only. |
-| `O3P_NOKSU` | `1` | skip the KernelSU blob load. The O1 profile sets this automatically: its `sys_call_table` cannot be patched under the EL2 hypervisor, so root comes only from `@o3p_rootd`. |
+| `O3P_NOKSU` | `1` | skip the KernelSU blob load. The legacy O1 fallback sets it for loose kernels or when the shadow shim asset is missing; in that mode root comes only from `@o3p_rootd`. |
 | `O3P_SELINUX_PROFILE` | `o1` | request the O1 profile explicitly (the payload also auto-detects O1 kernels from `uname`). It no longer forces one address: the payload picks the legacy or current O1 `selinux_state` constant from the kernel release string. |
+| `O3P_O1_SHADOW` | `1` | O1 shadow mode (the app enables it automatically on analyzed O1 kernels): before `insmod` the payload NOPs the stock tiann LKM's `sys_enter` tracepoint registration, loads the LKM, then loads the shadow shim, which registers KernelSU's handler only after the shadow syscall table is live. The real `sys_call_table` is never written. |
+| `O3P_SHADOW_KO` | path | shadow shim module path (default `/data/local/tmp/o3ksu_shadow.ko`; the app stages it from its assets). |
+| `O3P_O1_SHADOW_UID` | uid | KernelSU manager uid (auto-detected from known manager dirs; the app passes it too). |
 | `O3P_RELINK_ONLY` | `1` | bypass `/proc/kallsyms`; relink with the embedded 248-symbol table + slide. |
 | `O3P_KSU_FORK` | `tiann` / `next` / `sukisu` | force one embedded LKM instead of manager-based selection. |
 | `O3P_CUSTOM_KO` | path | load this user-supplied `.ko` instead of the embedded blob (v3.1). The payload validates it first (ELF64 AArch64 `ET_REL`, `.modinfo` `name=kernelsu`, same kernel series); an unreadable/rejected file or a failed `insmod` falls back to the embedded adaptive LKM automatically. |
@@ -89,6 +97,9 @@ unset.
 | `ksu/mksymtab.py` | regenerate `ksu_symtab.h` from `vmlinux.elf` (+ env `VMLINUX`) |
 | `ksu/relink_ksu.py` | offline relinker, reference for the runtime `ksu_patch` |
 | `mk_payload.py` | pack payload + three LKMs + tag table/trailer → `libo3p.so` |
+| `shadow/o3ksu_shadow.c` | O1 shadow syscall-table shim (GPL-2.0): copies the 469-entry `sys_call_table` into module memory, kprobes `invoke_syscall` to swap in the shadow table, and registers KernelSU's `sys_enter` handler after the table is live. |
+| `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (18,712 B); the payload loads it in shadow mode. |
+| `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0) |
@@ -106,15 +117,25 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary changed in v3.3.6 (`libo3p.so` 1,496,860 B, sha256
-  `36a56153…`; `o3p.bin` 78,144 B): the payload now carries both O1
-  `selinux_state` constants and picks one from the kernel release string —
-  legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` ->
+- The binary changed in v3.3.7 (`libo3p.so` 1,504,460 B, sha256
+  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`;
+  `o3p.bin` 85,744 B): it carries both O1 `selinux_state` constants (legacy
+  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` ->
   `0xffffffc082958630`, current OS4.0.5.0 / OS4.0.6.0
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k` ->
-  `0xffffffc082959630`. `O3P_SELINUX_PROFILE=o1` no longer forces the legacy
-  constant. On O1 the embedded LKMs must stay unloaded: once the
-  tracepoint hook is active its dispatcher slot is still
-  `__arm64_sys_ni_syscall`, so pid 1/zygote/uid 2000 syscalls return
-  `-ENOSYS` after a second run until reboot; `@o3p_rootd` still provides
-  uid 0. See `docs/TESTING_O1.md`.
+  `0xffffffc082959630`, selected from `uname`) and the O1 shadow syscall-table
+  integration. In shadow mode the payload first patches the embedded tiann
+  v3.3.1 LKM so its `tracepoint_probe_register_prio` call is a NOP (`KSU_TP_NOP
+  n=1`), loads the LKM, then loads the shim: the shim copies the 469-entry
+  table into module memory, points the dispatcher slot at KernelSU's
+  dispatcher, kprobes `invoke_syscall` to swap in the shadow table, and only
+  then registers KernelSU's `sys_enter` handler through
+  `tracepoint_probe_register_prio(..., INT_MIN)`. The real `sys_call_table` is
+  never written, so the EL2 stage-2 read-only page is not an obstacle. If the
+  shim cannot be installed the payload unloads the LKM again
+  (`delete_module("kernelsu")`), so the device never stays in the `-ENOSYS`
+  state; the legacy skip-KSU fallback (loose kernels or a missing shim asset)
+  still provides uid 0 through `@o3p_rootd`. SELinux returns to Enforcing after
+  the LKM's late-load `setenforce(true)`, and the manager fd comes from
+  KernelSU's native `ksu_install_fd` path. See `docs/TESTING_O1.md` and
+  `docs/O1_KERNELSU_SHADOW.md`.

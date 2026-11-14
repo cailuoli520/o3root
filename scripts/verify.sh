@@ -9,7 +9,7 @@
 #   NDK_CC=...                                  rebuild payload, compare sha256
 #   ANDROID_JAR/BUILD_TOOLS/SHIZUKU_JARS/...    rebuild APK, check version
 #   VERIFY_BETA=1                               also build the test variant and
-#                                               check version 3.3.6-o1-test
+#                                               check version 3.3.7-o1-test
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -130,7 +130,7 @@ if [ -n "${NDK_CC:-}" ]; then
   log=$(mktemp)
   if bash payload/build-payload.sh >"$log" 2>&1; then
     got=$("$PY" -c "import hashlib;print(hashlib.sha256(open('payload/build/libo3p.so','rb').read()).hexdigest())")
-    want=fef5e065fb20e07b39ab4246eb1ef0d8e637f0a9cc77465c395e2432d9ebadeb
+    want=36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164
     if [ "$got" = "$want" ]; then ok "libo3p.so sha256 matches reference"; else bad "libo3p.so sha256 $got != $want"; fi
   else
     bad "payload build failed"; tail -20 "$log" | sed 's/^/        /'
@@ -147,7 +147,7 @@ if [ -n "${ANDROID_JAR:-}" ] && [ -n "${BUILD_TOOLS:-}" ] && [ -n "${SHIZUKU_JAR
     if [ -x "$BUILD_TOOLS/aapt2" ] || [ -x "$BUILD_TOOLS/aapt2.exe" ]; then
       AAPT2="$BUILD_TOOLS/aapt2"; [ -x "$AAPT2" ] || AAPT2="$BUILD_TOOLS/aapt2.exe"
       v=$("$AAPT2" dump badging app/o3root2.apk 2>/dev/null | grep -o "versionName='[^']*'" | head -1)
-      case "$v" in *"'3.3.6'"*) ok "APK rebuilt ($v)";; *) bad "APK version $v (expected 3.3.6)";; esac
+      case "$v" in *"'3.3.7'"*) ok "APK rebuilt ($v)";; *) bad "APK version $v (expected 3.3.7)";; esac
       c=$("$AAPT2" dump xmltree app/o3root2.apk --file AndroidManifest.xml 2>/dev/null | grep -c ConsoleActivity || true)
       if [ "${c:-0}" = "0" ]; then ok "stable APK has no console activity"; else bad "stable APK contains ConsoleActivity"; fi
     else
@@ -159,10 +159,10 @@ if [ -n "${ANDROID_JAR:-}" ] && [ -n "${BUILD_TOOLS:-}" ] && [ -n "${SHIZUKU_JAR
   rm -f "$log"
   if [ "${VERIFY_BETA:-0}" = "1" ]; then
     log=$(mktemp)
-    if BETA=1 BETA_VERSION=3.3.6-o1-test BETA_CODE=29 bash app/build.sh >"$log" 2>&1; then
+    if BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh >"$log" 2>&1; then
       if [ -x "$BUILD_TOOLS/aapt2" ] || [ -x "$BUILD_TOOLS/aapt2.exe" ]; then
         v=$("$AAPT2" dump badging app/o3root2.apk 2>/dev/null | grep -o "versionName='[^']*'" | head -1)
-        case "$v" in *"'3.3.6-o1-test'"*) ok "beta APK rebuilt ($v)";; *) bad "beta APK version $v (expected 3.3.6-o1-test)";; esac
+        case "$v" in *"'3.3.7-o1-test'"*) ok "beta APK rebuilt ($v)";; *) bad "beta APK version $v (expected 3.3.7-o1-test)";; esac
         c=$("$AAPT2" dump xmltree app/o3root2.apk --file AndroidManifest.xml 2>/dev/null | grep -c ConsoleActivity || true)
         if [ "${c:-0}" -ge 1 ]; then ok "test APK contains the console activity"; else bad "test APK is missing ConsoleActivity"; fi
       else

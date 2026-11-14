@@ -15,6 +15,9 @@ public class PayloadRunner implements Runnable {
     private final String customKoExtPath;
     private final boolean customKoForce;
     private final String selinuxProfile;
+    private final byte[] shadowKo;
+    private final boolean o1Shadow;
+    private final int shadowUid;
 
     public PayloadRunner(String payloadPath, PayloadSink sink) {
         this(payloadPath, sink, null, null, null, null, false);
@@ -34,6 +37,14 @@ public class PayloadRunner implements Runnable {
     public PayloadRunner(String payloadPath, PayloadSink sink, String fork,
                          byte[] customKo, String customKoLabel, String customKoExtPath,
                          boolean customKoForce, String selinuxProfile) {
+        this(payloadPath, sink, fork, customKo, customKoLabel, customKoExtPath,
+                customKoForce, selinuxProfile, null, false, -1);
+    }
+
+    public PayloadRunner(String payloadPath, PayloadSink sink, String fork,
+                         byte[] customKo, String customKoLabel, String customKoExtPath,
+                         boolean customKoForce, String selinuxProfile,
+                         byte[] shadowKo, boolean o1Shadow, int shadowUid) {
         this.payloadPath = payloadPath;
         this.sink = sink;
         this.fork = fork;
@@ -42,20 +53,46 @@ public class PayloadRunner implements Runnable {
         this.customKoExtPath = customKoExtPath;
         this.customKoForce = customKoForce;
         this.selinuxProfile = selinuxProfile;
+        this.shadowKo = shadowKo;
+        this.o1Shadow = o1Shadow;
+        this.shadowUid = shadowUid;
     }
 
     public void run() {
         try {
-            String env = fork == null ? "" : ("export O3P_KSU_FORK=" + fork + "; ");
-            if (selinuxProfile != null && selinuxProfile.length() > 0) {
-                env = env + "export O3P_SELINUX_PROFILE='" + selinuxProfile + "'; ";
-                if ("o1".equals(selinuxProfile)) {
-                    /* O1: sys_call_table is in the EL2-protected "Kernel
-                       code" range, so the KernelSU LKM's text patch cannot
-                       land; its sys_enter tracepoint hook would then turn
-                       execve/newfstatat into -ENOSYS for pid1/zygote/uid2000.
-                       Skip the built-in LKM and use @o3p_rootd instead. */
-                    env = env + "export O3P_NOKSU=1; ";
+            String env = "";
+            if (o1Shadow) {
+                /* O1 shadow staging: load the tiann KernelSU LKM and install
+                   the o3ksu_shadow shim. The shim keeps a private copy of
+                   sys_call_table; the real (EL2-protected) table is never
+                   written. The payload rolls the LKM back if the shim fails. */
+                env = "export O3P_SELINUX_PROFILE='o1'; export O3P_KSU_FORK=tiann; "
+                        + "export O3P_O1_SHADOW=1; ";
+                if (shadowUid > 0) {
+                    env = env + "export O3P_O1_SHADOW_UID=" + shadowUid + "; ";
+                }
+                if (shadowKo != null && shadowKo.length > 0) {
+                    String shadowPath = stageShadowKo(shadowKo);
+                    if (shadowPath != null) {
+                        env = env + "export O3P_SHADOW_KO='" + shadowPath + "'; ";
+                    } else {
+                        sink.onLine("shadow ko: 未能推送到设备，影子表无法加载");
+                    }
+                } else {
+                    sink.onLine("shadow ko: 资产缺失，影子表无法加载");
+                }
+            } else {
+                env = fork == null ? "" : ("export O3P_KSU_FORK=" + fork + "; ");
+                if (selinuxProfile != null && selinuxProfile.length() > 0) {
+                    env = env + "export O3P_SELINUX_PROFILE='" + selinuxProfile + "'; ";
+                    if ("o1".equals(selinuxProfile)) {
+                        /* O1: sys_call_table is in the EL2-protected "Kernel
+                           code" range, so the KernelSU LKM's text patch cannot
+                           land; its sys_enter tracepoint hook would then turn
+                           execve/newfstatat into -ENOSYS for pid1/zygote/uid2000.
+                           Skip the built-in LKM and use @o3p_rootd instead. */
+                        env = env + "export O3P_NOKSU=1; ";
+                    }
                 }
             }
             String customPath = null;
@@ -135,6 +172,39 @@ public class PayloadRunner implements Runnable {
             return null;
         } catch (Throwable t) {
             sink.onLine("custom ko: 推送失败 " + t);
+            return null;
+        }
+    }
+
+    /* Push the shadow shim to /data/local/tmp over stdin (the app's private
+       files are not readable by the shell uid). */
+    private String stageShadowKo(byte[] data) {
+        String path = "/data/local/tmp/o3ksu_shadow.ko";
+        try {
+            String cmd = "rm -f '" + path + "' 2>/dev/null; cat > '" + path + "'; "
+                    + "chmod 644 '" + path + "'; wc -c < '" + path + "'";
+            Process p = newProcess(new String[]{"/system/bin/sh", "-c", cmd},
+                    new String[]{}, "/data/local/tmp");
+            OutputStream in = p.getOutputStream();
+            in.write(data);
+            in.flush();
+            in.close();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[512];
+            int n;
+            while ((n = p.getInputStream().read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            int code = p.waitFor();
+            long size = sizeOf(new String(bos.toByteArray(), "UTF-8"));
+            if (code == 0 && size == data.length) {
+                sink.onLine("shadow ko -> " + path + " (" + data.length + " B)");
+                return path;
+            }
+            sink.onLine("shadow ko: 推送失败 rc=" + code + " size=" + size);
+            return null;
+        } catch (Throwable t) {
+            sink.onLine("shadow ko: 推送失败 " + t);
             return null;
         }
     }

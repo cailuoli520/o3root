@@ -30,3 +30,14 @@ Thumbs.db
 
 # local app output
 app/o3root2.apk
+
+# shadow-module (payload/shadow) kbuild output
+payload/shadow/*.ko
+!payload/shadow/o3ksu_shadow.ko
+payload/shadow/*.o
+payload/shadow/*.mod
+payload/shadow/*.mod.c
+payload/shadow/modules.order
+payload/shadow/Module.symvers
+payload/shadow/.*.cmd
+payload/shadow/o3ksu_shadow

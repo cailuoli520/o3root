@@ -49,8 +49,12 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
    248 符号并集 + address+slide。v3 默认加载**未修改**的模块（不打 init 补丁）：`policycap` 干净，KernelSU
    自己的 `setenforce(1)` 无害（`O3P_CODEPATCH=1` 可回退旧补丁）。随后写
    `/data/local/tmp/o3p_ksu.ko`，从 fork 出的 `/system/bin/sh` 执行 `insmod`。
-   v3.3.5 起 O1 profile 会导出 `O3P_NOKSU=1`，在 O1 上不会加载任何内置 LKM
-   （`sys_call_table` 受 EL2 只读保护），root 由 `@o3p_rootd` 提供。v3.3.6 起
+   v3.3.5 起 O1 profile 曾导出 `O3P_NOKSU=1`；v3.3.7 起在已分析的 O1 内核上
+   默认走影子表模式（`O3P_O1_SHADOW=1`）：载荷先把内置 LKM 的 sys_enter
+   tracepoint 注册调用改成 NOP，加载 LKM 后再加载 `o3ksu_shadow.ko`，由垫片
+   在影子表就绪后注册 KernelSU handler，因此不需要写只读的 `sys_call_table`；
+   宽松内核或垫片资产缺失时回退为不加载 LKM，root 由 `@o3p_rootd` 提供。
+   v3.3.6 起
    O1 有两代内核：载荷同时携带旧代
    `SELINUX_STATE_O1_LEGACY_STATIC 0xffffffc082958630`（OS4.0.0.x，
    `g1d099fcb35e0`）与新代 `SELINUX_STATE_O1_CURRENT_STATIC
@@ -70,7 +74,10 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
 | `O3P_CODEPATCH` | `1` | 旧 KernelSU init 补丁（`mov w0,#1`→`#0`）；v3 默认加载未修改模块。 |
 | `O3P_NOSEL` | `1` | 跳过 stage 0（SELinux）——仅调试。 |
 | `O3P_SELINUX_PROFILE` | `o1` | 选择 O1（XRING）内核 profile；App 对识别到的 O1 机型会自动导出。v3.3.6 起它只标记“这是 O1”，`selinux_state` 地址仍由 `uname` release 字符串在两代常量之间选择（新代 `…959630` / 旧代 `…958630`），不再强制旧常量。 |
-| `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。O1 profile 会自动设置：其 `sys_call_table` 在 EL2 hypervisor 下无法打补丁，因此 root 只由 `@o3p_rootd` 提供。 |
+| `O3P_O1_SHADOW` | `1` | O1 影子模式（App 在两代已分析的 O1 内核上自动启用）：`insmod` 前把内置 tiann LKM 的 `sys_enter` tracepoint 注册调用改成 NOP，加载 LKM 后再加载影子垫片；垫片在影子表就绪后才注册 KernelSU 的 handler。真实 `sys_call_table` 从不写入。 |
+| `O3P_SHADOW_KO` | 路径 | 影子表模块路径（默认 `/data/local/tmp/o3ksu_shadow.ko`；App 会从 assets 暂存）。 |
+| `O3P_O1_SHADOW_UID` | uid | KernelSU 管理器 uid（按已知管理器目录自动探测；App 也会传入）。 |
+| `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。旧 O1 回退路径会在宽松内核或影子垫片资产缺失时设置它；该模式下 root 只由 `@o3p_rootd` 提供。 |
 | `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 248 符号表 + slide 重链接。 |
 | `O3P_KSU_FORK` | `tiann`/`next`/`sukisu` | 强制使用某个内置 LKM，而非按管理器选择。 |
 | `O3P_CUSTOM_KO` | 路径 | 加载用户自选的 `.ko`（v3.1），替代内置 blob。载荷先做基础校验（ELF64 AArch64 `ET_REL`、`.modinfo` 的 `name=kernelsu`、同一内核系列）；文件不可读、被拒绝或 `insmod` 失败时自动退回内置自适应 LKM。 |
@@ -88,6 +95,9 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
 | `ksu/mksymtab.py` | 从 `vmlinux.elf` 重新生成 `ksu_symtab.h`（env `VMLINUX`） |
 | `ksu/relink_ksu.py` | 离线重链接器，运行时 `ksu_patch` 的参考实现 |
 | `mk_payload.py` | 打包载荷 + 三种 LKM + tag 表/trailer → `libo3p.so` |
+| `shadow/o3ksu_shadow.c` | O1 影子 syscall 表垫片（GPL-2.0）：把 469 项 `sys_call_table` 复制进模块内存，kprobe `invoke_syscall` 换表，影子表就绪后再注册 KernelSU 的 `sys_enter` handler。 |
+| `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（18,712 B），影子模式下由载荷加载。 |
+| `shadow/Makefile`、`shadow/README.md` | 垫片构建方法与集成说明。 |
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
 | `lkm/sukisu-aarch64-…ko` | `android17-6.18` 的官方 SukiSU-Ultra v4.2.1-r2 LKM（GPL-3.0） |
@@ -102,15 +112,17 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.6 中有变化：`libo3p.so` 1,496,860 B，sha256
-  `36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`；
-  `o3p.bin` 78,144 B，sha256
-  `1dd1163e7619c2168e6cb582b26002e9fba673cd8634f50161df949f9a0b3207`
-  —— 新增的只有 O1 双代 `selinux_state` 常量与按 release 字符串选择。v3.3.5 的
-  1,496,668 B / `fef5e065…` 是历史值。O1 上内置 LKM 必须保持不
-  加载：tracepoint hook 一旦生效，其 dispatcher 槽仍是 `__arm64_sys_ni_syscall`，
-  pid 1/zygote/uid 2000 的系统调用会在第二次运行后返回 `-ENOSYS` 直到重启；
-  `@o3p_rootd` 仍提供 uid 0。v3.3.5 及更早版本在新代 O1 OTA
-  （OS4.0.5.0 / 4.0.6.0）上会失败，因为它们只带旧 `selinux_state` 常量
-  `0xffffffc082958630`，该地址在新内核上落在 `selinux_avc` 内部。见
-  `docs/TESTING_O1.zh-CN.md`。
+- 二进制在 v3.3.7 中有变化：`libo3p.so` 1,504,460 B，sha256
+  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；
+  `o3p.bin` 85,744 B —— 同时包含 O1 双代 `selinux_state` 常量与影子表集成。
+  影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
+  调用改成 NOP（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
+  项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe
+  `invoke_syscall` 换表，最后才用
+  `tracepoint_probe_register_prio(..., INT_MIN)` 注册 KernelSU 的 `sys_enter`
+  handler。真实 `sys_call_table` 从不写入，因此不受 EL2 stage-2 只读页影响。
+  垫片安装失败时载荷会再次卸载 LKM（`delete_module("kernelsu")`），设备不会停在
+  `-ENOSYS` 状态；宽松内核或垫片资产缺失时仍走旧的 skip-KSU 回退，由
+  `@o3p_rootd` 提供 uid 0。LKM late-load 的 `setenforce(true)` 会让 SELinux
+  回到 Enforcing，管理器 fd 走 KernelSU 原生 `ksu_install_fd` 路径。见
+  `docs/TESTING_O1.zh-CN.md` 与 `docs/O1_KERNELSU_SHADOW.md`。
