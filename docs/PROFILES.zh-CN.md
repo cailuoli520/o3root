@@ -1,0 +1,54 @@
+# 配置档：O3 稳定版 vs O1 测试版
+
+> English: [`PROFILES.md`](PROFILES.md).
+
+O3 Root 用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、
+哪条已经真机验证、以及什么时候**不要**急着拆成独立 flavor 或独立分支。
+
+## 两条配置档
+
+| | O3（`yingtian` / `lhasa`） | O1（`dijun` / `jinghu` / `violin`） |
+|---|---|---|
+| 门禁 | 精确机型指纹 **且** 精确内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | O1 代号 + 两代已分析内核之一；同一系列的其他构建走宽松模式 |
+| 内核常量 | 单一 `selinux_state` | 双常量，按 `uname().release` 选择（旧 OS4.0.0.x / 新 OS4.0.5.0–4.0.6.0） |
+| KernelSU | 官方 tiann LKM 直接加载，管理器自动打开 | 影子 syscall 表：NOP 掉 LKM 的 `sys_enter` 注册，加载 shim，最后注册 handler；失败自动卸载 LKM |
+| 自定义 `.ko` | 支持 | 影子模式下禁用 |
+| 预期终态 | `uid=0`、`KSU_MODULE LIVE`、Enforcing、网络正常 | 影子：`O3SHADOW_LOAD rc=0` + Enforcing；回退：仅 rootd、Permissive |
+| 硬件状态 | `yingtian` 已真机验证（v3.0–v3.2.1，v3.3.4 复验） | 旧代 rootd：社区实测一次（issue #2）；影子模式：**仅静态分析** |
+| 代码 | v3.3 之后基本未动 | payload `o3_shadow_*()`、`payload/shadow/`、App 的 O1 门禁与影子 UI |
+
+## 四条路径与标记
+
+1. **O3 稳定路径**：门禁通过 → 正常 payload → `KSU_MODULE LIVE` → 管理器。
+2. **O1 影子路径**：已分析内核：`KSU_TP_NOP n=1` → `KSU_MODULE LIVE` →
+   `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → 管理器。
+3. **O1 回退（rootd）**：宽松系列、垫片资产缺失或 `O3SHADOW_ROLLBACK`：stage 0/1
+   仍执行，`@o3p_rootd` 提供 root，无管理器，终态 Permissive。
+4. **拒绝**：其余机型/内核，固件门禁直接拦下。
+
+## 版本与发布策略
+
+- **只发一个稳定 APK**（`v3.3.7`，versionCode 29），四条路径自动判定，用户不需要选。
+- O1 的状态按路径分别写在 `README.md`、`docs/TESTING_O1.md` 和发布帖的支持表里；
+  在收到带上述标记的测试者报告之前，不要把 O1 影子模式描述成已验证。
+- 功能分支（`o1-ksu-shadow`、`o1-shadow-integration`）合入 `main` 并打 tag 后删除；
+  只保留 tag。
+- 只有测试者需要额外日志/隐藏控制台时才做 O1 专用测试包：`BETA=1 BETA_VERSION=…-o1-test
+  BETA_CODE=…`，它永远不是稳定产物。
+
+## 什么时候拆
+
+- **现在不拆**：漏洞链、cred 替换、rootd、管理器安装、文档都是共享的；影子路径还没
+  真机验证，拆开只会把“未验证”复制成两份维护成本。
+- **O1 影子真机通过后**：同一 commit 出两个 flavor（`FLAVOR=o3` / `FLAVOR=o1`），
+  O3 包不再携带影子代码与垫片资产；同签名、不同 versionCode。
+- **只有 O1 用户量真正起来后**：再考虑独立产品/仓库，共享 exploit core；在那之前不要
+  分叉仓库。
+
+## 相关文件
+
+- App 策略：`app/src/o3/st/root1/O1Profile.java`（代号、已分析内核、系列规则）+
+  `Main.java` 状态机。
+- payload 策略：`payload/o3p.c` 的 `selinux_state_static()`、`o3_shadow_*()`。
+- 垫片：`payload/shadow/o3ksu_shadow.c`、`docs/O1_KERNELSU_SHADOW.md`。
+- 测试者指南：`docs/TESTING_O1.md`。

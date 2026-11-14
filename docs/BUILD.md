@@ -223,7 +223,7 @@ The app's LogBox shows every payload stage; use **Export log** to write
 Reference build (v3.3.7, `release/o3root2-v3.3.7.apk`):
 
 - APK `14,251,604` bytes
-- `sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`
+- `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`
 - payload `libo3p.so` `1,504,460` bytes (with the stock LKM),
   `sha256 36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`;
   `o3p.bin` `85,744` bytes, `sha256

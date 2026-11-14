@@ -11,7 +11,7 @@ and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v3.3.7** (latest stable, 2026-11-14), `release/o3root2-v3.3.7.apk`
-  (`14,251,604 B`, `sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`,
+  (`14,251,604 B`, `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`,
   versionCode 29 / `3.3.7`). It adds the **O1 KernelSU shadow syscall table**:
   on the two analysed O1 kernels the payload NOPs the stock tiann v3.3.1 LKM's
   `sys_enter` registration (the `CALL26` at `.init.text+0x420`), loads the LKM,
@@ -148,7 +148,7 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
 | `payload/shadow/` | `o3ksu_shadow.c` (GPL-2.0 shadow syscall-table shim: kprobe redirection, KSU dispatcher slot, deferred `sys_enter` registration), `Makefile`, committed `o3ksu_shadow.ko`, `README.md` (cfg v3 + build) |
 | `app/src/o3/st/root1/` | Java: `Main` (UI/state machine, O1 shadow gate + risk dialog), `PayloadRunner` (stages the shadow shim and a custom `.ko`), `CustomKo`+`KoResult` (ELF/.modinfo validation), `LongClearKo` (long-press clear), `StateProbe`, `RecoverRunner` (legacy guard; disabled in v3), `ManagerInstaller`, listeners; `BuildInfo` (version + console + `O1_SHADOW` switches), `ClickCopyLog`; beta-only `ConsoleEntry` (reflective entry), `ConsoleGate` (three-step gate), `ConsoleActivity`+`ConsoleTask` (terminal) |
 | `app/build.sh`, `payload/build-payload.sh`, `scripts/*` | build entry points |
-| `docs/` | ARCHITECTURE (design + porting), SECURITY (risks/cleanup), BUILD, TESTING_O1 (tester guide), O1_KERNELSU_SHADOW (shadow design), APP_O3_ROOT (dev log), MIRRORS, OTA/kernel report, CVE feasibility, evidence PNGs |
+| `docs/` | ARCHITECTURE (design + porting), SECURITY (risks/cleanup), BUILD, TESTING_O1 (tester guide), O1_KERNELSU_SHADOW (shadow design), PROFILES (O3/O1 release policy), APP_O3_ROOT (dev log), MIRRORS, OTA/kernel report, CVE feasibility, evidence PNGs |
 | `tools/` | OTA extraction / boot image unpack / BTF+disasm checks / `check_lkm_updates.py` |
 | `release/` | prebuilt APK + SHA256SUMS |
 
@@ -163,7 +163,7 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
    (`0xffffffc082959630`, OS4.0.5.0 / OS4.0.6.0) — and picks one from the
    release string; do not collapse them back to a single address. Shadow mode
    applies **only** to the two analysed kernels; a new generation needs an
-   entry in `O1_KERNELS[]`, a matching release-string detection in the payload,
+   entry in `O1Profile.KERNELS[]`, a matching release-string detection in the payload,
    and its own validation before it may enable shadow mode.
 2. **v3 applies no KernelSU init patch by default — keep it that way.**
    The network break is fixed at the source: stage 0 zeroes only the

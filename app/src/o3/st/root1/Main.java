@@ -94,13 +94,7 @@ public class Main extends Activity implements PayloadSink {
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
     static final String EXPECT_KERNEL =
             "6.18.21-android17-5-g805aa6adea19-abogki565292102-4k";
-    /* Experimental O1 (XRING) profile: one shared kernel per OTA generation
-       for dijun/jinghu/violin. */
-    static final String[] O1_KERNELS = {
-            "6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k", /* OS4.0.0.x */
-            "6.18.21-android17-5-g284297031c53-abogki553682993-4k", /* OS4.0.5/6 */
-    };
-    static final String[] O1_DEVICES = {"dijun", "jinghu", "violin"};
+    /* O1 (XRING) device/kernel matching lives in O1Profile. */
     static final String WARN_DEFAULT =
             "需要 Shizuku 以 shell 模式运行（无线调试启动，无需电脑）";
 
@@ -521,25 +515,14 @@ public class Main extends Activity implements PayloadSink {
         append("fingerprint=" + fp);
         append("kernel=" + kv);
         boolean kernelOk = EXPECT_KERNEL.equals(kv);
-        boolean o1Kernel = false;
-        for (int i = 0; i < O1_KERNELS.length; i++) {
-            if (O1_KERNELS[i].equals(kv)) {
-                o1Kernel = true;
-            }
-        }
+        boolean o1Kernel = O1Profile.isAnalysedKernel(kv);
         /* OS4.0.0.x on O1 may carry other builds of the same 6.18.21
            android17 4K series; accept the series and warn instead of
            pinning the one build that was analysed. */
-        boolean o1Series = kv.startsWith("6.18.21-android17")
-                && kv.endsWith("-4k");
+        boolean o1Series = O1Profile.isSeries(kv);
         boolean yt = fp.contains("/yingtian/");
         boolean lh = fp.contains("/lhasa/");
-        String o1Dev = null;
-        for (int i = 0; i < O1_DEVICES.length; i++) {
-            if (fp.contains("/" + O1_DEVICES[i] + "/")) {
-                o1Dev = O1_DEVICES[i];
-            }
-        }
+        String o1Dev = O1Profile.detectDevice(fp);
         /* The O1 branch must only run for an O1 device: the verified
            yingtian/lhasa kernel is itself 6.18.21-android17...-4k, so a
            series match alone must not shadow the normal gate. */

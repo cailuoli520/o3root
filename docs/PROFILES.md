@@ -1,0 +1,61 @@
+# Profiles: O3 stable vs O1 staging
+
+> 中文版：[`PROFILES.zh-CN.md`](PROFILES.zh-CN.md).
+
+O3 Root ships one APK for two very different flows. This note records where
+they diverge, which one is verified, and when (not) to split them into separate
+build flavors or branches.
+
+## Two profiles
+
+| | O3 (`yingtian` / `lhasa`) | O1 (`dijun` / `jinghu` / `violin`) |
+|---|---|---|
+| Gate | exact model fingerprint **and** exact kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | O1 codename + one of the two analysed kernels, or the same series in relaxed mode |
+| Kernel profile | single `selinux_state` constant | two constants, selected from `uname().release` (legacy OS4.0.0.x / current OS4.0.5.0–4.0.6.0) |
+| KernelSU | stock tiann LKM loads directly; manager opens | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM |
+| Custom `.ko` | supported | disabled in shadow mode |
+| Expected end state | `uid=0`, `KSU_MODULE LIVE`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing; fallback: rootd only, Permissive |
+| Hardware status | verified on `yingtian` (v3.0–v3.2.1, re-checked on v3.3.4) | legacy rootd: one community report (issue #2); shadow mode: **static analysis only** |
+| Code | mostly unchanged since v3.3 | payload `o3_shadow_*()`, `payload/shadow/`, app O1 gate + shadow UI |
+
+## Paths and their markers
+
+1. **O3 stable** — gate passes, normal payload → `KSU_MODULE LIVE` → manager.
+2. **O1 shadow** — analysed kernel: `KSU_TP_NOP n=1` → `KSU_MODULE LIVE` →
+   `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → manager.
+3. **O1 fallback (rootd)** — loose 6.18.21 O1 kernel, missing shim asset or
+   `O3SHADOW_ROLLBACK`: stage 0/1 still run, `@o3p_rootd` provides root, no
+   manager, end state Permissive.
+4. **Rejected** — anything else: firmware gate stops before the payload.
+
+## Version and channel policy
+
+- **One stable APK** (`v3.3.7`, versionCode 29) carries all four paths; the gate
+  decides automatically, so users never pick a profile.
+- O1 status is stated per path in `README.md`, `docs/TESTING_O1.md` and the
+  support table in the release post. Do not describe O1 shadow as verified
+  until a tester report with the markers above is in.
+- Feature branches (`o1-ksu-shadow`, `o1-shadow-integration`) are squashed into
+  `main` and deleted after the release tag; keep only tags.
+- A separate O1 tester build is only produced when a tester needs extra logging
+  or a hidden console; it uses `BETA=1 BETA_VERSION=…-o1-test BETA_CODE=…` and
+  is never the stable artifact.
+
+## When to split
+
+- **Now: no split.** The exploit core, cred swap, rootd, manager install and
+  docs are shared; splitting would duplicate maintenance while the shadow path
+  is still unverified.
+- **After O1 shadow passes on hardware:** build two flavors from the same
+  commit (`FLAVOR=o3` / `FLAVOR=o1`) if the O3 APK should stop carrying the
+  shadow code and shim asset. Same signature, separate versionCodes.
+- **Only with a real O1 user base:** consider a separate product/repo, sharing
+  the exploit core. Do not fork the repository before that.
+
+## Files
+
+- App policy: `app/src/o3/st/root1/O1Profile.java` (codename, analysed kernels,
+  series rule) + `Main.java` state machine.
+- Payload policy: `payload/o3p.c` `selinux_state_static()`, `o3_shadow_*()`.
+- Shim: `payload/shadow/o3ksu_shadow.c`, `docs/O1_KERNELSU_SHADOW.md`.
+- Tester guide: `docs/TESTING_O1.md`.

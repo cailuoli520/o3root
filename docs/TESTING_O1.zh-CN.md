@@ -137,7 +137,7 @@ adb install -r release/o3root2-v3.3.7.apk
 ```
 
 先核对产物：14,251,604 B，sha256
-`7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`
+`425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`
 （versionCode 29 / versionName `3.3.7`）。versionCode 29 高于历史测试构建
 （26）；从 `v3.3.5-o1-test` 换回正式版可直接覆盖安装，反过来需要先卸载或用
 `adb install -r -d`。
@@ -237,7 +237,7 @@ KernelSU——按回退标准记录，并反馈失败原因。
 
 开 issue（GitLab 主仓库；历史 GitHub issue #2 / #3 仅作记录），附上：
 
-- **APK 文件名及其 sha256**（`o3root2-v3.3.7.apk` 对应 `7613319d…`）—— 用于锁定
+- **APK 文件名及其 sha256**（`o3root2-v3.3.7.apk` 对应 `425c4e63…`）—— 用于锁定
   确切产物；
 - 设备代号、完整 `Build.FINGERPRINT`、`uname -r` / 内核行，以及 OS4 构建号
   （`OS4.0.0.x` 还是 `OS4.0.5.0` / `4.0.6.0`）；

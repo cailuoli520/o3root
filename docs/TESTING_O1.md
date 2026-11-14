@@ -101,7 +101,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
 - The v3.3.7 stable APK: `release/o3root2-v3.3.7.apk`, 14,251,604 B,
-  `sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`,
+  `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`,
   versionCode 29.
 - Android 17 note: Shizuku 13.5.4 crashes on Android 17
   (`AbstractMethodError: IProcessObserver.onProcessStarted`). O1 testers need a
@@ -122,7 +122,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
    adb install -r release/o3root2-v3.3.7.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
    # versionCode=29  versionName=3.3.7
-   sha256sum release/o3root2-v3.3.7.apk   # 7613319d…b09b
+   sha256sum release/o3root2-v3.3.7.apk   # 425c4e63…b09b
    ```
 
    Older build? v3.3.5 is code 25 and v3.3.6 is code 28 (both lower than 29, so

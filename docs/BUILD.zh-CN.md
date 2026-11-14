@@ -181,7 +181,7 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 参考构建（v3.3.7，`release/o3root2-v3.3.7.apk`）：
 
 - APK `14,251,604` 字节
-- `sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`
+- `sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`
 - versionCode 29 / versionName `3.3.7`（2026-11-14）
 - payload `libo3p.so` `1,504,460` 字节（配官方 LKM + O1 影子表加载器），
   `sha256 36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；

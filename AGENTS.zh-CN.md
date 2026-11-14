@@ -13,7 +13,7 @@
 ## 状态
 
 - 发布 **v3.3.7**（最新稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
-  （`14,251,604 B`，`sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`，
+  （`14,251,604 B`，`sha256 425c4e63d8778f26c7c15e92b6b5bc09153830e7d3e4d176e5667a20a6b476db`，
   versionCode 29 / `3.3.7`）。它把 O1 **影子 syscall 表**实验支持并入正式版：
   在两代已分析 O1 内核上，App 自动要求 tiann KernelSU 管理器并加载内置 tiann
   v3.3.1 LKM；载荷在 `insmod` 前把该 LKM 的 `sys_enter` tracepoint 注册调用改成
@@ -211,7 +211,7 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
     “当前代”默认值并告警；`O3P_SELINUX_PROFILE=o1` 不再强制旧常量。v3.3.5 在
     新 OTA 上失败正是因为旧地址落在 `selinux_avc` 内部。除非重新做静态分析并更新
     两代常量与 App 门禁的内核串，否则不要把这段选择逻辑“简化”成写死一个地址。
-    影子模式**只在两代已分析内核**上启用；新一代需要同时加入 `O1_KERNELS[]`、
+    影子模式**只在两代已分析内核**上启用；新一代需要同时加入 `O1Profile.KERNELS[]`、
     载荷的 release 字符串识别，并做自己的静态验证后才能开影子模式。
 
 ## 已验证 / 未验证
