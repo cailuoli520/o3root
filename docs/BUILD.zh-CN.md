@@ -63,16 +63,17 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      77,952 B（载荷）
+# build/o3p.bin      78,144 B（载荷）
 # build/libo3p.so    载荷 + 三个 LKM（blob v2 trailer）
 ```
 
 `build-payload.sh` 只需要 `NDK_CC`。KernelSU LKM 位于
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`；默认输出与
-`release/o3root2-v3.3.5.apk` 里的参考构建一致（`libo3p.so` 的
-`sha256 fef5e065…`）。已发布的 v3.3.5 APK 内嵌同一载荷（自 v3.3 起未变）；
-v3.3（`sha256 c98a9ced…`）与 v3.2（旧载荷 `e479e539…`）保留在 git 历史
-tag `v3.3` / `v3.2`。
+`release/o3root2-v3.3.6.apk` 里的参考构建一致（`libo3p.so` 1,496,860 B，
+`sha256 36a56153…`；`o3p.bin` 78,144 B）。v3.3.6 的 payload 有变化（新增 O1
+双代常量选择），其 `libo3p.so` 与 v3.3.5 的 1,496,668 B / `sha256 fef5e065…`
+不同；v3.3.5 的数值仅作为历史参考。v3.3（`sha256 c98a9ced…`）与 v3.2（旧载荷
+`e479e539…`）保留在 git 历史 tag `v3.3` / `v3.2`。
 
 你也可以直接在设备上（root/shell）运行载荷：
 
@@ -115,7 +116,10 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
 4. 点 **Continue to UID 0** 等待。成功会打印 `★ UIDNOW uid=0`、
    `KSU_INSMOD_OUT:[rc=0]`、`★ KSU_MODULE LIVE`，然后打开 KernelSU 管理器。
    O1 上不会出现 `KSU_MODULE LIVE`、也没有管理器：成功标志是
-   `★ UIDNOW uid=0` 加上 `@o3p_rootd` 行。
+   `★ UIDNOW uid=0` 加上 `@o3p_rootd` 行。v3.3.6 支持 O1 的两代内核（旧代
+   OS4.0.0.x 与新代 OS4.0.5.0 / 4.0.6.0，按内核 release 字符串选择各自的
+   `selinux_state` 常量）；**新代 OTA 上 v3.3.5 及更早版本会失败**，必须用
+   v3.3.6。详见 `docs/TESTING_O1.zh-CN.md`。
 5. 如果没装内置 KernelSU 管理器，按钮会变成 **安装 KernelSU 管理器**，点击安装
    内置 APK（需要确认系统安装器提示）。
 
@@ -136,6 +140,7 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 | 现象 | 处理 |
 |---|---|
 | `固件门禁未通过` | 内核/fingerprint 不匹配 —— 见 `docs/ARCHITECTURE.md` 的 kernel profile |
+| 新代 O1（OS4.0.5.0 / 4.0.6.0）上失败 | v3.3.5 及更早只带旧 `selinux_state` 常量，旧地址落在 `selinux_avc` 内 —— 换用 v3.3.6，并确认日志里 `base=0xffffffc082959630`、`SELWRITE target=0x…959629` |
 | 反复 `VERDICT NO_RECLAIM` | 竞态是概率性的；再点 Continue（或重启），通常 1–6 次内成功 |
 | 加载 KernelSU 后断网 | SELinux 被切回 Enforcing 且 `policycap` 被污染 —— 点恢复按钮（`su -c setenforce 0`）或重启 |
 | Shizuku 变成 root 模式而非 shell | 在没有 `su` 的设备上以 adb/无线调试模式启动 Shizuku；root 模式会被链路拒绝 |
@@ -144,19 +149,27 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 
 ## 可复现性
 
-参考构建（v3.3.5，release/o3root2-v3.3.5.apk）：
+参考构建（v3.3.6，`release/o3root2-v3.3.6.apk`）：
 
 - APK `14,243,344` 字节
-- `sha256 28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`
-- payload `libo3p.so` `1,496,668` 字节（配官方 LKM），
-  `sha256 fef5e065fb20e07b39ab4246eb1ef0d8e637f0a9cc77465c395e2432d9ebadeb`
-  —— 自 v3.3 起未变；v3.3（14,243,344 B，`sha256 c98a9ced…`）保留在 tag `v3.3`
+- `sha256 c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`
+- versionCode 28 / versionName `3.3.6`（2026-11-14）
+- payload `libo3p.so` `1,496,860` 字节（配官方 LKM），
+  `sha256 36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`；
+  容器内 `o3p.bin` 78,144 字节，`sha256 1dd1163e…`
 
-测试构建（v3.3.5-o1-test，`release/test/o3root2-v3.3.5-o1-test.apk`）为
+上一正式版 v3.3.5（`release/o3root2-v3.3.5.apk`，`14,243,344` B，`sha256
+28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`，
+versionCode 25）作为历史保留；它的 payload 是 `libo3p.so` 1,496,668 B /
+`sha256 fef5e065…`，**不适用新代 O1**。v3.3（14,243,344 B，`sha256
+c98a9ced…`）保留在 tag `v3.3`。
+
+测试构建（历史）：v3.3.5-o1-test，`release/test/o3root2-v3.3.5-o1-test.apk` 为
 `14,247,440` B /
 `sha256 405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`，
-只多出控制台类与 manifest 条目；上一 O1 测试构建（`v3.3.4-o1-test`，
-`sha256 1a298929…`）留在历史里。
+只多出控制台类与 manifest 条目；它只带旧代 O1 常量，**在新代 OTA 上会失败**。
+上一 O1 测试构建（`v3.3.4-o1-test`，`sha256 1a298929…`）留在历史里。
+v3.3.6 没有公开发布的控制台测试构建。
 
 上面的 APK 哈希是提交进仓库产物的指纹。`app/build.sh` 每次会重新打包（新时间戳）
 并重新签名，所以用相同源码重建会得到不同的 APK 哈希，但 dex、资源与 `libo3p.so`
@@ -166,20 +179,27 @@ v3.1/v3.1.1 只新增 Java 源文件（`CustomKo`、`KoResult`、`KoChoice`、`K
 `KoApplyTask`、`ClickPickKo`、`LongClearKo`）与载荷里的
 `ko_validate()`/`O3P_CUSTOM_KO`；上面两条构建命令不变。v3.2 新增 `BuildInfo`
 （版本 + 控制台开关）与 `ClickCopyLog`，并让 LogBox 可选中/复制。测试变体用
-`BETA=1` 构建（默认 versionCode 18、versionName `3.2.1-console`；当前测试构建为
-`3.3.5-o1-test` / 26，生成 `build/gen/BuildInfo.java` 与带隐藏
-`ConsoleActivity` 的 `build/AndroidManifest.xml`）；正式版编译跟踪的
-`BuildInfo.java`（`CONSOLE=false`、`3.3.5`）并排除
-`ConsoleActivity.java`/`ConsoleGate.java`。
+`BETA=1` 构建（默认 versionCode 18、versionName `3.2.1-console`；最后一个公开的
+控制台测试构建是历史里的 `3.3.5-o1-test` / versionCode 26，v3.3.6 没有公开发布
+的测试构建；生成 `build/gen/BuildInfo.java` 与带隐藏 `ConsoleActivity` 的
+`build/AndroidManifest.xml`）；正式版编译跟踪的 `BuildInfo.java`
+（`CONSOLE=false`、`3.3.6`）并排除 `ConsoleActivity.java`/`ConsoleGate.java`。
+构建 v3.3.6 测试变体的示例（versionCode 可自行调整，仅用于本地验证）：
+`BETA=1 BETA_VERSION=3.3.6-o1-test BETA_CODE=29 bash app/build.sh`。
 `VERIFY_BETA=1 bash scripts/verify.sh` 会同时构建并检查两个变体。
 
 v3.3 增加实验性 O1（XRING）内核 profile：载荷运行时根据 `uname().release`
-选择 `selinux_state` 链接地址（日志 `SELINUX_PROFILE kernel=… base=…`），
+选择 `selinux_state` 链接地址（日志 `SELINUX_PROFILE kernel=… base=… src=…`），
 `Main.checkFirmware()` 接受 `dijun` / `jinghu` / `violin` 与 O1 内核串。
 v3.3.5 让该 profile 设置 `O3P_NOKSU=1`：KernelSU LKM 的 `sys_call_table` 页补丁
 在 O1 EL2 hypervisor 下无法落地（该页只读），因此不加载 LKM，O1 上既没有
-`KSU_MODULE LIVE` 也没有管理器；root 只由 `@o3p_rootd` 提供。O1 路径仅社区实测
-（issue #2，`jinghu`）；见 `docs/TESTING_O1.md`。正式版版本为 3.3.5
-（versionCode 25）；测试构建用
+`KSU_MODULE LIVE` 也没有管理器；root 只由 `@o3p_rootd` 提供。v3.3.6 支持两代 O1
+内核：旧代 OS4.0.0.x（`g1d099fcb35e0`，`selinux_state 0xffffffc082958630`）与新代
+OS4.0.5.0 / 4.0.6.0（`g284297031c53`，`selinux_state 0xffffffc082959630`）；
+payload 同时携带两个常量并按 release 字符串选择，App 门禁同时接受两个内核串。
+v3.3.5 在新代 OTA 上会因旧常量失败。O1 旧代仅社区实测（issue #2，`jinghu`），
+新代只有静态分析；见 `docs/TESTING_O1.zh-CN.md`。正式版版本为 3.3.6
+（versionCode 28），上一正式版 v3.3.5（versionCode 25）作为历史保留；最后一个
+公开的控制台测试构建是历史里的
 `BETA=1 BETA_VERSION=3.3.5-o1-test BETA_CODE=26 bash app/build.sh`
-（versionName `3.3.5-o1-test`，versionCode 26，含隐藏控制台）。
+（versionName `3.3.5-o1-test`，versionCode 26，含隐藏控制台，只适用旧代）。

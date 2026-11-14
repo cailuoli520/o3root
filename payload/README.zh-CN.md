@@ -50,7 +50,12 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
    自己的 `setenforce(1)` 无害（`O3P_CODEPATCH=1` 可回退旧补丁）。随后写
    `/data/local/tmp/o3p_ksu.ko`，从 fork 出的 `/system/bin/sh` 执行 `insmod`。
    v3.3.5 起 O1 profile 会导出 `O3P_NOKSU=1`，在 O1 上不会加载任何内置 LKM
-   （`sys_call_table` 受 EL2 只读保护），root 由 `@o3p_rootd` 提供。
+   （`sys_call_table` 受 EL2 只读保护），root 由 `@o3p_rootd` 提供。v3.3.6 起
+   O1 有两代内核：载荷同时携带旧代
+   `SELINUX_STATE_O1_LEGACY_STATIC 0xffffffc082958630`（OS4.0.0.x，
+   `g1d099fcb35e0`）与新代 `SELINUX_STATE_O1_CURRENT_STATIC
+   0xffffffc082959630`（OS4.0.5.0 / 4.0.6.0，`g284297031c53`），由 `uname`
+   release 字符串选择；`O3P_SELINUX_PROFILE=o1` 只标记 O1、不再强制旧常量。
 7. **rootd**：fork 一个脱离的 root 守护进程；父进程以 `--rootd` exec 载荷，后者
    监听抽象 unix socket `@o3p_rootd`，只接受 uid 0 或 2000 的对端
    （SO_PEERCRED）。客户端：`--shell "<cmd>"`。
@@ -64,6 +69,7 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
 | `O3P_SELDIRTY` | `1` | 旧 stage-0 写：在 `selinux_state` 写 8 字节（污染 `policycap[]`、终态 Permissive，Enforcing 回来会断网）。v3 默认是 `selinux_state-7` 的干净非对齐零写。 |
 | `O3P_CODEPATCH` | `1` | 旧 KernelSU init 补丁（`mov w0,#1`→`#0`）；v3 默认加载未修改模块。 |
 | `O3P_NOSEL` | `1` | 跳过 stage 0（SELinux）——仅调试。 |
+| `O3P_SELINUX_PROFILE` | `o1` | 选择 O1（XRING）内核 profile；App 对识别到的 O1 机型会自动导出。v3.3.6 起它只标记“这是 O1”，`selinux_state` 地址仍由 `uname` release 字符串在两代常量之间选择（新代 `…959630` / 旧代 `…958630`），不再强制旧常量。 |
 | `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。O1 profile 会自动设置：其 `sys_call_table` 在 EL2 hypervisor 下无法打补丁，因此 root 只由 `@o3p_rootd` 提供。 |
 | `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 248 符号表 + slide 重链接。 |
 | `O3P_KSU_FORK` | `tiann`/`next`/`sukisu` | 强制使用某个内置 LKM，而非按管理器选择。 |
@@ -96,8 +102,15 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.5 中未变（`libo3p.so` 1,496,668 B，sha256 `fef5e065…`）；O1
-  改动仅在 App 侧 —— O1 profile 导出 `O3P_NOKSU=1`。O1 上内置 LKM 必须保持不
+- 二进制在 v3.3.6 中有变化：`libo3p.so` 1,496,860 B，sha256
+  `36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`；
+  `o3p.bin` 78,144 B，sha256
+  `1dd1163e7619c2168e6cb582b26002e9fba673cd8634f50161df949f9a0b3207`
+  —— 新增的只有 O1 双代 `selinux_state` 常量与按 release 字符串选择。v3.3.5 的
+  1,496,668 B / `fef5e065…` 是历史值。O1 上内置 LKM 必须保持不
   加载：tracepoint hook 一旦生效，其 dispatcher 槽仍是 `__arm64_sys_ni_syscall`，
   pid 1/zygote/uid 2000 的系统调用会在第二次运行后返回 `-ENOSYS` 直到重启；
-  `@o3p_rootd` 仍提供 uid 0。见 `docs/TESTING_O1.md`。
+  `@o3p_rootd` 仍提供 uid 0。v3.3.5 及更早版本在新代 O1 OTA
+  （OS4.0.5.0 / 4.0.6.0）上会失败，因为它们只带旧 `selinux_state` 常量
+  `0xffffffc082958630`，该地址在新内核上落在 `selinux_avc` 内部。见
+  `docs/TESTING_O1.zh-CN.md`。

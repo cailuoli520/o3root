@@ -7,17 +7,23 @@
 
 ## 产物（v1.8，历史）
 
-> 当前发布件是 **v3.3.5**（稳定版）：`release/o3root2-v3.3.5.apk`（14,243,344 B，
-> sha256 `28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`，
-> versionCode 25）；上一稳定版 **v3.3**：`release/o3root2-v3.3.apk`（14,243,344 B，
+> 当前发布件是 **v3.3.6**（稳定版，2026-11-14）：`release/o3root2-v3.3.6.apk`
+> （14,243,344 B，sha256
+> `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
+> versionCode 28）；上一稳定版 **v3.3.5**：`release/o3root2-v3.3.5.apk`
+> （14,243,344 B，sha256
+> `28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`，
+> versionCode 25）；更早的 v3.3：`release/o3root2-v3.3.apk`（14,243,344 B，
 > sha256 `c98a9ced675abd5086da3c0bd05ff8fd836ae948e3bcaf1895a73414ad3bd21e`，
-> tag `v3.3`）；实验性 O1 测试构建 `release/test/o3root2-v3.3.5-o1-test.apk`
+> tag `v3.3`）。O1 测试构建 `release/test/o3root2-v3.3.5-o1-test.apk`
 > （14,247,440 B，sha256
 > `405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`，
-> versionCode 26；社区实测于 `jinghu`，维护者未独立复验）；上一 O1 测试
+> versionCode 26）是**历史构建**：它只带旧代 O1 常量，在新 OTA
+>（OS4.0.5.0 / OS4.0.6.0）上会失败，O1 请改用 v3.3.6。上一 O1 测试
 > `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）与
 > 上一测试构建 `release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256
-> `9cba365a…`）。下表的 13,973,008 B/`0d7c5ea8…` 仅指 v1.8 的 APK，保留作历史记录。
+> `9cba365a…`）也保留作历史。v3.3.6 的开发记录见文末。下表的
+> 13,973,008 B/`0d7c5ea8…` 仅指 v1.8 的 APK，保留作历史记录。
 
 | 文件 | 大小 | sha256 |
 |---|---|---|
@@ -791,3 +797,59 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   O1 测试者需要打过补丁的 Shizuku server；本项目不发布、也不修 Shizuku。
 - 待办：维护者独立复验 O1（目前仅一条 jinghu 社区报告）；`dijun` / `violin`；
   宽松门禁；O1 上第二次运行与长时稳定性测试。
+
+## v3.3.6（2026-11-14）—— O1 双代内核常量 + 发布
+
+- 新 OTA 的内核变化：2026-11-14 拿到 OS4.0.5.0 / OS4.0.6.0 的 O1（`dijun` /
+  `jinghu` / `violin`）内核——
+  `6.18.21-android17-5-g284297031c53-abogki553682993-4k`，42,940,928 B，sha256
+  `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d`。与旧代
+  （OS4.0.0.x，`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
+  42,936,832 B，sha256
+  `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac`）静态比对：
+  `init_user_ns` 仍为 `0xffffffc0826d10d8`，BTF / 结构偏移与调用顺序一致，只有
+  `selinux_state` 从 `0xffffffc082958630` 移到 `0xffffffc082959630`。
+- 失败根因（测试者反馈）：v3.3.5 在新 OTA 上失败。v3.3.5 的 O1 profile 只编译了
+  旧代常量 `0xffffffc082958630`（且 profile 为 `o1` 时直接使用它），该地址在新
+  内核上落在 `selinux_avc` 内部而不是 `selinux_state`，stage 0 没有清掉
+  `enforcing`，后续 cred swap 也随之失败。
+- 修复（payload）：`o3p.c` 同时编译
+  `SELINUX_STATE_O1_LEGACY_STATIC`（`0xffffffc082958630`，OS4.0.0.x）与
+  `SELINUX_STATE_O1_CURRENT_STATIC`（`0xffffffc082959630`，OS4.0.5.0 /
+  OS4.0.6.0），按 `uname().release` 选择：包含 `g284297031c53` /
+  `abogki553682993` 时用新代常量，包含 `g1d099fcb35e0` / `abogki538445360` 时用
+  旧代常量，其余用 yingtian 常量。`O3P_SELINUX_PROFILE=o1` 不再强制旧常量，只
+  标记“这是 O1”；release 无法识别时按新代处理（`env-default-current` /
+  `uname-fail-current`）。日志形如
+  `SELINUX_PROFILE kernel=… base=0x… src=env|default|env-default-current|uname-fail-current`。
+- 修复（App）：`Main.checkFirmware()` 的 O1 已分析字符串从一条变成两条，两代都
+  显示为“已分析构建”（`固件门禁通过（O1 实验性：…）`）；其它
+  `6.18.21-android17…-4k` 构建仍走宽松路径
+  （`固件门禁通过（O1 宽松模式：…）`）。O1 警告框补充说明新 OTA 已静态比对、
+  维护者尚未复验。除版本号与上述改动外，利用链、yingtian/lhasa 路径、O1 跳过
+  KernelSU（`O3P_NOKSU=1` + `@o3p_rootd`）均未变。
+- 预期日志（新 OTA）：`SELINUX_PROFILE … base=0xffffffc082959630`、
+  `SELWRITE target=0xffffffc082959629`、`ENFORCE:[0]`、
+  `UIDNOW uid=0 euid=0 gid=0`、`ROOTD … socket ready`、`FULLROOT armed=1`，随后
+  载荷自动执行 `ROOTD_OUT:[uid=0(root) …` 与 `Permissive`；旧 OTA 的 `SELWRITE`
+  目标是 `0xffffffc082958629`。预期干净启动 2 次 attempt 内成功、耗时 <10 s，
+  但这些仍是**预期**，新代尚未真机验证。
+- 产物：正式版 `release/o3root2-v3.3.6.apk` 14,243,344 B，sha256
+  `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
+  versionCode 28 / versionName 3.3.6。载荷本次有变化：`libo3p.so` 1,496,860 B，
+  sha256 `36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`；
+  `o3p.bin` 78,144 B，sha256
+  `1dd1163e7619c2168e6cb582b26002e9fba673cd8634f50161df949f9a0b3207`
+  （v3.3.5 为 1,496,668 B / 77,952 B，历史值）。上一正式版 v3.3.5 保留；
+  `v3.3.5-o1-test` 保留为历史测试构建。v3.3.6 的 tag / GitHub Latest 状态以实际
+  发布流程为准，本次更新不宣称已打 tag 或已是 Latest。
+- 实验支线：同一天还有独立的 O1 shadow staging 包
+  `3.3.6-o1-shadow-test`（versionCode 27，分支 `o1-ksu-shadow`，tag
+  `o1-shadow-table-test2`）。它验证的是独立的 “shadow syscall-table shim
+  loader” 实验（staging），与 v3.3.6 的“双常量”修复无关，**不是正式发布**，
+  也不在 `release/` 目录。
+- 未验证 / 待办：新代 O1 只有静态分析（无真机）；v3.3.6 的双常量选择逻辑尚未在
+  真机跑过；旧代仍是社区一条报告（`jinghu` / OS4.0.0.16），维护者未独立复验；
+  `dijun` / `violin` 未测；宽松门禁未复核。最优先事项：在 OS4.0.5.0 / 4.0.6.0
+  O1 上实测 v3.3.6，记录 `SELINUX_PROFILE` 的 base/src、`SELWRITE` 目标、
+  `UIDNOW`、rootd 与 `getenforce` 终态。

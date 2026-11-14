@@ -10,9 +10,9 @@
 
 | 项 | 值 |
 |---|---|
-| 发布 | v3.3.5，`release/o3root2-v3.3.5.apk`（14,243,344 B，sha256 `28dd6652…`；O1 profile 跳过 KernelSU LKM、root 只来自 `@o3p_rootd`；两步确认；LogBox/LKM 修复；无控制台）。上一稳定版 v3.3（14,243,344 B，sha256 `c98a9ced…`）保留在 tag `v3.3`，v3.2 在 `v3.2` |
-| 测试构建 | v3.2.1-console，`release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256 `9cba365a…`；隐藏 root 控制台） |
-| O1 测试构建 | v3.3.5-o1-test，`release/test/o3root2-v3.3.5-o1-test.apk`（14,247,440 B，sha256 `405158cc…`；v3.3.5 + 隐藏控制台；**社区实测于 `jinghu`，维护者未独立复验**）。上一 O1 测试构建 v3.3.4-o1-test 保留在 `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`） |
+| 发布 | v3.3.6，`release/o3root2-v3.3.6.apk`（14,243,344 B，sha256 `c53bc16b…`，versionCode 28；O1 双代内核常量 + O1 profile 跳过 KernelSU LKM、root 只来自 `@o3p_rootd`；两步确认；LogBox/LKM 修复；无控制台）。上一稳定版 v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）继续可用；更早的 v3.3（14,243,344 B，sha256 `c98a9ced…`）保留在 tag `v3.3`，v3.2 在 `v3.2` |
+| 测试构建 | v3.2.1-console，`release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256 `9cba365a…`；隐藏 root 控制台；历史版本，v3.3.6 没有公开发布的控制台构建） |
+| O1 测试构建 | v3.3.5-o1-test（历史），`release/test/o3root2-v3.3.5-o1-test.apk`（14,247,440 B，sha256 `405158cc…`；v3.3.5 + 隐藏控制台；**只适用于旧代 OS4.0.0.x，在新代 OS4.0.5.0 / 4.0.6.0 上会因旧 `selinux_state` 常量失败**；新 OTA 请用正式版 v3.3.6；旧代**社区实测于 `jinghu`，维护者未独立复验**）。上一 O1 测试构建 v3.3.4-o1-test 保留在 `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）。另有未发布的 O1 影子表 staging 包 `3.3.6-o1-shadow-test`（versionCode 27，`o1-ksu-shadow` 分支），不是发布件 |
 | 已验证设备 | 小米 Pad 9 Pro Max `yingtian`，HyperOS `OS4.0.16.0.XBMCNXM`，内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` |
 | 第二目标 | `lhasa`（Xiaomi 18 Fold）`OS4.0.26.0.XPNCNXM` —— 同内核 sha256 `cde87cd7…`（boot header/ramdisk 不同）；**未实机测试** |
 | 持久化 | 无（仅当前 boot） |
@@ -21,9 +21,13 @@
 App 日志中的成功标记（按顺序）：
 `★ UIDNOW uid=0` → `KSU_INSMOD_OUT:[rc=0]` → `★ KSU_MODULE LIVE` →
 `✔ 全部完成，正在打开 KernelSU…` → `top -> …me.weishu.kernelsu/.ui.MainActivity`。
-O1 上会跳过 LKM：`SELINUX_PROFILE kernel=… base=…` → `CREDPTR … PTR_OK` →
-`★ UIDNOW uid=0` → rootd（`fork` / `sock ready` / `FULLROOT armed`）→
-`CLIENT …` / `SHELL …`；没有 `KSU_MODULE LIVE`，也没有管理器。
+O1 上会跳过 LKM：`SELINUX_PROFILE kernel=… base=…`（v3.3.6 起旧代
+`base=0xffffffc082958630`、新代 `base=0xffffffc082959630`；由 App 启动时通常
+`src=env`，裸跑未导出 `O3P_SELINUX_PROFILE` 时 `src=default`，`uname` 失败时另有
+`uname-fail-current`）→ `SELWRITE target=0x…958629`（新代 `…959629`）→
+`ENFORCE:[0]` → `CREDPTR … PTR_OK` → `★ UIDNOW uid=0` → rootd（`fork` /
+`sock ready` / `FULLROOT armed`）→ `ROOTD_OUT:[uid=0(root) …`；没有
+`KSU_MODULE LIVE`，也没有管理器。
 健康状态：`getenforce` = `Enforcing`（yingtian/lhasa，v3；旧路径
 `O3P_SELDIRTY=1` 会停在 Permissive），O1 上按设计为 `Permissive`；网络可用、
 `boot_id` 未变。
@@ -189,10 +193,13 @@ xattr）；`restorecon -R` 会跳过该目录本身。正常 v1.7+ 流程（含 
 9. **LKM ABI 风险**（困难）：上游 LKM 是为 `6.18.32-4k` 构建的，被重链接后加载
    到 `6.18.21`。用 KernelSU 源码针对本内核配置（或匹配的 GKI）构建，可消除
    ABI 错配与“修改过的模块”顾虑；需要内核源码/配置。
-10. **独立复验 O1**（容易，需要硬件）。目前唯一的 O1 结果是一条社区报告
+10. **独立复验 O1**（容易，需要硬件）。目前旧代 O1 只有一条社区报告
     （`jinghu`，issue #2，两次干净启动）；维护者没有复现，`dijun`/`violin`
-    未测试，宽松 OS4.0.0.x 门禁也从未跑过。在自己的 O1 设备上验证并记录原始
-    日志（`SELINUX_PROFILE`、`UIDNOW`、rootd 行、`getenforce`）。
+    未测试，宽松 OS4.0.x 门禁也从未跑过。新代 O1（OS4.0.5.0 / 4.0.6.0，
+    `g284297031c53` 内核）只有静态分析，v3.3.6 的双常量选择本身从未在真机上
+    执行过；在新 OTA 上验证 v3.3.6 并记录原始日志（`SELINUX_PROFILE` 的 base、
+    `SELWRITE target=0x…959629`、`UIDNOW`、rootd 行、`getenforce`）是当前
+    最高价值的待办。
 
 ## 复现工作流（开发循环）
 
@@ -445,3 +452,55 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   打过补丁的 Shizuku server；本项目不发布也不修 Shizuku。
 - 待办：维护者独立复验 O1；`dijun`/`violin`；宽松门禁；O1 上第二次运行与
   长时稳定性。
+
+## v3.3.6 —— O1 双代内核常量 + 发布（2026-11-14）
+
+- **新代 O1 内核**：OS4.0.5.0 / OS4.0.6.0 的
+  `6.18.21-android17-5-g284297031c53-abogki553682993-4k`，42,940,928 B，
+  sha256 `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d`，
+  `selinux_state` 链接地址 `0xffffffc082959630`。与旧代
+  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（42,936,832 B，sha256
+  `0d9917ca…`，`selinux_state 0xffffffc082958630`）逐项静态比对后，只有
+  `selinux_state` 地址不同；`init_user_ns` 仍为 `0xffffffc0826d10d8`。2026-11-14
+  的状态是**仅静态分析、无真机验证**。
+- **失败根因**：测试者反馈 v3.3.5 在新 OTA 上失败。v3.3.5 的 payload 只编译进旧
+  常量，且 App 导出 `O3P_SELINUX_PROFILE=o1` 时会强制旧值；旧地址在新内核上落在
+  `selinux_avc` 内部而不是 `enforcing` 字节，stage 0 因此无法清掉 enforcing。
+- **修复（payload）**：`o3p.c` 同时定义
+  `SELINUX_STATE_O1_LEGACY_STATIC 0xffffffc082958630` 与
+  `SELINUX_STATE_O1_CURRENT_STATIC 0xffffffc082959630`；
+  `selinux_state_static()` 按 `uname` release 选择：含 `g284297031c53` 或
+  `abogki553682993` → 当前代，含 `g1d099fcb35e0` 或 `abogki538445360` → 旧代。
+  `O3P_SELINUX_PROFILE=o1` 现在只标记“这是 O1”，不再强制旧常量；两代都不命中时
+  默认当前代并记 `src=env-default-current`；`uname` 失败时记
+  `uname-fail-current`。日志仍为 `SELINUX_PROFILE kernel=… base=0x… src=…`。
+- **修复（App）**：`Main.O1_KERNELS` 同时接受两个已分析内核串，两代都按实验路径
+  打印 `固件门禁通过（O1 实验性：<代号> / <kv>）`；其他
+  `6.18.21-android17…-4k` 构建仍走宽松模式。O1 警告文案更新为：旧代已在
+  Xiaomi Pad 7 Ultra（`jinghu` / OS4.0.0.16）完成社区测试；新代内核已静态比对
+  （仅 `selinux_state` 偏移变化）；维护者尚未独立复验。除此之外 v3.3.5 的行为
+  全部保留：O1 跳过 KernelSU LKM（`O3P_NOKSU=1`）、两步确认、无控制台、内置
+  LKM 未变。
+- **预期标记**（新代；旧代把地址换成 `…958` 系列）：
+  `SELINUX_PROFILE kernel=6.18.21-android17-5-g284297031c53-… base=0xffffffc082959630`
+  （经 App 启动时通常 `src=env`）→ `SELWRITE target=0xffffffc082959629` →
+  `ENFORCE:[0]` → `★ UIDNOW uid=0 euid=0 gid=0` → `ROOTD`/`ROOTD sock ready` →
+  `FULLROOT armed=1`。期望干净启动 2 次 attempt 内、10 s 内完成；新代**尚未**
+  真机验证，这是预期而不是结果。
+- **载荷二进制**：`libo3p.so` 1,496,860 B sha256
+  `36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`；
+  `o3p.bin` 78,144 B sha256
+  `1dd1163e7619c2168e6cb582b26002e9fba673cd8634f50161df949f9a0b3207`。
+  v3.3.5 的 77,952 B / `libo3p.so` 1,496,668 B / sha256 `fef5e065…` 作为历史保留。
+- **发布**：正式版 v3.3.6，`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256
+  `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
+  versionCode 28 / `3.3.6`，日期 2026-11-14。上一正式版 v3.3.5 继续可用；
+  `v3.3.5-o1-test` 仅作为历史保留（只适用旧代）。截至本次文档更新，仓库里还没有
+  v3.3.6 的 git tag / GitHub release 记录——不要写成“已有 tag”或“GitHub Latest”。
+- **另一条实验线**：未发布的 O1 影子系统调用表 staging 包
+  `3.3.6-o1-shadow-test`（versionCode 27，`o1-ksu-shadow` 分支，tag
+  `o1-shadow-table-test2`）实现的是 shadow syscall-table shim loader，与本次
+  “两代常量”修复无关，也不是发布件；不要混入发布说明。
+- **验证缺口**：新代 O1 无真机验证；旧代只有一次社区报告（`jinghu`，issue #2）；
+  v3.3.6 的双常量选择逻辑本身也尚未在任何真机上执行过。`dijun`/`violin`、
+  `lhasa`、宽松门禁仍未测试。

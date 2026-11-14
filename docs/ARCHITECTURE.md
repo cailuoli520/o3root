@@ -220,35 +220,52 @@ The stable build contains no console classes and its manifest has no
 
 ### v3.3 — O1 (XRING) kernel profile
 
-`dijun`, `jinghu` and `violin` (OS4.0.0.x on Xiaomi's O1 SoC) ship one and the
-same kernel: 42,936,832 B, `sha256 0d9917ca…`, `Linux version
-6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` (built 2026-07-28). It
-was compared with the yingtian image used by v3.0–v3.2: BTF layouts
-(`task_struct`, `cred`, `k_itimer`, `selinux_state`), the config (only
+`dijun`, `jinghu` and `violin` (Xiaomi's O1 SoC) now have **two kernel
+generations**:
+
+| generation | release string | image | `selinux_state` | status |
+|---|---|---|---|---|
+| legacy OS4.0.0.x | `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` | 42,936,832 B, `sha256 0d9917ca…` | `0xffffffc082958630` | community-tested once (`jinghu` / OS4.0.0.16) |
+| current OS4.0.5.0 / OS4.0.6.0 | `6.18.21-android17-5-g284297031c53-abogki553682993-4k` | 42,940,928 B, `sha256 1a971c83…` | `0xffffffc082959630` | statically analysed 2026-11-14 only; no hardware run |
+
+The legacy image was compared with the yingtian image used by v3.0–v3.2: BTF
+layouts (`task_struct`, `cred`, `k_itimer`, `selinux_state`), the config (only
 `CONFIG_DPM_WATCHDOG` differs), and the 128-call `begin_new_exec` order (the
 POSIX-timer cleanup still happens after `exec_task_namespaces`, so the
 CVE-2026-98260 fix `acb03d388181` from 6.18.54+ is absent) are identical.
 `init_user_ns` is at the same address; only `selinux_state` moved one page down.
+The current image was statically compared with the legacy one on 2026-11-14:
+the exploit-relevant layout is unchanged apart from the `selinux_state` offset
+(one page up, equal to yingtian's address), and `init_user_ns` is still the
+same.
 
-The payload therefore selects the base at runtime: `selinux_state_static()`
-first honours `O3P_SELINUX_PROFILE` (the app exports `o1` for any recognised O1
-device), then falls back to `uname().release`: `SELINUX_STATE_O1_STATIC`
-(`0xffffffc082958630`) when the release contains `g1d099fcb35e0` or
-`abogki538445360`, otherwise the yingtian constant. It prints
+The payload selects the base at runtime: `selinux_state_static()` first honours
+`O3P_SELINUX_PROFILE` (the app exports `o1` for any recognised O1 device), then
+falls back to `uname().release`. In v3.3.6 it carries both constants —
+`SELINUX_STATE_O1_LEGACY_STATIC` (`0xffffffc082958630`) and
+`SELINUX_STATE_O1_CURRENT_STATIC` (`0xffffffc082959630`) — picks the legacy one
+when the release contains `g1d099fcb35e0` or `abogki538445360`, the current one
+when it contains `g284297031c53` or `abogki553682993`, and the current one for
+an unknown O1 build reached through the app's relaxed gate. (In v3.3/v3.3.5
+`O3P_SELINUX_PROFILE=o1` forced the legacy constant; that is exactly why
+v3.3.5 failed on OS4.0.5.0 / OS4.0.6.0 — the stale address lands inside
+`selinux_avc` instead of clearing `enforcing`.) It prints
 `SELINUX_PROFILE kernel=… base=0x… src=env|uname`. The slide is still derived
 from `init_user_ns`, so no other constant changes. `Main.checkFirmware()`
-accepts the three codenames with the analysed O1 kernel (experimental path) or
-with any `6.18.21-android17…-4k` kernel in the OS4.0.0.x family (relaxed path:
-the same O1 address is used although that build was not compared, and the UI
-shows a stronger warning). Kernels outside the series still hit the normal
-gate.
+accepts the three codenames with either analysed O1 kernel (experimental path,
+`O1_KERNELS[]`) or with any `6.18.21-android17…-4k` kernel in the series
+(relaxed path: no per-build comparison, and the UI shows a stronger warning).
+Kernels outside the series still hit the normal gate.
 
-No O1 hardware has run this profile. The main open risks are the older
-`posix_cpu_timer_del` (O1 uses `__rcu_read_lock` + `pid_task` +
-`__lock_task_sighand`, yingtian uses `timer_lock_sighand`), which can change
-UAF timing, and loading the relinked KernelSU LKM (every UNDEF symbol it needs
-exists in the O1 image; `__versions` is empty and `MODULE_SIG_FORCE` is unset).
-`docs/TESTING_O1.md` is the tester guide.
+The legacy generation has one community report (`jinghu` / OS4.0.0.16, two
+clean boots with `uid=0` + `@o3p_rootd`); the maintainer has not independently
+verified it. The current generation has **no hardware run yet**. The main open
+risks are the older `posix_cpu_timer_del` (O1 uses `__rcu_read_lock` +
+`pid_task` + `__lock_task_sighand`, yingtian uses `timer_lock_sighand`), which
+can change UAF timing, and the fact that the KernelSU LKM route cannot work on
+O1 at all (`v3.3.4-o1-test` showed its `sys_call_table` patch cannot land under
+the EL2 hypervisor), so v3.3.5+ sets `O3P_NOKSU=1` there. `docs/TESTING_O1.md`
+is the tester guide.
 
 ## rootd
 
@@ -278,10 +295,11 @@ alive for the rest of the boot:
 - Firmware gate: the kernel release string must match
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`, and the device build
   fingerprint must contain `/yingtian/` or `/lhasa/`.
-  v3.3 also accepts `/dijun/`, `/jinghu/` or `/violin/` with the O1 kernel
-  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`, or with any
-  `6.18.21-android17…-4k` kernel in the OS4.0.0.x family (relaxed mode); that
-  profile is experimental and static-analysis only (see below).
+  v3.3 also accepts `/dijun/`, `/jinghu/` or `/violin/` with an analysed O1
+  kernel — legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` or
+  current `6.18.21-android17-5-g284297031c53-abogki553682993-4k` — or with any
+  `6.18.21-android17…-4k` kernel in the series (relaxed mode). The current O1
+  generation is static-analysis only (see below).
 
 ## Kernel profile
 
@@ -309,21 +327,27 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3, experimental)
+### O1 profile (v3.3 / v3.3.6, experimental)
 
-The three O1 OTAs share one kernel (42,936,832 B, `sha256 0d9917ca…`). Only
-these values differ from the yingtian table:
+The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
+42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the
+legacy column below; the current one (OS4.0.5.0 / OS4.0.6.0, 42,940,928 B,
+`sha256 1a971c83…`) was statically compared with it on 2026-11-14 and only
+`selinux_state` changed.
 
-| symbol | value |
-|---|---|
-| `selinux_state` | `0xffffffc082958630` |
-| `selinux_state - 7` neighbour | still `avc_latest_notif_update.notif_lock` (verified with `neighbor_lookup.py`) |
-| kernel image sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` |
+| symbol | legacy OS4.0.0.x | current OS4.0.5.0 / OS4.0.6.0 |
+|---|---|---|
+| `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` (same as yingtian) |
+| `selinux_state - 7` neighbour | `avc_latest_notif_update.notif_lock` (verified with `neighbor_lookup.py`) | same static object by the static comparison; re-verify with `neighbor_lookup.py` on the image |
+| kernel image sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` | `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d` |
+| status | community-tested once (`jinghu` / OS4.0.0.16) | static analysis only, no hardware run |
 
-`init_user_ns` is identical (`0xffffffc0826d10d8`), so the slide formula and
-`INIT_USER_NS_STATIC` stay valid. The payload only swaps the `selinux_state`
-base; all structure offsets match, and the `do_timer_create+0x68` probe lands on
-the same `cbz` instruction. `posix_cpu_timer_del` differs (see above).
+`init_user_ns` is identical (`0xffffffc0826d10d8`) in both, so the slide formula
+and `INIT_USER_NS_STATIC` stay valid. The payload only swaps the
+`selinux_state` base; all structure offsets match, and the `do_timer_create+0x68`
+probe lands on the same `cbz` instruction. On O1 the KernelSU LKM route is
+unusable (v3.3.4-o1-test), so v3.3.5+ sets `O3P_NOKSU=1`; `posix_cpu_timer_del`
+differs from yingtian (see above).
 
 ### Porting to another kernel
 
@@ -360,7 +384,8 @@ the same `cbz` instruction. `posix_cpu_timer_del` differs (see above).
    `KSU_CODEPATCH … -2` if it cannot find the sequence. The v3 default skips
    the patch entirely.
 7. Update the firmware gate (`Main.checkFirmware`) and rebuild the APK —
-   v3.3's O1 profile is the reference for adding a second kernel (runtime
-   base selection + a gate branch) instead of replacing the yingtian one.
+   v3.3.6's O1 profile is the reference for adding kernel generations
+   (`O1_KERNELS[]` in the gate, a constant pair selected from the release
+   string in the payload) instead of replacing the yingtian one.
 
 KASLR itself needs no per-device work: the slide is derived at runtime.

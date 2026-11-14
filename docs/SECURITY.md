@@ -2,7 +2,7 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v3.3.5 (2026-11-08); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v3.3.6 (2026-11-14); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 ## Read this first
 
@@ -36,34 +36,43 @@ the kernel**, so treat it as code, not data:
   before starting the payload; it is a guard against accidental runs, not a
   safety proof.
 - Since v3.1.1 the selected module is persisted in the app-specific files
-  directory (`custom-ko.ko` + `custom-ko.meta`，external storage under
+  directory (`custom-ko.ko` + `custom-ko.meta`, external storage under
   `Android/data/o3.st.root1/files`) and restored on the next
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
-- The test builds (v3.2.1-console and v3.3.5-o1-test) also ship a hidden root console (long press the
+- The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
+  `3.3.6-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
   away; the hidden entry is not a security boundary, and the stable build
   contains no console code at all.
-- v3.3.5 adds an experimental O1 (XRING) kernel profile for `dijun` / `jinghu` /
-  `violin`, based on a comparison of the O1 kernel and the yingtian kernel
-  (same kernel series 6.18.21, identical BTF/config, same `begin_new_exec`
-  timer cleanup order, one different `selinux_state` address). It is
-  **community-tested once** — GitHub issue #2, `jinghu` / OS4.0.0.16, two clean
-  boots with `uid=0` + `@o3p_rootd` — but the maintainer has **not**
-  independently reproduced it, `dijun`/`violin` are untested, and the O1
-  `posix_cpu_timer_del` is the older implementation and may change UAF timing.
-  On O1 the profile sets `O3P_NOKSU=1`: the KernelSU LKM's `sys_call_table`
-  page patch cannot land under the EL2 hypervisor (the page is read-only), so
-  the embedded LKMs are not loaded, no manager or `/system/bin/su` appears,
-  root comes only from `@o3p_rootd`, and SELinux ends Permissive. A custom
-  `.ko` is rejected on O1. The relaxed gate also accepts other OS4.0.0.x
-  builds in the `6.18.21-android17…-4k` series without a per-build comparison
-  and reuses the O1 `selinux_state` address, so a shifted static can turn a
-  run into a kernel write to the wrong page. Treat every run as a potential
-  panic/boot-loop and only test devices you own and can recover; see
-  `docs/TESTING_O1.md`.
+- v3.3 adds an experimental O1 (XRING) kernel profile for `dijun` / `jinghu` /
+  `violin`, based on a comparison of the O1 kernel with the yingtian kernel
+  (same 6.18.21 series, identical BTF/config, same `begin_new_exec` timer
+  cleanup order). v3.3.6 covers two O1 kernel generations and carries both
+  `selinux_state` constants: legacy OS4.0.0.x
+  (`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`, `sha256 0d9917ca…`)
+  -> `0xffffffc082958630`, and OS4.0.5.0 / OS4.0.6.0
+  (`6.18.21-android17-5-g284297031c53-abogki553682993-4k`, `sha256
+  1a971c83…`) -> `0xffffffc082959630`, selected from the kernel release
+  string. The legacy generation is **community-tested once** — GitHub issue
+  #2, `jinghu` / OS4.0.0.16, two clean boots with `uid=0` + `@o3p_rootd` — but
+  the maintainer has **not** independently reproduced it and `dijun`/`violin`
+  are untested. The current generation was statically analysed on 2026-11-14
+  only: no hardware verification, and testers reported v3.3.5 failed on those
+  OTAs because its payload only had the stale legacy constant (the wrong
+  address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
+  older implementation and may change UAF timing. On O1 the profile sets
+  `O3P_NOKSU=1`: the KernelSU LKM's `sys_call_table` page patch cannot land
+  under the EL2 hypervisor (the page is read-only), so the embedded LKMs are
+  not loaded, no manager or `/system/bin/su` appears, root comes only from
+  `@o3p_rootd`, and SELinux ends Permissive. A custom `.ko` is rejected on O1.
+  The relaxed gate also accepts other `6.18.21-android17…-4k` builds without a
+  per-build comparison, and for an unknown O1 build v3.3.6 defaults to the
+  current address, so a shifted static can turn a run into a kernel write to
+  the wrong page. Treat every run as a potential panic/boot-loop and only test
+  devices you own and can recover; see `docs/TESTING_O1.md`.
 
 
 ## Threat model

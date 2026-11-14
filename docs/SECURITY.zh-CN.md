@@ -2,7 +2,7 @@
 
 > 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
 
-**适用范围：** v3.3.5（2026-11-08）；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** v3.3.6（2026-11-14）；旧 v1.7–v2.1 行为会单独标注。
 
 ## 先读这一节
 
@@ -31,23 +31,32 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   提醒，不是安全保证。
 - v3.1.1 起选中的模块会持久化在应用专用 files 目录（外部存储 `Android/data/o3.st.root1/files`，`custom-ko.ko` +
   `custom-ko.meta`），下次启动恢复，因此试过不可信模块后应长按模块行清除。
-- 测试版（v3.2.1-console / v3.3.5-o1-test）还带一个隐藏的 root 控制台（长按版本行）：通过三道不可跳过的
+- 测试版（历史：v3.2.1-console / v3.3.5-o1-test）还带一个隐藏的 root 控制台
+  （长按版本行）：通过三道不可跳过的
   确认后可经 rootd socket 执行任意命令。它不新增权限（正式版本来也能启动载荷），
-  但把 root 命令执行缩短到一次手势；隐藏入口不是安全边界，正式版则完全不含控制台
-  代码。
-- v3.3.5 增加实验性 O1（XRING）内核 profile，适用 `dijun` / `jinghu` /
-  `violin`。它基于 O1 内核与 yingtian 内核的对比（同为 6.18.21 系列、BTF/config
-  一致、`begin_new_exec` 清理顺序相同，只有 `selinux_state` 地址不同）。它已
-  **社区实测一次** —— GitHub issue #2，`jinghu` / OS4.0.0.16，两次干净启动取得
-  `uid=0` + `@o3p_rootd` —— 但维护者**未**独立复现，`dijun`/`violin` 未测试，且
-  O1 的 `posix_cpu_timer_del` 是旧实现，可能影响 UAF 时序。O1 上 profile 设置
-  `O3P_NOKSU=1`：KernelSU LKM 的 `sys_call_table` 页补丁在 EL2 hypervisor 下无法
-  落地（该页只读），因此不加载内置 LKM，不出现管理器或 `/system/bin/su`，root 只
-  由 `@o3p_rootd` 提供，SELinux 终态为 Permissive。O1 上自定义 `.ko` 会被拒绝。
-  宽松门禁还接受 OS4.0.0.x 中 `6.18.21-android17…-4k` 系列的其他构建而不逐构建
-  比对，沿用 O1 的 `selinux_state` 地址；静态地址若移动，可能把内核写落到错误页。
-  每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
-  `docs/TESTING_O1.md`。
+  但把 root 命令执行缩短到一次手势；隐藏入口不是安全边界，正式版（含 v3.3.6）
+  则完全不含控制台代码。
+- v3.3 增加实验性 O1（XRING）内核 profile，适用 `dijun` / `jinghu` /
+  `violin`；v3.3.6 起支持 O1 的**两代内核**：旧代 OS4.0.0.x
+  （`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
+  `selinux_state 0xffffffc082958630`）与新代 OS4.0.5.0 / 4.0.6.0
+  （`6.18.21-android17-5-g284297031c53-abogki553682993-4k`，
+  `selinux_state 0xffffffc082959630`）。两代都与 yingtian 内核做过对比
+  （同为 6.18.21 系列、BTF/config 一致、`begin_new_exec` 清理顺序相同）；新代与
+  旧代之间只观察到 `selinux_state` 地址不同。验证状态是分代的：
+  旧代**社区实测一次**（GitHub issue #2，`jinghu` / OS4.0.0.16，两次干净启动取得
+  `uid=0` + `@o3p_rootd`），维护者**未**独立复现，`dijun`/`violin` 未测试；新代
+  **只有静态分析（2026-11-14），没有真机验证**，v3.3.6 的双常量选择本身也未在
+  真机上执行过。O1 的 `posix_cpu_timer_del` 是旧实现，可能影响 UAF 时序。O1 上
+  profile 设置 `O3P_NOKSU=1`：KernelSU LKM 的 `sys_call_table` 页补丁在 EL2
+  hypervisor 下无法落地（该页只读），因此不加载内置 LKM，不出现管理器或
+  `/system/bin/su`，root 只由 `@o3p_rootd` 提供，SELinux 终态为 Permissive。O1 上
+  自定义 `.ko` 会被拒绝。宽松门禁还接受 OS4.0.x 中 `6.18.21-android17…-4k`
+  系列的其他构建而不逐构建比对，沿用 O1 的 `selinux_state` 地址；静态地址若移动，
+  可能把内核写落到错误页。**v3.3.5 及更早版本在新代 OTA 上会失败**（旧
+  `selinux_state` 地址落在 `selinux_avc` 内部而不是清 enforcing），新代必须用
+  v3.3.6。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
+  `docs/TESTING_O1.zh-CN.md`。
 
 
 ## 威胁模型
@@ -76,7 +85,8 @@ root 并加载 KernelSU。
 3. 加载一个 KernelSU LKM（运行时按当前 KASLR slide 重链接），**默认不打 init
    补丁**；`policycap` 干净，所以 KSU 自己 `setenforce(1)` 不影响网络。
    `O3P_CODEPATCH=1` 才会回退旧补丁（那时才需要下面的旧脏写注意事项）。O1
-   （v3.3.5+）上这一步被完全跳过（`O3P_NOKSU=1`）：不加载任何 LKM，root 只经
+   （v3.3.5 起，v3.3.6 保持）上这一步被完全跳过（`O3P_NOKSU=1`）：不加载任何 LKM，
+   root 只经
    rootd 提供。
 
 除了以下文件，不写磁盘：

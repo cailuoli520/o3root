@@ -31,11 +31,12 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 
 | | |
 |---|---|
-| 发布 | **v3.3.5**（`release/o3root2-v3.3.5.apk`，14,243,344 B，sha256 `28dd6652…`，versionCode 25，tag `v3.3.5`，GitHub release Latest）：仅 App 侧 O1 改动 —— O1 上现在跳过 KernelSU LKM、改由 `@o3p_rootd` 提权；payload 二进制未变。上一稳定版 v3.3（`release/o3root2-v3.3.apk`，14,243,344 B，sha256 `c98a9ced…`）保留在 tag `v3.3` |
-| O1 测试构建 | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；已在 GitHub issue #2 的 `jinghu`（Xiaomi Pad 7 Ultra，OS4.0.0.16）上**社区实测** —— 维护者**未**独立复验。O1 profile 刻意不加载 KernelSU：root 仅由 `@o3p_rootd` 提供，因此**不要**期待 `KSU_MODULE LIVE` 或管理器 |
-| 上一 O1 测试构建 | **v3.3.4-o1-test**（`release/test/o3root2-v3.3.4-o1-test.apk`，14,247,440 B，sha256 `1a298929…`，versionCode 24）：首个 O1 实机运行构建；它暴露了 EL2 `sys_call_table` 问题，v3.3.5 已修复，保留作历史 |
+| 发布 | **v3.3.6**（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28，versionName `3.3.6`，2026-11-14）：O1 **双代内核**支持 —— 载荷同时携带两代 O1 的 `selinux_state` 常量并按内核 release 字符串选择；App 同时接受两个 O1 内核串（两代都显示为“已分析构建”）；O1 跳过 KernelSU 的策略（`O3P_NOKSU=1` + `@o3p_rootd`）与利用逻辑未变。上一正式版 v3.3.5（`release/o3root2-v3.3.5.apk`，14,243,344 B，sha256 `28dd6652…`，versionCode 25，tag `v3.3.5`）保留作历史；v3.3（`release/o3root2-v3.3.apk`，14,243,344 B，sha256 `c98a9ced…`）保留在 tag `v3.3` |
+| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**；测新代内核请用 v3.3.6 正式版 |
+| 上一 O1 测试构建（历史） | **v3.3.4-o1-test**（`release/test/o3root2-v3.3.4-o1-test.apk`，14,247,440 B，sha256 `1a298929…`，versionCode 24）：首个 O1 实机运行构建；它暴露了 EL2 `sys_call_table` 问题，v3.3.5 已修复，保留作历史 |
 | 旧测试构建 | **v3.2.1-console**（`release/beta/o3root2-v3.2.1-console.apk`，14,243,344 B，sha256 `9cba365a…`）：正式版 + 隐藏 root 控制台（长按版本行，三道确认） |
-| O1 设备 | 小米 O1 SoC 的 `dijun` / `jinghu` / `violin`（OS4.0.0.x）：三台内置**同一颗** 6.18.21 内核（`sha256 0d9917ca…`，`g1d099fcb35e0`）；`jinghu` 社区实测一次（issue #2，2026-11-07），`dijun`/`violin` 未测试，维护者未独立复验 |
+| O1 设备（旧代） | 小米 O1 SoC 的 `dijun` / `jinghu` / `violin`（OS4.0.0.x）：三台内置**同一颗** 6.18.21 内核（42,936,832 B，`sha256 0d9917ca…`，`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，`selinux_state 0xffffffc082958630`）；`jinghu` 社区实测一次（issue #2，2026-11-07，v3.3.5 时代），`dijun`/`violin` 未测试，维护者未独立复验 |
+| O1 设备（新代） | 同三代号的 **OS4.0.5.0 / 4.0.6.0** OTA：内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（42,940,928 B，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）；2026-11-14 仅做静态分析，**无真机验证**。v3.3.5 在这代 OTA 上会失败（强制旧 `selinux_state` 常量），v3.3.6 已改为按内核 release 选择两代常量 |
 | 自定义 LKM | 可选：任意 KernelSU 系列 .ko（基础兼容性检查；未通过可退回自适应内置模块；选择会保存并在下次启动恢复，长按该行可清除）。O1 上不可用：该 profile 完全跳过 KernelSU |
 | 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU）→ rootd；O1 上跳过 LKM（`sys_call_table` 受 EL2 只读保护），root 仅由 `@o3p_rootd` 提供 |
 | 持久化 | 无（仅当前 boot） |
@@ -78,22 +79,34 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 1. 设备上：开启开发者选项 → 无线调试（或 ADB）。安装 **Shizuku** / ShizukuX，
    并以 **shell 模式** 启动：`shizuku_plus_server` 必须是 `uid=2000`、
    `u:r:shell:s0`。
-2. 安装 `release/o3root2-v3.3.5.apk`（MIUI 可能需要允许“USB 安装”）。
+2. 安装 `release/o3root2-v3.3.6.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
 3. 打开 **O3 Root**，授予 Shizuku 权限，点 **Continue to UID 0**。日志会显示
    `★ UIDNOW uid=0`、`★ KSU_MODULE LIVE`，随后 KernelSU 管理器自动打开
    （O1 上见下文：那里按设计跳过 KernelSU）。
 
-O1 设备（`dijun` / `jinghu` / `violin`）测试：请安装
-[`release/test/o3root2-v3.3.5-o1-test.apk`](release/test/o3root2-v3.3.5-o1-test.apk)，
-并按 [docs/TESTING_O1.zh-CN.md](docs/TESTING_O1.zh-CN.md) 操作。该 profile 已
-**社区实测一次**（issue #2：`jinghu` / OS4.0.0.16，两次干净启动均在 10 s 内取得
-`uid=0` + `@o3p_rootd`）；维护者**未**独立复验，`dijun` / `violin` 仍未测试。O1 上
-App 导出 `O3P_NOKSU=1`，因此**不加载 KernelSU LKM**：root 由 `@o3p_rootd` 提供，
-KernelSU 管理器既非预期也不会安装，运行终态为 SELinux **Permissive**（stage 0
-清掉 enforcing）。门禁接受三个代号下任意 `6.18.21-android17…-4k` 内核
-（OS4.0.0.x）；已分析的 `g1d099fcb35e0` 构建走实验路径，其他构建会打印
-`固件门禁通过（O1 宽松模式：…）` 并带警告沿用 O1 地址。载荷会打印
-`SELINUX_PROFILE kernel=… base=… src=env|uname`，所以反馈只需附上导出的日志。
+O1 设备（`dijun` / `jinghu` / `violin`）测试：直接用正式版
+[`release/o3root2-v3.3.6.apk`](release/o3root2-v3.3.6.apk)（O1 profile 已包含在正式版中，
+不需要测试构建），并按 [docs/TESTING_O1.zh-CN.md](docs/TESTING_O1.zh-CN.md) 操作。
+O1 目前有两代内核，v3.3.6 都支持：
+
+- **旧代 OS4.0.0.x**（`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
+  `sha256 0d9917ca…`，`selinux_state 0xffffffc082958630`）：`jinghu` / OS4.0.0.16
+  已由社区实测一次（issue #2，v3.3.5 时代，两次干净启动均在 10 s 内取得
+  `uid=0` + `@o3p_rootd`）；维护者**未**独立复验，`dijun` / `violin` 未测试。
+- **新代 OS4.0.5.0 / OS4.0.6.0**（`6.18.21-android17-5-g284297031c53-abogki553682993-4k`，
+  `sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）：2026-11-14 仅做静态
+  分析（与旧代相比仅 `selinux_state` 地址变化），**尚无真机验证**。v3.3.5 在这代
+  OTA 上会失败：它强制使用旧 `selinux_state` 常量，那个地址落在
+  `selinux_avc` 内部而不是清 enforcing；v3.3.6 改为按内核 release 字符串选择
+  两代常量。
+
+O1 上 App 导出 `O3P_NOKSU=1`，因此**不加载 KernelSU LKM**：root 由 `@o3p_rootd`
+提供，KernelSU 管理器既非预期也不会安装，运行终态为 SELinux **Permissive**
+（stage 0 清掉 enforcing）。门禁接受两代内核串；已分析的构建走实验路径，其他
+`6.18.21-android17…-4k` 构建会打印 `固件门禁通过（O1 宽松模式：…）` 并带警告沿用
+O1 地址。载荷会打印 `SELINUX_PROFILE kernel=… base=… src=…`，所以反馈只需附上
+导出的日志。O1 测试版 v3.3.5-o1-test（含隐藏控制台，versionCode 26）只是历史；
+正式版没有控制台，root 通过日志里的 `ROOTD_OUT` 或 `adb` 验证。
 
 没装管理器？按钮会变成 **安装 KernelSU 管理器**，点击后安装内置 APK（按系统
 提示确认即可）。O1 上不适用：该模式不加载 KernelSU，因此既没有管理器可装，
@@ -138,8 +151,10 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   Enforcing。
 - **O1 没有 KernelSU**：O1 上内置 LKM 被跳过（`sys_call_table` 受 EL2 只读
   保护），root 仅由 `@o3p_rootd` 提供。没有 KernelSU 管理器、没有 `su`、没有
-  KSU allow-list；重启即失去 root。唯一的 O1 硬件证据是一份社区报告
-  （`jinghu`，issue #2）——维护者未独立复验。
+  KSU allow-list；重启即失去 root。O1 硬件证据：旧代只有一份社区报告
+  （`jinghu` / OS4.0.0.16，issue #2；维护者未独立复验），新代（4.0.5.0 / 4.0.6.0）
+  只有静态分析、**没有真机验证**。v3.3.5 及更早版本在新代 OTA 上会因旧
+  `selinux_state` 常量而失败，请用 v3.3.6。
 - **旧 policycap 副作用**：仅 `O3P_SELDIRTY=1` 时存在。该路径仍写旧的脏值，任何
   `setenforce 1` 都会让 Wi-Fi TX 卡住，直到 `setenforce 0` 或重启；v3 默认不碰
   `policycap`、也不再带恢复 UI（v1.8–v2.1 有守护与一键恢复）。
@@ -147,9 +162,10 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   内核重链接，因此会污染内核（taint）。不要把它当生产级 root 方案。
 - **绑定 profile**：偏移/地址是按这个确切内核编译的。换内核构建需要新的
   profile（见 `docs/ARCHITECTURE.md` 的移植章节）。O1 profile 是唯一受控例外：
-  接受 OS4.0.0.x 中 `6.18.21-android17…-4k` 系列的任意构建，沿用已分析的 O1
-  `selinux_state` 地址，并警告其他静态地址未做比对。它仅在 `jinghu` 上社区实测，
-  维护者未独立复验。
+  v3.3.6 起同时携带两代 O1 的 `selinux_state` 常量，按内核 release 字符串选择
+  （`g1d099fcb35e0` → `0xffffffc082958630`，`g284297031c53` → `0xffffffc082959630`）；
+  接受 OS4.0.x 中 `6.18.21-android17…-4k` 系列的任意构建并沿用 O1 地址，其他
+  静态地址未做比对、会带警告。旧代仅 `jinghu` 社区实测，新代维护者未复验。
 
 ## 证据
 

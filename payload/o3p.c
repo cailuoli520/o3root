@@ -312,22 +312,27 @@ static void unpin0(void){cpu_set_t cs;CPU_ZERO(&cs);for(int i=0;i<16;i++)CPU_SET
 static pid_t g_me;
 #define INIT_USER_NS_STATIC 0xffffffc0826d10d8ULL
 #define SELINUX_STATE_STATIC 0xffffffc082959630ULL
-/* Server/SoC profiles: the O1 kernel is a different build; only the
-   selinux_state link address differs (init_user_ns is identical). */
-#define SELINUX_STATE_O1_STATIC 0xffffffc082958630ULL
+/* O1 (XRING) profiles.  init_user_ns is identical across the O1 builds we
+   have analysed, only the selinux_state link address moved:
+     OS4.0.0.x   g1d099fcb35e0-abogki538445360-4k -> 0xffffffc082958630
+     OS4.0.5/6   g284297031c53-abogki553682993-4k -> 0xffffffc082959630 */
+#define SELINUX_STATE_O1_LEGACY_STATIC  0xffffffc082958630ULL
+#define SELINUX_STATE_O1_CURRENT_STATIC 0xffffffc082959630ULL
 static unsigned long long selinux_state_static(void){
  static unsigned long long v=0;
  if(v)return v;
  v=SELINUX_STATE_STATIC;
  {struct utsname u;const char *pf=getenv("O3P_SELINUX_PROFILE");
-  const char *src="uname";int o1=0;
+  const char *src="default";int o1=0,o1sel=0;
   if(pf&&!strcmp(pf,"o1")){o1=1;src="env";}
   if(uname(&u)==0){
-   if(!o1&&(strstr(u.release,"g1d099fcb35e0")||strstr(u.release,"abogki538445360"))){o1=1;src="uname";}
-   if(o1)v=SELINUX_STATE_O1_STATIC;
+   if(strstr(u.release,"g284297031c53")||strstr(u.release,"abogki553682993")){o1=1;o1sel=2;}
+   else if(strstr(u.release,"g1d099fcb35e0")||strstr(u.release,"abogki538445360")){o1=1;o1sel=1;}
+   if(o1)v=(o1sel==1)?SELINUX_STATE_O1_LEGACY_STATIC:SELINUX_STATE_O1_CURRENT_STATIC;
+   if(o1&&!o1sel)src="env-default-current";
    printf("SELINUX_PROFILE kernel=%s base=0x%llx src=%s\n",u.release,v,src);
   }else{
-   if(o1)v=SELINUX_STATE_O1_STATIC;
+   if(o1){v=SELINUX_STATE_O1_CURRENT_STATIC;src="uname-fail-current";}
    printf("SELINUX_PROFILE uname-fail base=0x%llx src=%s\n",v,src);
   }}
  fflush(stdout);return v;

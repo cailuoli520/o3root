@@ -90,9 +90,12 @@ public class Main extends Activity implements PayloadSink {
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
     static final String EXPECT_KERNEL =
             "6.18.21-android17-5-g805aa6adea19-abogki565292102-4k";
-    /* Experimental O1 (XRING) profile: one shared kernel for dijun/jinghu/violin. */
-    static final String O1_KERNEL =
-            "6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k";
+    /* Experimental O1 (XRING) profile: one shared kernel per OTA generation
+       for dijun/jinghu/violin. */
+    static final String[] O1_KERNELS = {
+            "6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k", /* OS4.0.0.x */
+            "6.18.21-android17-5-g284297031c53-abogki553682993-4k", /* OS4.0.5/6 */
+    };
     static final String[] O1_DEVICES = {"dijun", "jinghu", "violin"};
     static final String WARN_DEFAULT =
             "需要 Shizuku 以 shell 模式运行（无线调试启动，无需电脑）";
@@ -504,7 +507,12 @@ public class Main extends Activity implements PayloadSink {
         append("fingerprint=" + fp);
         append("kernel=" + kv);
         boolean kernelOk = EXPECT_KERNEL.equals(kv);
-        boolean o1Kernel = O1_KERNEL.equals(kv);
+        boolean o1Kernel = false;
+        for (int i = 0; i < O1_KERNELS.length; i++) {
+            if (O1_KERNELS[i].equals(kv)) {
+                o1Kernel = true;
+            }
+        }
         /* OS4.0.0.x on O1 may carry other builds of the same 6.18.21
            android17 4K series; accept the series and warn instead of
            pinning the one build that was analysed. */
@@ -939,8 +947,9 @@ public class Main extends Activity implements PayloadSink {
         b.setTitle("O1 实验性支持：风险确认");
         b.setMessage("检测到 O1 机型：" + dev + " / " + mode + "\n"
                 + kv + "\n\n"
-                + "社区测试已在 Xiaomi Pad 7 Ultra（jinghu / OS4.0.0.16）上完成提权，"
-                + "但维护者尚未独立复验；不同 O1 机型 / OEM 构建的内核布局可能不同。"
+                + "社区测试已在 Xiaomi Pad 7 Ultra（jinghu / OS4.0.0.16）上完成提权；"
+                + "OS4.0.5.0 / 4.0.6.0 的内核已静态比对（仅 selinux_state 偏移变化）；"
+                + "维护者尚未独立复验，不同 O1 机型 / OEM 构建的内核布局仍可能不同。"
                 + "开始前请确认：\n"
                 + "• O1 上 KernelSU 系 LKM 的 sys_call_table 补丁被 EL2 只读保护，"
                 + "本应用会自动跳过内置模块，root 由 @o3p_rootd 提供（不是 KernelSU）\n"

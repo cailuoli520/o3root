@@ -10,29 +10,45 @@ and leaves a root daemon for the current boot. Read this file first, then
 
 ## State
 
-- Release **v3.3.5** (latest stable), `release/o3root2-v3.3.5.apk`
-  (`14,243,344 B`, `sha256 28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`,
-  versionCode 25 / `3.3.5`). It carries the O1 profile with the new skip-KSU
-  behaviour (`O3P_NOKSU=1`, root from `@o3p_rootd`), the two-step confirmation,
-  and the v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload
-  binary is unchanged (`libo3p.so` 1,496,668 B, sha256 `fef5e065…`).
-  Previous stable v3.3 (`release/o3root2-v3.3.apk`, 14,243,344 B, sha256
+- Release **v3.3.6** (latest stable, 2026-11-14), `release/o3root2-v3.3.6.apk`
+  (`14,243,344 B`, `sha256 c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`,
+  versionCode 28 / `3.3.6`). It adds the second O1 kernel generation: the
+  payload now carries both O1 `selinux_state` constants and picks one from the
+  kernel release string (current OS4.0.5.0 / OS4.0.6.0 ->
+  `0xffffffc082959630`, legacy OS4.0.0.x -> `0xffffffc082958630`;
+  `O3P_SELINUX_PROFILE=o1` no longer forces the legacy constant), the app gate
+  accepts both analysed O1 kernel build strings, and the version was bumped.
+  Everything else is unchanged from v3.3.5: O1 skip-KSU behaviour
+  (`O3P_NOKSU=1`, root from `@o3p_rootd`), the two-step confirmation, and the
+  v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload binary
+  changed (`libo3p.so` 1,496,860 B, sha256 `36a56153…`; `o3p.bin` 78,144 B).
+  Previous stable v3.3.5 (`release/o3root2-v3.3.5.apk`, `14,243,344 B`,
+  sha256 `28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`,
+  versionCode 25) remains available; older v3.3
+  (`release/o3root2-v3.3.apk`, 14,243,344 B, sha256
   `c98a9ced675abd5086da3c0bd05ff8fd836ae948e3bcaf1895a73414ad3bd21e`) remains
   in git history at tag `v3.3`; v3.2 (`14,239,248 B`, sha256 `64bbc654…`)
   remains at tag `v3.2`.
-- **Experimental O1 test build v3.3.5-o1-test**,
+- **O1 test build v3.3.5-o1-test** (historical),
   `release/test/o3root2-v3.3.5-o1-test.apk`
   (`14,247,440 B`, `sha256 405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`,
   versionCode 26 / `3.3.5-o1-test`): v3.3.5 plus the hidden root console (the O1
-  profile and confirmation are in the stable build as well). The O1 chain is
-  **community-tested once** (GitHub issue #2: `jinghu` / OS4.0.0.16, two clean
-  boots with `uid=0` + `@o3p_rootd` in under 10 s); the maintainer has **not**
-  independently verified it, and `dijun` / `violin` remain untested. On O1 the
-  profile now skips the KernelSU LKM (its `sys_call_table` patch cannot land
-  under the EL2 hypervisor) — expect **no** `KSU_MODULE LIVE`, no manager and a
-  Permissive end state. Previous O1 test build
+  profile and confirmation are in the stable build as well). It is superseded
+  for O1 by the v3.3.6 stable build, because it embeds only the **legacy** O1
+  `selinux_state` constant (`0xffffffc082958630`): on OS4.0.5.0 / OS4.0.6.0
+  the stale address lands inside `selinux_avc` instead of clearing `enforcing`,
+  so this build **fails on the new OTA generation** and remains useful only on
+  legacy OS4.0.0.x. The legacy O1 chain is **community-tested once** (GitHub
+  issue #2: `jinghu` / OS4.0.0.16, two clean boots with `uid=0` +
+  `@o3p_rootd` in under 10 s); the maintainer has **not** independently
+  verified it, and `dijun` / `violin` remain untested. On O1 the profile skips
+  the KernelSU LKM (its `sys_call_table` patch cannot land under the EL2
+  hypervisor) — expect **no** `KSU_MODULE LIVE`, no manager and a Permissive
+  end state. Previous O1 test build
   `release/test/o3root2-v3.3.4-o1-test.apk` (`14,247,440 B`, sha256
-  `1a298929…`, versionCode 24) remains in the tree as history.
+  `1a298929…`, versionCode 24) remains in the tree as history. The unreleased
+  O1 shadow staging build `3.3.6-o1-shadow-test` (versionCode 27) lives only on
+  the `o1-ksu-shadow` staging branch and is not a release.
   Previous test build `release/beta/o3root2-v3.2.1-console.apk`
   (`14,243,344 B`, `sha256 9cba365a…`) remains in the tree as history.
   v2.0 added the multi-LKM blob (KernelSU / KernelSU-Next / SukiSU) with
@@ -62,17 +78,28 @@ and leaves a root daemon for the current boot. Read this file first, then
   and `Main.checkFirmware()` accepts `dijun` / `jinghu` / `violin` with the
   analysed kernel `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` or with
   any other OS4.0.0.x build in the `6.18.21-android17…-4k` series (relaxed mode:
-  same O1 address, stronger warning). All three analysed O1 OTAs ship the same
-  kernel (`sha256 0d9917ca…`); only `selinux_state` differs from yingtian
-  (`0xffffffc082958630`), `init_user_ns` is identical. The profile first
+  legacy O1 address, stronger warning). All three O1 OTAs analysed for v3.3
+  (OS4.0.0.x) ship the same kernel (`sha256 0d9917ca…`); only `selinux_state`
+  differs from yingtian (`0xffffffc082958630`), `init_user_ns` is identical.
+  The profile first
   shipped without an O1 hardware run; the first O1 run (`v3.3.4-o1-test`)
   then showed that the KernelSU LKM cannot work there, so v3.3.5 makes the
   O1 profile skip it (`O3P_NOKSU=1`) and rely on `@o3p_rootd` — no manager,
   no custom `.ko`, and a Permissive end state (see `docs/TESTING_O1.md`).
-  The O1 chain is
-  community-tested once (`jinghu`, issue #2); the maintainer has not
-  independently verified it. On a recognised O1 device the app
-  shows a two-step warning before any payload run (risk dialog, then a
+  v3.3.6 adds the current O1 kernel generation: the analysed current O1 kernel
+  is `6.18.21-android17-5-g284297031c53-abogki553682993-4k` (`sha256
+  1a971c83…`, `selinux_state 0xffffffc082959630`) on OS4.0.5.0 / OS4.0.6.0,
+  while the legacy `g1d099fcb35e0` build (`sha256 0d9917ca…`,
+  `0xffffffc082958630`) is kept. The payload carries both constants and selects
+  one from the release string (`O3P_SELINUX_PROFILE=o1` no longer forces the
+  legacy one), and the app gate accepts either analysed build string plus any
+  other `6.18.21-android17…-4k` build on an O1 codename in relaxed mode.
+  Testers reported that v3.3.5 failed on the new OTAs because the stale legacy
+  constant lands inside `selinux_avc`. The current generation is
+  static-analysis only (2026-11-14, no hardware verification yet); the legacy
+  OS4.0.0.x generation has one community report (`jinghu`, issue #2) and the
+  maintainer has not independently verified it. On a recognised O1 device the
+  app shows a two-step warning before any payload run (risk dialog, then a
   checkbox that enables 开始提权); nothing starts until both are accepted.
   The three built-in LKMs are unchanged (all were the latest
   upstream on 2026-10-29 except SukiSU, which has v4.3.0 — see
@@ -92,7 +119,7 @@ bash scripts/fetch-toolchain.sh   # android.jar, build-tools r34, Shizuku jars, 
 
 # payload  (needs an NDK clang)
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# reference result: 77,952 B payload; libo3p.so 1,496,668 B (three LKMs), sha256 fef5e065…0701
+# reference result: 78,144 B payload (o3p.bin); libo3p.so 1,496,860 B (three LKMs), sha256 36a56153…5e3f
 
 # app (needs SDK + Shizuku jars + your keystore; see docs/BUILD.md)
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... \
@@ -101,7 +128,7 @@ KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... bash app/build.sh
 # test build (hidden root console; version/versionCode are overridable)
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... \
 KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... \
-PAYLOAD=... BETA=1 BETA_VERSION=3.3.5-o1-test BETA_CODE=26 bash app/build.sh
+PAYLOAD=... BETA=1 BETA_VERSION=3.3.6-o1-test BETA_CODE=29 bash app/build.sh
 ```
 
 ## Map
@@ -122,7 +149,11 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.5-o1-test BETA_CODE=26 bash app/build.sh
 1. **Kernel profile constants are load-bearing.** `INIT_USER_NS_STATIC`,
    `SELINUX_STATE_STATIC`, probe offsets, BTF offsets and `ksu_symtab.h` are
    tied to this exact kernel build. Don't reformat or "simplify" them; changing
-   them without a matching image = kernel oops.
+   them without a matching image = kernel oops. The O1 profile carries two
+   `selinux_state` constants — `SELINUX_STATE_O1_LEGACY_STATIC`
+   (`0xffffffc082958630`, OS4.0.0.x) and `SELINUX_STATE_O1_CURRENT_STATIC`
+   (`0xffffffc082959630`, OS4.0.5.0 / OS4.0.6.0) — and picks one from the
+   release string; do not collapse them back to a single address.
 2. **v3 applies no KernelSU init patch by default — keep it that way.**
    The network break is fixed at the source: stage 0 zeroes only the
    `enforcing` byte (8-byte unaligned zero at `selinux_state-7`, leaving
@@ -188,12 +219,17 @@ clipboard was verified by pasting it back. The automatic fallback branch was
 not exercised on hardware (the forced
 module still loaded) and remains desktop-tested. The v3.3 O1 profile was
 compared with the yingtian kernel symbol-by-symbol/BTF/config/instruction-wise
-(see `docs/AGENT_HANDOFF.md`); it is now **community-tested once**, not
-maintainer-verified: issue #2 reported two clean boots on `jinghu`
-(OS4.0.0.16) with `uid=0` + `@o3p_rootd`. The first O1 run
-(`v3.3.4-o1-test`) showed the KernelSU LKM cannot land under the O1 EL2
+(see `docs/AGENT_HANDOFF.md`); the legacy O1 generation is now
+**community-tested once**, not maintainer-verified: issue #2 reported two
+clean boots on `jinghu` (OS4.0.0.16) with `uid=0` + `@o3p_rootd`. The first
+O1 run (`v3.3.4-o1-test`) showed the KernelSU LKM cannot land under the O1 EL2
 hypervisor, so `v3.3.5-o1-test` sets `O3P_NOKSU=1` on O1 and serves root only
 through `@o3p_rootd` (no manager, no custom `.ko`, Permissive end state).
+v3.3.6 adds the current O1 generation (`g284297031c53`, `sha256 1a971c83…`,
+`selinux_state 0xffffffc082959630`): it was statically compared with the
+legacy build on 2026-11-14 (only the `selinux_state` offset differs), so the
+payload and gate know about it, but it has **no hardware verification**; the
+v3.3.6 fix itself has not been exercised on a device.
 v3.3.4 was re-checked on yingtian (2026-11-05): a 65-section SukiSU 4.3.0 LKM loads via
 the kallsyms path (`KSU_LOADER kallsyms found=251 missing=0`, `KSU_INSMOD_OUT:
 [rc=0`, `KSU_MODULE LIVE`), and the LogBox keeps the newest line pinned at the
@@ -206,10 +242,11 @@ matching embedded LKM and the matching manager came to the foreground;
 `O3P_RELINK_ONLY=1` still falls back to the 248-symbol union.
 
 Not verified (independently): **O1 hardware** beyond the single community
-`jinghu` report — `dijun`/`violin` untested and the maintainer has not
-reproduced issue #2 (see `docs/TESTING_O1.md`); `lhasa` hardware;
-**original Shizuku** (we use the official `dev.rikka.shizuku` API, but only
-ShizukuX 13.7 was exercised); `/system/bin/su`
+`jinghu` report on legacy OS4.0.0.x — the current O1 generation (OS4.0.5.0 /
+OS4.0.6.0) has only static analysis, and the maintainer has not reproduced
+issue #2 (see `docs/TESTING_O1.md`); `dijun` / `violin` untested; `lhasa`
+hardware; **original Shizuku** (we use the official `dev.rikka.shizuku` API,
+but only ShizukuX 13.7 was exercised); `/system/bin/su`
 appears only after KernelSU's first root request.
 
 Negative results — don't repeat without a new idea (details in
@@ -239,7 +276,7 @@ Negative results — don't repeat without a new idea (details in
   `VERSION=$BETA_VERSION`, default `3.2.1-console`) and a generated
   `build/AndroidManifest.xml` (versionCode `$BETA_CODE`, default 18,
   `ConsoleActivity` entry). The stable build compiles the tracked
-  `BuildInfo.java` (`CONSOLE=false`, `3.3.5`) and excludes
+  `BuildInfo.java` (`CONSOLE=false`, `3.3.6`) and excludes
   `ConsoleActivity.java`/`ConsoleGate.java`; `Main` reaches the gate only
   via `ConsoleEntry` reflection, so never link `ConsoleGate` from stable
   code.
@@ -251,9 +288,10 @@ Negative results — don't repeat without a new idea (details in
 
 1. Shizuku running in shell mode: `ps -A -o UID,LABEL,ARGS | grep shizuku_plus_server`
    → `2000 u:r:shell:s0`.
-2. Install: `adb install -r release/o3root2-v3.3.5.apk`; if MIUI says
+2. Install: `adb install -r release/o3root2-v3.3.6.apk`; if MIUI says
    `INSTALL_FAILED_USER_RESTRICTED`, allow install-via-USB or, with root,
-   `pm install -r -d`.
+   `pm install -r -d`. Version code 28 has no in-place downgrade path without
+   uninstalling; `release/o3root2-v3.3.5.apk` is still available.
 3. Open the app, grant Shizuku permission, press Continue; wait 20–120 s.
 4. Success markers: `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`,
    `★ KSU_MODULE LIVE`, manager in foreground (`am start` log + `top ->`).
@@ -271,15 +309,26 @@ Negative results — don't repeat without a new idea (details in
    once so rootd is running, long-press the version row, and pass the three
    confirmations; `id` must print `uid=0`. Stable must show no console entry
    on the same long press.
-8. O1 (`dijun` / `jinghu` / `violin`): follow `docs/TESTING_O1.md`. The analysed
-   build logs `固件门禁通过（O1 实验性：…）`; another OS4.0.0.x build logs
-   `固件门禁通过（O1 宽松模式：…）`. Expect
-   `SELINUX_PROFILE kernel=… base=0xffffffc082958630 src=env|uname`; report the
-   export even when it fails. O1 skips the KernelSU LKM (`O3P_NOKSU=1`): no
-   `KSU_MODULE LIVE`, no manager and no `/system/bin/su`; root comes from
-   `@o3p_rootd` and SELinux ends Permissive. Only one community report exists
-   (`jinghu`, issue #2); the maintainer has not independently verified O1 and
-   `dijun`/`violin` are untested — never claim maintainer verification.
+8. O1 (`dijun` / `jinghu` / `violin`): follow `docs/TESTING_O1.md`. Both
+   analysed builds pass the gate and log `固件门禁通过（O1 实验性：…）`: legacy
+   OS4.0.0.x
+   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current
+   OS4.0.5.0 / OS4.0.6.0
+   `6.18.21-android17-5-g284297031c53-abogki553682993-4k`; another
+   `6.18.21-android17…-4k` build logs `固件门禁通过（O1 宽松模式：…）` (warning:
+   the build was not statically analysed). Expect
+   `SELINUX_PROFILE kernel=… base=0xffffffc082959630 src=env` on the current
+   build, or `base=0xffffffc082958630 src=env` on legacy, then
+   `SELWRITE target=0x…959629` (current, `0x…958629` on legacy),
+   `ENFORCE:[0]`, `★ UIDNOW uid=0 euid=0 gid=0`, `ROOTD`/`@o3p_rootd` and
+   `FULLROOT armed=1`; report the export even when it fails. O1 skips the
+   KernelSU LKM (`O3P_NOKSU=1`): no `KSU_MODULE LIVE`, no manager and no
+   `/system/bin/su`; root comes from `@o3p_rootd` and SELinux ends Permissive.
+   v3.3.5 and older (including `v3.3.5-o1-test`) embed only the legacy constant
+   and **fail on OS4.0.5.0 / OS4.0.6.0** — use v3.3.6 there. The legacy
+   generation has one community report (`jinghu`, issue #2) and the current
+   generation is static-analysis only; the maintainer has not independently
+   verified either — never claim maintainer verification.
 
 | symptom | meaning / action |
 |---|---|
@@ -330,4 +379,6 @@ it is kept only behind `O3P_D3V3` for analysis. Cold-boot tested on yingtian
 (`KSU_CODEPATCH skip`, `KALLSYMS_PATCH found=225`, `KSU_MODULE LIVE`,
 Enforcing, `ping`/`nc` OK, manager opened). On O1 (v3.3.5+) the profile skips
 the LKM entirely (`O3P_NOKSU=1`) and provides root only through `@o3p_rootd`;
-see `docs/TESTING_O1.md`.
+v3.3.6 keeps that policy and adds the current O1 kernel generation (both
+`selinux_state` constants are compiled in and selected from the release
+string). See `docs/TESTING_O1.md`.

@@ -190,32 +190,53 @@ token 放进 intent；`ConsoleActivity` 没有 token 会立刻结束。`ConsoleT
 已经成功跑过载荷，本身不新开提权路径——只是 rootd 的瘦客户端。正式版不含控制台
 类，manifest 里也没有 `ConsoleActivity`。
 
-### v3.3 —— O1（XRING）内核 profile
+### v3.3–v3.3.6 —— O1（XRING）内核 profile
 
-小米 O1 SoC 上的 `dijun`、`jinghu`、`violin`（OS4.0.0.x）共享同一个内核：
-42,936,832 B，`sha256 0d9917ca…`，`Linux version
-6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（2026-07-28 构建）。与
-v3.0–v3.2 使用的 yingtian 镜像对比：BTF 布局（`task_struct`、`cred`、
+小米 O1 SoC 上的 `dijun`、`jinghu`、`violin` 目前有两代已分析内核：
+
+- **旧代（OS4.0.0.x）**：三份 OTA 的该内核逐字节一致（42,936,832 B，
+  `sha256 0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac`），
+  `Linux version 6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`
+  （2026-07-28 构建），`selinux_state = 0xffffffc082958630`。
+- **新代（OS4.0.5.0 / OS4.0.6.0）**：42,940,928 B，
+  `sha256 1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d`，
+  `Linux version 6.18.21-android17-5-g284297031c53-abogki553682993-4k`，
+  `selinux_state = 0xffffffc082959630`（2026-11-14 静态比对）。
+
+与 v3.0–v3.2 使用的 yingtian 镜像对比：旧代 BTF 布局（`task_struct`、`cred`、
 `k_itimer`、`selinux_state`）、config（只差 `CONFIG_DPM_WATCHDOG`）、
 `begin_new_exec` 的 128 个调用顺序（POSIX timer 清理仍在
 `exec_task_namespaces` 之后，说明 6.18.54+ 的修复 `acb03d388181` 不存在）完全
-一致；`init_user_ns` 地址相同，只有 `selinux_state` 下移一页。
+一致；`init_user_ns` 地址相同，只有 `selinux_state` 下移一页。新代静态比对显示
+相对旧代只有 `selinux_state` 变化（落在 `0xffffffc082959630`，与 yingtian 常量
+相同），`init_user_ns` 仍为 `0xffffffc0826d10d8`，因此 slide 公式与结构偏移继续
+有效。
 
-因此载荷运行时选基址：`selinux_state_static()` 优先读 `O3P_SELINUX_PROFILE`
-（App 对任何识别出的 O1 设备导出 `o1`），否则回退 `uname().release`：包含
-`g1d099fcb35e0` 或 `abogki538445360` 时用 `SELINUX_STATE_O1_STATIC`
-（`0xffffffc082958630`），其余用 yingtian 常量；并打印
-`SELINUX_PROFILE kernel=… base=0x… src=env|uname`。slide 仍由 `init_user_ns`
-推导，其他常量不变。`Main.checkFirmware()` 对三个代号接受已分析的 O1 内核
-（实验路径），也接受 OS4.0.0.x 中任意 `6.18.21-android17…-4k` 内核（宽松路径：
-沿用同一 O1 地址但未逐构建比对，UI 给出更强警告）；系列外内核仍走原门禁。
+因此载荷运行时选基址：`selinux_state_static()` 先读 `O3P_SELINUX_PROFILE`
+（App 对任何识别出的 O1 设备导出 `o1`；v3.3.6 起它只标记 O1，不再强制旧常量），
+再按 `uname().release` 选代：包含 `g1d099fcb35e0` 或 `abogki538445360` 时用旧代
+常量（`0xffffffc082958630`），包含 `g284297031c53` 或 `abogki553682993` 时用
+新代常量（`0xffffffc082959630`），其余用 yingtian 常量；两个常量
+（`SELINUX_STATE_O1_LEGACY_STATIC` / `SELINUX_STATE_O1_CURRENT_STATIC`）同时
+编译进载荷。日志为 `SELINUX_PROFILE kernel=… base=0x… src=…`：`env` 表示 App
+导出了 profile，`default` 表示未设环境变量但 release 命中 O1，
+`env-default-current` / `uname-fail-current` 表示 release 未能识别、按新代常量
+处理。slide 仍由 `init_user_ns` 推导，其他常量不变。`Main.checkFirmware()` 对三个
+代号接受两代已分析 O1 内核（实验路径，两代都显示为“已分析构建”），也接受 O1 上
+任意 `6.18.21-android17…-4k` 内核（宽松路径：沿用对应 O1 地址但未逐构建比对，
+UI 给出更强警告）；系列外内核仍走原门禁。
 
-该 profile **没有在 O1 真机上运行过**。主要风险：O1 的
+验证状态：旧代已由社区在 Xiaomi Pad 7 Ultra（`jinghu` / OS4.0.0.16）实测成功
+一次（v3.3.5 时代，2 次干净启动内拿到 `uid=0` + `@o3p_rootd`，<10 s；维护者未
+独立复验，`dijun` / `violin` 未测）。新代与 v3.3.6 的双常量修复**只有静态分析，
+尚无真机验证**；测试者反馈 v3.3.5 在新代 OTA 上失败，原因是它只带旧常量
+`0xffffffc082958630`，该地址在新内核上落在 `selinux_avc` 内部。主要风险：O1 的
 `posix_cpu_timer_del` 是旧实现（`__rcu_read_lock` + `pid_task` +
 `__lock_task_sighand`，yingtian 是新 `timer_lock_sighand` 版），可能影响 UAF
 时序；以及重链接后的 KernelSU LKM 加载（O1 镜像具备它需要的全部 UNDEF 符号，
-`__versions` 为空且 `MODULE_SIG_FORCE` 未设置）。测试指南见
-`docs/TESTING_O1.md`。
+`__versions` 为空且 `MODULE_SIG_FORCE` 未设置，但实测该 LKM 在 O1 上不工作，
+v3.3.5 起 O1 profile 跳过 LKM、root 只由 `@o3p_rootd` 提供）。测试指南见
+`docs/TESTING_O1.zh-CN.md`。
 
 ## rootd
 
@@ -242,10 +263,12 @@ v3.0–v3.2 使用的 yingtian 镜像对比：BTF 布局（`task_struct`、`cred
   显示状态（v1.8–v2.1 才有告警与一键 `su -c setenforce 0`）。
 - 固件门禁：内核 release 字符串必须匹配
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`，且设备 build
-  fingerprint 必须包含 `/yingtian/` 或 `/lhasa/`。v3.3 另外接受
-  `/dijun/`、`/jinghu/`、`/violin/` 配 O1 内核
-  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`；该 profile 为实验性，
-  仅经静态分析（见下）。
+  fingerprint 必须包含 `/yingtian/` 或 `/lhasa/`。v3.3 起另外接受
+  `/dijun/`、`/jinghu/`、`/violin/` 配 O1 内核：v3.3.6 接受两代已分析构建
+  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（旧代）与
+  `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（新代），两者都显示
+  为“已分析构建”；其他 `6.18.21-android17…-4k` 构建走宽松路径并给出更强警告。
+  旧代仅社区实测一次，新代仅静态分析（见下）。
 
 ## 内核 profile
 
@@ -273,21 +296,27 @@ v3.0–v3.2 使用的 yingtian 镜像对比：BTF 布局（`task_struct`、`cred
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3，实验性）
+### O1 profile（v3.3 起；v3.3.6 起同时支持两代）
 
-三份 O1 OTA 共享同一个内核（42,936,832 B，`sha256 0d9917ca…`）。与 yingtian
-常量表相比只有以下值不同：
+两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
+`SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按
+`uname().release` 选择（见上）。
 
-| 符号 | 值 |
-|---|---|
-| `selinux_state` | `0xffffffc082958630` |
-| `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） |
-| 内核镜像 sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` |
+| 项 | 旧代（OS4.0.0.x） | 新代（OS4.0.5.0 / OS4.0.6.0） |
+|---|---|---|
+| 内核 release | `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` | `6.18.21-android17-5-g284297031c53-abogki553682993-4k` |
+| 镜像大小 | 42,936,832 B | 42,940,928 B |
+| 镜像 sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` | `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d` |
+| `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
+| `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
+| 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16），维护者未复验 | 仅静态分析（2026-11-14），无真机验证 |
 
-`init_user_ns` 相同（`0xffffffc0826d10d8`），所以 slide 公式与
-`INIT_USER_NS_STATIC` 继续有效；载荷只替换 `selinux_state` 基址。所有结构偏移
-一致，`do_timer_create+0x68` 探针落在同一条 `cbz` 指令上。`posix_cpu_timer_del`
-的实现不同（见上）。
+`init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
+`INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构
+偏移一致，`do_timer_create+0x68` 探针落在同一条 `cbz` 指令上。`posix_cpu_timer_del`
+的实现不同（见上）。新代 `selinux_state` 的值与 yingtian 常量相同
+（`0xffffffc082959630`），但这是两个不同镜像——不要因为地址相同就跳过
+`-7` 写偏移的相邻对象复核。
 
 ### 移植到其它内核
 
@@ -300,7 +329,10 @@ v3.0–v3.2 使用的 yingtian 镜像对比：BTF 布局（`task_struct`、`cred
    `payload/ksu/ksu_symtab.h`（默认的 kallsyms 路径不需要该表）。
 5. 更新 `payload/o3p.c` 中的静态地址与常量
    （`INIT_USER_NS_STATIC`、`SELINUX_STATE_STATIC`、stage 0 的 `selinux_state - 7`
-   写偏移、各探针偏移）。v3 stage 0 从 `selinux_state - 7` 起写 8 字节；换镜像前
+   写偏移、各探针偏移）。若目标是 O1（XRING）内核，还要同步对应的
+   `SELINUX_STATE_O1_LEGACY_STATIC` 或 `SELINUX_STATE_O1_CURRENT_STATIC`
+   （两个常量都保留，由 release 字符串选择）。v3 stage 0 从 `selinux_state - 7`
+   起写 8 字节；换镜像前
    先 dump `selinux_state` 前 8 字节，确认被覆盖的对象（本机为
    `avc_latest_notif_update.notif_lock` 的字节 1..3 加同一静态对象随后的 4 字节）
    为 0/未加锁，并记入上面的常量表。还要确认对象的**身份**而不只是值：
@@ -319,5 +351,8 @@ v3.0–v3.2 使用的 yingtian 镜像对比：BTF 布局（`task_struct`、`cred
    跳过该补丁。
 7. 更新固件门禁（`Main.checkFirmware`）并重编 APK —— v3.3 的 O1 profile 就是
    “新增第二个内核”的范例（运行时选基址 + 门禁分支），而不是替换 yingtian。
+   v3.3.6 把它扩展成“同一 SoC 的两代内核”：两个 `selinux_state` 常量同时保留，
+   由 release 字符串选择，不要把其中一个折叠或覆盖掉；门禁也要同时接受两代
+   构建串。
 
 KASLR 本身不需要按设备适配：slide 是运行时推导的。
