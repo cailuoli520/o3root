@@ -63,14 +63,14 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      85,936 B（载荷）
+# build/o3p.bin      87,008 B（载荷）
 # build/libo3p.so    载荷 + 三个 LKM（blob v2 trailer）
 ```
 
 `build-payload.sh` 只需要 `NDK_CC`。KernelSU LKM 位于
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`；默认输出与
-`release/o3root2-v3.3.7.apk` 里的参考构建一致（`libo3p.so` 1,504,652 B，
-`sha256 902a0420…`；`o3p.bin` 85,936 B，`sha256 c6a9ff18…`）。v3.3.7 的
+`release/o3root2-v3.3.7.apk` 里的参考构建一致（`libo3p.so` 1,505,724 B，
+`sha256 90ee413d…`；`o3p.bin` 87,008 B，`sha256 c6a9ff18…`）。v3.3.7 的
 payload 有变化（新增 O1 影子表加载器）；v3.3.6 的 `libo3p.so` 1,496,860 B /
 `sha256 36a56153…`、`o3p.bin` 78,144 B，以及 v3.3.5 的 1,496,668 B /
 `sha256 fef5e065…` 都仅作为历史参考。v3.3（`sha256 c98a9ced…`）与 v3.2（旧载荷
@@ -181,11 +181,11 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 参考构建（v3.3.7，`release/o3root2-v3.3.7.apk`）：
 
 - APK `14,255,700` 字节
-- `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`
+- `sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`
 - versionCode 29 / versionName `3.3.7`（2026-11-14）
-- payload `libo3p.so` `1,504,652` 字节（配官方 LKM + O1 影子表加载器），
-  `sha256 902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`；
-  容器内 `o3p.bin` 85,936 字节，`sha256 c6a9ff18…`
+- payload `libo3p.so` `1,505,724` 字节（配官方 LKM + O1 影子表加载器），
+  `sha256 90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`；
+  容器内 `o3p.bin` 87,008 字节，`sha256 c6a9ff18…`
 - APK 资产 `assets/o3ksu_shadow.ko` `18,712` 字节，
   `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`
 

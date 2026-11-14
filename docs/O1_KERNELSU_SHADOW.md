@@ -189,10 +189,10 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 
 ## Artifacts and build
 
-- Shipped APK: `release/o3root2-v3.3.7.apk` (14,255,700 B, `sha256 62e48d19…`);
+- Shipped APK: `release/o3root2-v3.3.7.apk` (14,255,700 B, `sha256 81970fc3…`);
   embedded `assets/o3ksu_shadow.ko` 18,712 B,
   `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`;
-  embedded `lib/arm64-v8a/libo3p.so` 1,504,652 B, `sha256 902a0420…`.
+  embedded `lib/arm64-v8a/libo3p.so` 1,505,724 B, `sha256 90ee413d…`.
 - Build (DDK `android17-6.18` kdir required):
 
   ```bash

@@ -11,7 +11,7 @@ work with rough effort estimates.
 
 | item | value |
 |---|---|
-| release | v3.3.7, `release/o3root2-v3.3.7.apk` (14,255,700 B, sha256 `62e48d19…`, versionCode 29; adds the **O1 KernelSU shadow syscall table**: on the two analysed O1 kernels the payload neutralises the stock tiann v3.3.1 LKM's `sys_enter` registration (`CALL26` at `.init.text+0x420`), loads the LKM, then loads `o3ksu_shadow.ko` (469-entry shadow table, `invoke_syscall` kprobe redirect, deferred `tracepoint_probe_register_prio(…, INT_MIN)`), so the real `sys_call_table` page is never written and there is no `-ENOSYS` window; a shim failure unloads KernelSU (`O3SHADOW_ROLLBACK`) and falls back to the rootd-only path. Static-analysis only — no O1 hardware run. Keeps the v3.3.6 dual O1 `selinux_state` constants, the v3.3.5 rootd fallback, the two-step confirmation and the LogBox/LKM fixes; no console). Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, 14,243,344 B, sha256 `c53bc16b…`) stays available; v3.3.5 (14,243,344 B, sha256 `28dd6652…`) stays at tag `v3.3.5`; v3.3 (14,243,344 B, sha256 `c98a9ced…`) stays at tag `v3.3`, v3.2 at `v3.2` |
+| release | v3.3.7, `release/o3root2-v3.3.7.apk` (14,255,700 B, sha256 `81970fc3…`, versionCode 29; adds the **O1 KernelSU shadow syscall table**: on the two analysed O1 kernels the payload neutralises the stock tiann v3.3.1 LKM's `sys_enter` registration (`CALL26` at `.init.text+0x420`), loads the LKM, then loads `o3ksu_shadow.ko` (469-entry shadow table, `invoke_syscall` kprobe redirect, deferred `tracepoint_probe_register_prio(…, INT_MIN)`), so the real `sys_call_table` page is never written and there is no `-ENOSYS` window; a shim failure unloads KernelSU (`O3SHADOW_ROLLBACK`) and falls back to the rootd-only path. Static-analysis only — no O1 hardware run. Keeps the v3.3.6 dual O1 `selinux_state` constants, the v3.3.5 rootd fallback, the two-step confirmation and the LogBox/LKM fixes; no console). Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, 14,243,344 B, sha256 `c53bc16b…`) stays available; v3.3.5 (14,243,344 B, sha256 `28dd6652…`) stays at tag `v3.3.5`; v3.3 (14,243,344 B, sha256 `c98a9ced…`) stays at tag `v3.3`, v3.2 at `v3.2` |
 | test build | v3.2.1-console, `release/beta/o3root2-v3.2.1-console.apk` (14,243,344 B, sha256 `9cba365a…`; hidden root console). The next test variant `3.3.7-o1-test` (versionCode 30) is built locally only by `VERIFY_BETA=1` and is not published. The O1 shadow staging build `3.3.6-o1-shadow-test` (versionCode 27) lived only on the `o1-ksu-shadow` branch; its work was merged into v3.3.7, so it is history, not a release |
 | O1 test build | v3.3.5-o1-test, `release/test/o3root2-v3.3.5-o1-test.apk` (14,247,440 B, sha256 `405158cc…`; v3.3.5 + hidden console; **historical** — it embeds only the legacy O1 `selinux_state` constant (`0xffffffc082958630`), so it fails on OS4.0.5.0 / OS4.0.6.0). The O1 tester build for v3.3.7 is the **stable APK** (shadow mode on the two analysed kernels, rootd fallback otherwise). The legacy rootd path is community-tested on `jinghu` (OS4.0.0.16), maintainer not independently verified; the current O1 generation and the v3.3.7 shadow path are static-analysis only. Previous O1 test build v3.3.4-o1-test stays at `release/test/o3root2-v3.3.4-o1-test.apk` (14,247,440 B, sha256 `1a298929…`) |
 | verified device | Xiaomi Pad 9 Pro Max `yingtian`, HyperOS `OS4.0.16.0.XBMCNXM`, kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` |
@@ -621,12 +621,12 @@ The payload can be tested standalone (root or shell): push `libo3p.so` as
   O3P_KSU_FORK=tiann O3P_O1_SHADOW=1 O3P_O1_SHADOW_UID=<manager uid>
   O3P_SHADOW_KO=<staged path>`.
 - Artifacts: stable `release/o3root2-v3.3.7.apk` 14,255,700 B, sha256
-  `62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`,
+  `81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`,
   versionCode 29, tag `v3.3.7` (Latest on the mirror); the APK embeds
   `assets/o3ksu_shadow.ko` (18,712 B, sha256
   `d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`) and
-  `lib/arm64-v8a/libo3p.so` 1,504,652 B, sha256 `902a0420…`; `o3p.bin`
-  85,936 B, sha256 `c6a9ff18…`. The shim is original GPL-2.0
+  `lib/arm64-v8a/libo3p.so` 1,505,724 B, sha256 `90ee413d…`; `o3p.bin`
+  87,008 B, sha256 `c6a9ff18…`. The shim is original GPL-2.0
   (`payload/shadow/o3ksu_shadow.c`); the LKM file ships unmodified.
 - Unchanged: the exploit logic, the yingtian/lhasa profile, the O1 dual
   `selinux_state` constants and gate (v3.3.6), and the rootd protocol; the

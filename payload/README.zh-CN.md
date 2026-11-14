@@ -112,9 +112,9 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.7 中有变化：`libo3p.so` 1,504,652 B，sha256
-  `902a0420ccf1dcc4440a97e57f449652347d9b42628e2fcd505cb36d54c5e534`；
-  `o3p.bin` 85,936 B —— 同时包含 O1 双代 `selinux_state` 常量与影子表集成。
+- 二进制在 v3.3.7 中有变化：`libo3p.so` 1,505,724 B，sha256
+  `90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`；
+  `o3p.bin` 87,008 B —— 同时包含 O1 双代 `selinux_state` 常量与影子表集成。
   影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
   调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe

@@ -11,7 +11,7 @@ and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v3.3.7** (latest stable, 2026-11-14), `release/o3root2-v3.3.7.apk`
-  (`14,255,700 B`, `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`,
+  (`14,255,700 B`, `sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`,
   versionCode 29 / `3.3.7`). It adds the **O1 KernelSU shadow syscall table**:
   on the two analysed O1 kernels the payload neutralises the stock tiann v3.3.1 LKM's
   `sys_enter` registration (the `CALL26` at `.init.text+0x420`), loads the LKM,
@@ -26,7 +26,7 @@ and leaves a root daemon for the current boot. Read this file first, then
   carries the v3.3.6 dual O1 `selinux_state` constants and the both-kernel
   gate, the v3.3.5 skip-KSU fallback, the two-step confirmation, and the
   v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload changed
-  again: `libo3p.so` 1,504,652 B sha256 `902a0420…`, `o3p.bin` 85,936 B; the
+  again: `libo3p.so` 1,505,724 B sha256 `90ee413d…`, `o3p.bin` 87,008 B; the
   APK bundles `assets/o3ksu_shadow.ko` (18,712 B, sha256 `d1d295d5…`).
   Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, `14,243,344 B`,
   sha256 `c53bc16b…`, versionCode 28; O1 dual constants, no shadow mode)
@@ -121,7 +121,7 @@ bash scripts/fetch-toolchain.sh   # android.jar, build-tools r34, Shizuku jars, 
 
 # payload  (needs an NDK clang)
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# reference result: 85,936 B payload (o3p.bin); libo3p.so 1,504,652 B, sha256 902a0420…0164
+# reference result: 87,008 B payload (o3p.bin); libo3p.so 1,505,724 B, sha256 90ee413d…0164
 
 # O1 shadow shim (needs the DDK android17-6.18 kdir; app/build.sh copies it by default)
 make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \

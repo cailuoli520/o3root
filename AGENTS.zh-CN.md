@@ -13,7 +13,7 @@
 ## 状态
 
 - 发布 **v3.3.7**（最新稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
-  （`14,255,700 B`，`sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`，
+  （`14,255,700 B`，`sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`，
   versionCode 29 / `3.3.7`）。它把 O1 **影子 syscall 表**实验支持并入正式版：
   在两代已分析 O1 内核上，App 自动要求 tiann KernelSU 管理器并加载内置 tiann
   v3.3.1 LKM；载荷在 `insmod` 前把该 LKM 的 `sys_enter` tracepoint 注册调用改成
@@ -24,7 +24,7 @@
   垫片失败时载荷 `delete_module("kernelsu")` 并回退 skip-KSU `@o3p_rootd` 路径，
   不会把设备留在 `-ENOSYS` 状态。v3.3.6 的双代 `selinux_state` 常量（新代
   `0xffffffc082959630` / 旧代 `0xffffffc082958630`）与利用逻辑不变。payload/资产
-  有变化：`libo3p.so` 1,504,652 B（sha256 `902a0420…`）、`o3p.bin` 85,936 B
+  有变化：`libo3p.so` 1,505,724 B（sha256 `90ee413d…`）、`o3p.bin` 87,008 B
   （sha256 `c6a9ff18…`）、APK 内 `assets/o3ksu_shadow.ko` 18,712 B（sha256
   `d1d295d5…`）。上一稳定版 v3.3.6（`release/o3root2-v3.3.6.apk`，`14,243,344 B`，
   sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（`release/o3root2-v3.3.5.apk`，
@@ -112,8 +112,8 @@ bash scripts/fetch-toolchain.sh   # android.jar、build-tools r34、Shizuku jars
 
 # payload（需要 NDK clang）
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# 参考结果（v3.3.7）：payload（o3p.bin）85,936 B；含三种 LKM 的 libo3p.so
-# 1,504,652 B，sha256 902a0420…40164
+# 参考结果（v3.3.7）：payload（o3p.bin）87,008 B；含三种 LKM 的 libo3p.so
+# 1,505,724 B，sha256 90ee413d…40164
 
 # app（需要 SDK + Shizuku jars + 你自己的 keystore；见 docs/BUILD.md）
 # SHADOW 默认 1：把 payload/shadow/o3ksu_shadow.ko 打进 APK assets（18,712 B），

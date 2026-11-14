@@ -1095,8 +1095,15 @@ public class Main extends Activity implements PayloadSink {
             ui.post(new StatusTask(this, 1));
         }
         if (line.indexOf("KSU_MODULE LIVE") >= 0) {
-            ksuOk = true;
+            // In shadow mode the LKM being listed is NOT enough: its initialisation
+            // aborts if the dispatcher/shim fails. Only O3SHADOW_LOAD rc=0 means usable.
+            if (!o1ShadowActive) {
+                ksuOk = true;
+            }
             ui.post(new StatusTask(this, 3));
+        }
+        if (line.indexOf("O3SHADOW_LOAD rc=-") >= 0) {
+            ksuOk = false;
         }
         if (line.indexOf("KSU_PATCH_OK") >= 0) {
             ui.post(new StatusTask(this, 4));
@@ -1120,7 +1127,7 @@ public class Main extends Activity implements PayloadSink {
         append("payload exit=" + code);
         diagnose();
         btn.setEnabled(true);
-        if (o1ShadowActive && rootOk && ksuOk) {
+        if (o1ShadowActive && rootOk && ksuOk && code == 0) {
             btn.setText("打开 KernelSU");
             tvKsu.setText("影子表已加载");
             tvKsu.setTextColor(OK);
@@ -1128,13 +1135,15 @@ public class Main extends Activity implements PayloadSink {
                     + "正在打开 KernelSU 管理器（若仍显示旧状态，请强停管理器后重开）；"
                     + "请回传日志与 /data/local/tmp/o3shadow_report.txt");
             new Thread(new DelayLaunch(this, 1200), "launch").start();
-        } else if (o1ShadowActive && rootOk && !ksuOk) {
+        } else if (o1ShadowActive && rootOk && (!ksuOk || code != 0)) {
             btn.setText("再次运行");
             tvKsu.setText("影子表未加载");
             tvKsu.setTextColor(WARN);
-            append("⚠ O1 影子表未加载成功：若日志出现 O3SHADOW_ROLLBACK，说明垫片安装失败且 "
-                    + "KernelSU 已自动卸载；请重启后把日志与 /data/local/tmp/o3shadow_report.txt "
-                    + "发到 issue #3");
+            append("⚠ O1 影子表未加载成功（payload exit=" + code + "）："
+                    + (code != 0 ? "载荷在垫片/模块加载阶段非正常退出，KernelSU 可能只完成了一半初始化，管理器不会进入工作模式；"
+                                 : "若日志出现 O3SHADOW_ROLLBACK，说明垫片安装失败且 KernelSU 已自动卸载；")
+                    + "请重启后把日志（含 KSU_TP_NOP_RELOC / O3SHADOW_* / O3SHADOW_KLOG）与 "
+                    + "/data/local/tmp/o3shadow_report.txt 发到 issue #3");
         } else if (o1Profile && rootOk && !ksuOk) {
             btn.setText("再次运行");
             tvKsu.setText("O1 不加载");

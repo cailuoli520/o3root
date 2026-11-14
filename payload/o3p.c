@@ -1323,6 +1323,35 @@ static int o3_finit_buf(unsigned char *b,size_t len,const char *name){
   {int e=errno; close(fd); if(rc<0)return -e;}
   return 0;
 }
+/* Read the kernel log tail and print the lines relevant to a shim/LKM failure.
+ * The payload runs with a root (fake) cred, so klogctl(READ_ALL) is allowed on
+ * the permissive end state; failures are printed instead of being swallowed. */
+static int mod_present(const char *name){
+  int fd=open("/proc/modules",O_RDONLY); if(fd<0)return -1;
+  char b[8192]; int n=(int)read(fd,b,sizeof b-1); close(fd);
+  if(n<=0)return -1; b[n]=0; return strstr(b,name)?1:0;
+}
+static void klog_dump(const char *tag){
+#ifndef SYS_syslog
+#define SYS_syslog __NR_syslog
+#endif
+  size_t cap=1u<<17; char *b=malloc(cap);
+  if(!b){ printf("%s nomem",tag); putchar(10); fflush(stdout); return; }
+  long n=syscall(SYS_syslog,3,b,cap-1); /* SYSLOG_ACTION_READ_ALL */
+  if(n<=0){ printf("%s rc=%ld errno=%d",tag,n,errno); putchar(10); fflush(stdout); free(b); return; }
+  b[n]=0;
+  static const char *const kw[]={"o3ksu","ksu_","KSU","sys_call_table","Unable to handle","BUG:","Oops","Call trace","segfault","kernel BUG"};
+  char *save=0,*line=strtok_r(b,"\n",&save); char *keep[41]; int nk=0;
+  while(line){
+    int hit=0,i; for(i=0;i<(int)(sizeof kw/sizeof kw[0]);i++) if(strstr(line,kw[i])){hit=1;break;}
+    if(hit){ if(nk<40)keep[nk]=line; else {memmove(keep,keep+1,sizeof(keep)-sizeof(keep[0])); keep[40]=line;} if(nk<41)nk++; }
+    line=strtok_r(0,"\n",&save);
+  }
+  printf("%s lines=%d",tag,nk>40?40:nk); putchar(10);
+  int start=nk>40?nk-40:0;
+  for(int i=start;i<nk&&i<41;i++){ printf("  %s",keep[i]); putchar(10); }
+  fflush(stdout); free(b);
+}
 /* Diagnostic snapshot for the tester: state after a successful/failed shim load. */
 static void o3_shadow_report(const char *tag){
   int fd=open("/data/local/tmp/o3shadow_report.txt",O_WRONLY|O_CREAT|O_APPEND,0644);
@@ -1380,9 +1409,11 @@ static int o3_shadow_install(void){
   if(cr){ printf("O3SHADOW_CFG_FAIL rc=%d",cr); putchar(10); fflush(stdout); free(g_sh_buf); g_sh_buf=0; g_sh_ready=0; stage_note("O3SHADOW_CFG_FAIL"); return -1; }
   int rc=o3_finit_buf(g_sh_buf,g_sh_len,"o3ksu_shadow");
   free(g_sh_buf); g_sh_buf=0; g_sh_ready=0;
-  printf("O3SHADOW_LOAD rc=%d target_uid=%u",rc,g_sh_cfg.target_uid); putchar(10); fflush(stdout);
+  int present=mod_present("o3ksu_shadow");
+  printf("O3SHADOW_LOAD rc=%d target_uid=%u shim=%d",rc,g_sh_cfg.target_uid,present); putchar(10); fflush(stdout);
   { char m[128]; snprintf(m,sizeof m,"O3SHADOW_LOAD rc=%d",rc); stage_note(m); }
-  o3_shadow_report(rc==0?"after-load-ok":"after-load-fail");
+  if(rc==0&&present==1) o3_shadow_report("after-load-ok");
+  else { o3_shadow_report("after-load-fail"); klog_dump("O3SHADOW_KLOG"); if(rc==0)rc=-2; }
   return rc;
 }
 

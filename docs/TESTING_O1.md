@@ -78,8 +78,8 @@ Check yours on the device with `uname -r`.
 - **Unchanged:** the v3.3.6 gate (both analysed kernels exact; other
   `6.18.21-android17…-4k` builds accepted in relaxed mode), the dual
   `selinux_state` selection, the exploit logic and the rootd protocol.
-- The payload changed in v3.3.7: `libo3p.so` 1,504,652 B (`sha256 902a0420…`),
-  `o3p.bin` 85,936 B; the APK also embeds `assets/o3ksu_shadow.ko`
+- The payload changed in v3.3.7: `libo3p.so` 1,505,724 B (`sha256 90ee413d…`),
+  `o3p.bin` 87,008 B; the APK also embeds `assets/o3ksu_shadow.ko`
   (18,712 B, `sha256 d1d295d5…`).
 
 ## Why the LKM used to be skipped
@@ -101,7 +101,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
 - The v3.3.7 stable APK: `release/o3root2-v3.3.7.apk`, 14,255,700 B,
-  `sha256 62e48d19840019ea5a7f18467ab89b9f4397c4355a75cf2b8bdee8f098133fe9`,
+  `sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`,
   versionCode 29.
 - Android 17 note: Shizuku 13.5.4 crashes on Android 17
   (`AbstractMethodError: IProcessObserver.onProcessStarted`). O1 testers need a
@@ -122,7 +122,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
    adb install -r release/o3root2-v3.3.7.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
    # versionCode=29  versionName=3.3.7
-   sha256sum release/o3root2-v3.3.7.apk   # 62e48d19…b09b
+   sha256sum release/o3root2-v3.3.7.apk   # 81970fc3…b09b
    ```
 
    Older build? v3.3.5 is code 25 and v3.3.6 is code 28 (both lower than 29, so
