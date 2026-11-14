@@ -63,17 +63,36 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      78,144 B（载荷）
+# build/o3p.bin      85,744 B（载荷）
 # build/libo3p.so    载荷 + 三个 LKM（blob v2 trailer）
 ```
 
 `build-payload.sh` 只需要 `NDK_CC`。KernelSU LKM 位于
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`；默认输出与
-`release/o3root2-v3.3.6.apk` 里的参考构建一致（`libo3p.so` 1,496,860 B，
-`sha256 36a56153…`；`o3p.bin` 78,144 B）。v3.3.6 的 payload 有变化（新增 O1
-双代常量选择），其 `libo3p.so` 与 v3.3.5 的 1,496,668 B / `sha256 fef5e065…`
-不同；v3.3.5 的数值仅作为历史参考。v3.3（`sha256 c98a9ced…`）与 v3.2（旧载荷
+`release/o3root2-v3.3.7.apk` 里的参考构建一致（`libo3p.so` 1,504,460 B，
+`sha256 36dd2cf3…`；`o3p.bin` 85,744 B，`sha256 c6a9ff18…`）。v3.3.7 的
+payload 有变化（新增 O1 影子表加载器）；v3.3.6 的 `libo3p.so` 1,496,860 B /
+`sha256 36a56153…`、`o3p.bin` 78,144 B，以及 v3.3.5 的 1,496,668 B /
+`sha256 fef5e065…` 都仅作为历史参考。v3.3（`sha256 c98a9ced…`）与 v3.2（旧载荷
 `e479e539…`）保留在 git 历史 tag `v3.3` / `v3.2`。
+
+## 3.5 O1 影子垫片（`o3ksu_shadow.ko`）
+
+O1 影子模式需要内核模块垫片。仓库提交了参考产物
+`payload/shadow/o3ksu_shadow.ko`（18,712 B，`sha256 d1d295d5…`），可以用 DDK 的
+`android17-6.18` 内核树重建：
+
+```bash
+make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \\
+     ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang modules
+# -> payload/shadow/o3ksu_shadow.ko（18,712 B，sha256 d1d295d5…）
+```
+
+`app/build.sh` 默认 `SHADOW=1`，会要求该文件存在并复制到
+`build/assets/o3ksu_shadow.ko`；也可用 `SHADOW_KO=...` 指定别的垫片。`SHADOW=0`
+构建不带该资产的 App：两代已分析 O1 内核上会记录垫片资产缺失并回退到
+skip-KSU rootd 路径。垫片是 GPL-2.0 原创代码，配置结构 magic `0x4f335348`
+（"O3SH"，version 3，469 项 `sys_call_table`），由载荷在运行时回填符号地址。
 
 你也可以直接在设备上（root/shell）运行载荷：
 
@@ -92,8 +111,10 @@ bash app/build.sh
 # build/o3root2.apk
 ```
 
-它会编译 Java 源码、dex、链接资源（含 `assets/ksu-manager.apk`）、把 payload
-打成 `lib/arm64-v8a/libo3p.so`，再做 zipalign 与签名。
+它会编译 Java 源码、dex、链接资源（含 `assets/ksu-manager.apk` 与
+`assets/o3ksu_shadow.ko`）、把 payload 打成 `lib/arm64-v8a/libo3p.so`，再做
+zipalign 与签名。`SHADOW=1`（默认）要求影子垫片存在并打进 APK；`SHADOW=0`
+用于构建不带垫片、只能走 O1 rootd 回退的变体（见 §3.5）。
 
 还没有 keystore 时：
 
@@ -115,13 +136,18 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    release 字符串 + `yingtian`/`lhasa` fingerprint）。按提示授予 Shizuku 权限。
 4. 点 **Continue to UID 0** 等待。成功会打印 `★ UIDNOW uid=0`、
    `KSU_INSMOD_OUT:[rc=0]`、`★ KSU_MODULE LIVE`，然后打开 KernelSU 管理器。
-   O1 上不会出现 `KSU_MODULE LIVE`、也没有管理器：成功标志是
-   `★ UIDNOW uid=0` 加上 `@o3p_rootd` 行。v3.3.6 支持 O1 的两代内核（旧代
-   OS4.0.0.x 与新代 OS4.0.5.0 / 4.0.6.0，按内核 release 字符串选择各自的
-   `selinux_state` 常量）；**新代 OTA 上 v3.3.5 及更早版本会失败**，必须用
-   v3.3.6。详见 `docs/TESTING_O1.zh-CN.md`。
+   O1 上视路径而定：两代已分析内核走 **影子模式**，打印
+   `KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
+   `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0`，随后自动打开管理器，SELinux
+   **Enforcing**；宽松内核 / 垫片失败 / 非 tiann 管理器则回退到 skip-KSU 路径，
+   成功标志是 `★ UIDNOW uid=0` 加上 `@o3p_rootd` 行，SELinux **Permissive**、
+   无管理器。v3.3.7 继承 v3.3.6 的两代 `selinux_state` 常量选择（旧代
+   OS4.0.0.x 与新代 OS4.0.5.0 / 4.0.6.0，按内核 release 字符串选择）；
+   **新代 OTA 上 v3.3.5 及更早版本会失败**，v3.3.6 修好常量但没有影子模式——
+   要在 O1 上用 KernelSU 请用 v3.3.7。详见 `docs/TESTING_O1.zh-CN.md`。
 5. 如果没装内置 KernelSU 管理器，按钮会变成 **安装 KernelSU 管理器**，点击安装
-   内置 APK（需要确认系统安装器提示）。
+   内置 APK（需要确认系统安装器提示）。O1 影子模式只支持 tiann 分支管理器；
+   检测到 KernelSU-Next / SukiSU 时会提示并阻止影子模式。
 
 ## 验证
 
@@ -140,7 +166,10 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 | 现象 | 处理 |
 |---|---|
 | `固件门禁未通过` | 内核/fingerprint 不匹配 —— 见 `docs/ARCHITECTURE.md` 的 kernel profile |
-| 新代 O1（OS4.0.5.0 / 4.0.6.0）上失败 | v3.3.5 及更早只带旧 `selinux_state` 常量，旧地址落在 `selinux_avc` 内 —— 换用 v3.3.6，并确认日志里 `base=0xffffffc082959630`、`SELWRITE target=0x…959629` |
+| 新代 O1（OS4.0.5.0 / 4.0.6.0）上失败 | v3.3.5 及更早只带旧 `selinux_state` 常量，旧地址落在 `selinux_avc` 内 —— 换用 v3.3.7（或仅修常量用 v3.3.6），并确认日志里 `base=0xffffffc082959630`、`SELWRITE target=0x…959629` |
+| `O3SHADOW_ROLLBACK` | 垫片加载/上报失败，KernelSU 已被自动卸载；本次按 rootd 回退判定，看前面的 `O3SHADOW_PREP/SYM/LOAD` 与 `/data/local/tmp/o3shadow_report.txt` |
+| O1 两代精确内核上未启用影子模式 | 检查 APK 是否带 `assets/o3ksu_shadow.ko`（`SHADOW=0` 构建不带）；确认是 tiann 管理器、日志有 `固件门禁通过（O1 影子模式：…）` |
+| `KSU_TP_NOP … pattern_not_found` | 内置 tiann LKM 与预期构建不一致，影子模式不可用，会回退；核对 LKM/APK 产物 |
 | 反复 `VERDICT NO_RECLAIM` | 竞态是概率性的；再点 Continue（或重启），通常 1–6 次内成功 |
 | 加载 KernelSU 后断网 | SELinux 被切回 Enforcing 且 `policycap` 被污染 —— 点恢复按钮（`su -c setenforce 0`）或重启 |
 | Shizuku 变成 root 模式而非 shell | 在没有 `su` 的设备上以 adb/无线调试模式启动 Shizuku；root 模式会被链路拒绝 |
@@ -149,27 +178,33 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志** 写到
 
 ## 可复现性
 
-参考构建（v3.3.6，`release/o3root2-v3.3.6.apk`）：
+参考构建（v3.3.7，`release/o3root2-v3.3.7.apk`）：
 
-- APK `14,243,344` 字节
-- `sha256 c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`
-- versionCode 28 / versionName `3.3.6`（2026-11-14）
-- payload `libo3p.so` `1,496,860` 字节（配官方 LKM），
-  `sha256 36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`；
-  容器内 `o3p.bin` 78,144 字节，`sha256 1dd1163e…`
+- APK `14,251,604` 字节
+- `sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`
+- versionCode 29 / versionName `3.3.7`（2026-11-14）
+- payload `libo3p.so` `1,504,460` 字节（配官方 LKM + O1 影子表加载器），
+  `sha256 36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`；
+  容器内 `o3p.bin` 85,744 字节，`sha256 c6a9ff18…`
+- APK 资产 `assets/o3ksu_shadow.ko` `18,712` 字节，
+  `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`
 
-上一正式版 v3.3.5（`release/o3root2-v3.3.5.apk`，`14,243,344` B，`sha256
-28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`，
-versionCode 25）作为历史保留；它的 payload 是 `libo3p.so` 1,496,668 B /
-`sha256 fef5e065…`，**不适用新代 O1**。v3.3（14,243,344 B，`sha256
-c98a9ced…`）保留在 tag `v3.3`。
+上一正式版 v3.3.6（`release/o3root2-v3.3.6.apk`，`14,243,344` B，`sha256
+c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
+versionCode 28；O1 双常量、无影子模式）作为历史保留；它的 payload 是
+`libo3p.so` 1,496,860 B / `sha256 36a56153…`、`o3p.bin` 78,144 B。更早的
+v3.3.5（`release/o3root2-v3.3.5.apk`，`14,243,344` B，`sha256 28dd6652…`，
+versionCode 25）payload 为 `libo3p.so` 1,496,668 B / `sha256 fef5e065…`，
+**不适用新代 O1**。v3.3（14,243,344 B，`sha256 c98a9ced…`）保留在 tag `v3.3`。
 
 测试构建（历史）：v3.3.5-o1-test，`release/test/o3root2-v3.3.5-o1-test.apk` 为
 `14,247,440` B /
 `sha256 405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`，
-只多出控制台类与 manifest 条目；它只带旧代 O1 常量，**在新代 OTA 上会失败**。
-上一 O1 测试构建（`v3.3.4-o1-test`，`sha256 1a298929…`）留在历史里。
-v3.3.6 没有公开发布的控制台测试构建。
+只多出控制台类与 manifest 条目；它只带旧代 O1 常量、且没有影子模式，**在新代
+OTA 上会失败**。上一 O1 测试构建（`v3.3.4-o1-test`，`sha256 1a298929…`）留在
+历史里。未发布的 O1 影子表 staging 包 `3.3.6-o1-shadow-test`（versionCode 27，
+tag `o1-shadow-table-test2`）的实现已并入 v3.3.7，但该包本身不是发布件。
+v3.3.6 与 v3.3.7 都没有公开发布的控制台测试构建。
 
 上面的 APK 哈希是提交进仓库产物的指纹。`app/build.sh` 每次会重新打包（新时间戳）
 并重新签名，所以用相同源码重建会得到不同的 APK 哈希，但 dex、资源与 `libo3p.so`
@@ -180,13 +215,16 @@ v3.1/v3.1.1 只新增 Java 源文件（`CustomKo`、`KoResult`、`KoChoice`、`K
 `ko_validate()`/`O3P_CUSTOM_KO`；上面两条构建命令不变。v3.2 新增 `BuildInfo`
 （版本 + 控制台开关）与 `ClickCopyLog`，并让 LogBox 可选中/复制。测试变体用
 `BETA=1` 构建（默认 versionCode 18、versionName `3.2.1-console`；最后一个公开的
-控制台测试构建是历史里的 `3.3.5-o1-test` / versionCode 26，v3.3.6 没有公开发布
-的测试构建；生成 `build/gen/BuildInfo.java` 与带隐藏 `ConsoleActivity` 的
-`build/AndroidManifest.xml`）；正式版编译跟踪的 `BuildInfo.java`
-（`CONSOLE=false`、`3.3.6`）并排除 `ConsoleActivity.java`/`ConsoleGate.java`。
-构建 v3.3.6 测试变体的示例（versionCode 可自行调整，仅用于本地验证）：
-`BETA=1 BETA_VERSION=3.3.6-o1-test BETA_CODE=29 bash app/build.sh`。
-`VERIFY_BETA=1 bash scripts/verify.sh` 会同时构建并检查两个变体。
+控制台测试构建是历史里的 `3.3.5-o1-test` / versionCode 26，v3.3.6 与 v3.3.7 都
+没有公开发布的测试构建；生成 `build/gen/BuildInfo.java` 与带隐藏
+`ConsoleActivity` 的 `build/AndroidManifest.xml`）；正式版编译跟踪的
+`BuildInfo.java`（`CONSOLE=false`、`O1_SHADOW=true`、`3.3.7`）并排除
+`ConsoleActivity.java`/`ConsoleGate.java`。构建本地测试变体的示例（不是公开发布，
+versionCode 可自行调整）：
+`BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh`。
+`SHADOW=1`（默认）仍会把影子垫片打进变体；`SHADOW=0` 可构建不带垫片、在 O1 上
+只能走 rootd 回退的变体。`VERIFY_BETA=1 bash scripts/verify.sh` 会同时构建并
+检查两个变体。
 
 v3.3 增加实验性 O1（XRING）内核 profile：载荷运行时根据 `uname().release`
 选择 `selinux_state` 链接地址（日志 `SELINUX_PROFILE kernel=… base=… src=…`），
@@ -197,9 +235,20 @@ v3.3.5 让该 profile 设置 `O3P_NOKSU=1`：KernelSU LKM 的 `sys_call_table` �
 内核：旧代 OS4.0.0.x（`g1d099fcb35e0`，`selinux_state 0xffffffc082958630`）与新代
 OS4.0.5.0 / 4.0.6.0（`g284297031c53`，`selinux_state 0xffffffc082959630`）；
 payload 同时携带两个常量并按 release 字符串选择，App 门禁同时接受两个内核串。
-v3.3.5 在新代 OTA 上会因旧常量失败。O1 旧代仅社区实测（issue #2，`jinghu`），
-新代只有静态分析；见 `docs/TESTING_O1.zh-CN.md`。正式版版本为 3.3.6
-（versionCode 28），上一正式版 v3.3.5（versionCode 25）作为历史保留；最后一个
-公开的控制台测试构建是历史里的
+v3.3.5 在新代 OTA 上会因旧常量失败。
+
+v3.3.7 把 O1 影子 syscall 表并入正式版：两代精确内核上，载荷先把内置 tiann
+v3.3.1 LKM 的 `sys_enter` 注册调用（`.init.text+0x420` 的 `CALL26`）改成 NOP，
+加载 LKM 后再加载 `o3ksu_shadow.ko`。垫片把 469 项 `sys_call_table` 复制进模块
+内存、把 KSU dispatcher 写进 `ksu_dispatcher_nr` 槽、在 `invoke_syscall` 上挂
+kprobe 把分发重定向到影子表，最后以 `INT_MIN` 优先级注册 KSU 的 `sys_enter`
+handler；**真实 `sys_call_table` 从不被写入**。垫片失败时载荷
+`delete_module("kernelsu")`（`O3SHADOW_ROLLBACK`）并回退到 rootd 路径；宽松内核、
+垫片资产缺失、非 tiann 管理器也回退。影子模式**只有静态设计与构建验证，从未在
+O1 真机运行**；旧代仅社区实测（issue #2，`jinghu`，且只覆盖 rootd 路径），新代
+只有静态分析；见 `docs/TESTING_O1.zh-CN.md`。正式版为 3.3.7（versionCode 29），
+上一正式版 v3.3.6（versionCode 28）与 v3.3.5（versionCode 25）作为历史保留；
+最后一个公开的控制台测试构建是历史里的
 `BETA=1 BETA_VERSION=3.3.5-o1-test BETA_CODE=26 bash app/build.sh`
-（versionName `3.3.5-o1-test`，versionCode 26，含隐藏控制台，只适用旧代）。
+（versionName `3.3.5-o1-test`，versionCode 26，含隐藏控制台，只适用旧代，且在
+新代 OTA 上会失败）。

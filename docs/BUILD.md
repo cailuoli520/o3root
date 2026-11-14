@@ -65,17 +65,36 @@ PAYLOAD=.../payload/build/libo3p.so           # default is this
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      78,144 B (payload)
-# build/libo3p.so    1,496,860 B (payload + three LKMs, blob v2 trailer)
+# build/o3p.bin      85,744 B (payload)
+# build/libo3p.so    1,504,460 B (payload + three LKMs, blob v2 trailer)
 ```
 
 `build-payload.sh` only needs `NDK_CC`. The KernelSU LKM is in
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`; the default output matches
-the reference build in `release/o3root2-v3.3.6.apk`
-(`libo3p.so` 1,496,860 B, `sha256 36a56153…`). The v3.3.6 payload adds the
-second O1 `selinux_state` constant, so it differs from v3.3.5
-(`1,496,668 B`, `sha256 fef5e065…`); v3.3 (`sha256 c98a9ced…`) and v3.2
+the reference build in `release/o3root2-v3.3.7.apk`
+(`libo3p.so` 1,504,460 B, `sha256 36dd2cf3…`) and `o3p.bin` 85,744 B
+(`sha256 c6a9ff18…`). The v3.3.7 payload adds the O1 shadow-shim loader
+(`O3P_O1_SHADOW`, deferred `sys_enter` registration) on top of the v3.3.6
+dual-generation `selinux_state` constants; the previous stable v3.3.6 payload
+was `libo3p.so` 1,496,860 B (`sha256 36a56153…`), the v3.3.5 payload
+`1,496,668 B` (`sha256 fef5e065…`); v3.3 (`sha256 c98a9ced…`) and v3.2
 (previous payload `e479e539…`) stay in git history at tags `v3.3` / `v3.2`.
+
+The O1 shadow shim is built separately (it is **not** part of `libo3p.so`):
+
+```bash
+make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
+     ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang modules
+llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko
+# -> payload/shadow/o3ksu_shadow.ko  18,712 B, sha256 d1d295d5…
+```
+
+It needs the DDK `android17-6.18` kdir (the built `.ko` is committed, so a
+normal app build does not need the DDK). `app/build.sh` copies the shim to
+`build/assets/o3ksu_shadow.ko` unless `SHADOW=0` (default `SHADOW=1`; override
+the source path with `SHADOW_KO=…`). An app built without the asset logs the
+missing-shim fallback and uses the rootd-only path on O1. Design and cfg
+contract: `docs/O1_KERNELSU_SHADOW.md` and `payload/shadow/README.md`.
 
 v3.1/v3.1.1 only add Java sources (`CustomKo`, `KoResult`, `KoChoice`,
 `KoReadTask`, `KoApplyTask`, `ClickPickKo`, `LongClearKo`) plus
@@ -83,10 +102,11 @@ v3.1/v3.1.1 only add Java sources (`CustomKo`, `KoResult`, `KoChoice`,
 are unchanged. v3.2 adds `BuildInfo` (version + console switch) and
 `ClickCopyLog`, and makes the LogBox selectable/copyable. The test variant is
 built with `BETA=1` plus `BETA_VERSION`/`BETA_CODE` (defaults
-`3.2.1-console`/18; the next test variant is `3.3.6-o1-test`/29), generating
+`3.2.1-console`/18; the verify-only variant is `3.3.7-o1-test`/30), generating
 `build/gen/BuildInfo.java` and `build/AndroidManifest.xml` with a hidden
 `ConsoleActivity`; the stable build compiles the tracked `BuildInfo.java`
-(`CONSOLE=false`, `3.3.6`) and excludes `ConsoleActivity.java`/`ConsoleGate.java`.
+(`CONSOLE=false`, `O1_SHADOW=true`, `3.3.7`) and excludes
+`ConsoleActivity.java`/`ConsoleGate.java`.
 `VERIFY_BETA=1 bash scripts/verify.sh` builds and checks both variants.
 
 v3.3 adds the experimental O1 (XRING) kernel profile: the payload picks the
@@ -102,15 +122,22 @@ keeps `selinux_state 0xffffffc082958630`, while OS4.0.5.0 / OS4.0.6.0
 selects one from the release string, and the gate accepts both. The current
 generation was statically analysed on 2026-11-14 only — no hardware run yet,
 and testers reported v3.3.5 failed on it because its payload only had the
-legacy constant. v3.3.5 already made the O1 profile set `O3P_NOKSU=1`: the
+legacy constant. v3.3.5 made the O1 profile set `O3P_NOKSU=1` because the
 KernelSU LKM's `sys_call_table` page patch cannot land under the O1 EL2
-hypervisor (the page is read-only), so the embedded LKMs are not loaded, root
-comes only from `@o3p_rootd`, and SELinux ends Permissive — expect no
-`KSU_MODULE LIVE` and no manager on O1. The legacy O1 path is community-tested
-only (issue #2, `jinghu`); see `docs/TESTING_O1.md`. The stable version is
-3.3.6 (versionCode 28); the test variant is
-`BETA=1 BETA_VERSION=3.3.6-o1-test BETA_CODE=29 bash app/build.sh`
-(versionName `3.3.6-o1-test`, versionCode 29, hidden console).
+hypervisor (the page is read-only); v3.3.7 adds the **shadow syscall-table**
+path for the two analysed kernels instead: the payload NOPs the LKM's
+`sys_enter` registration call, loads the LKM, then `o3ksu_shadow.ko` redirects
+`invoke_syscall` to a private table and only then registers KSU's handler
+(markers `KSU_TP_NOP`, `O3SHADOW_PREP got=6`, `O3SHADOW_SYM got=5`,
+`O3SHADOW_LOAD rc=0`; manager opens, SELinux Enforcing). If the shim is
+missing or fails, the payload unloads KernelSU (`O3SHADOW_ROLLBACK`) and the
+run continues on the rootd-only fallback from v3.3.5: root from `@o3p_rootd`,
+no manager, SELinux Permissive. The shadow path is **static-analysis only —
+no O1 hardware run yet**; the legacy rootd path is community-tested only
+(issue #2, `jinghu`); see `docs/TESTING_O1.md`. The stable version is 3.3.7
+(versionCode 29); the test variant is
+`BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh`
+(versionName `3.3.7-o1-test`, versionCode 30, hidden console).
 
 You can run the payload directly on the device (root/shell):
 
@@ -130,8 +157,8 @@ bash app/build.sh
 ```
 
 It compiles the Java sources, dexes them, links resources (including
-`assets/ksu-manager.apk`), packs the payload as `lib/arm64-v8a/libo3p.so`,
-zipaligns and signs.
+`assets/ksu-manager.apk` and, by default, `assets/o3ksu_shadow.ko`), packs the
+payload as `lib/arm64-v8a/libo3p.so`, zipaligns and signs.
 
 If you have no keystore yet:
 
@@ -155,8 +182,12 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    Shizuku permission when asked.
 4. Press **Continue to UID 0** and wait. A successful run logs
    `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`, `★ KSU_MODULE LIVE`,
-   then opens the KernelSU manager. On O1 there is no `KSU_MODULE LIVE` and
-   no manager: success is `SELWRITE target=0x…959629` (current OTA) or
+   then opens the KernelSU manager. On the two analysed O1 kernels v3.3.7
+   enables shadow mode and adds `KSU_TP_NOP n=1 off=0x…`,
+   `O3SHADOW_PREP got=6`, `O3SHADOW_SYM got=5`, `O3SHADOW_LOAD rc=0` before
+   the manager opens and SELinux ends Enforcing. If you see
+   `O3SHADOW_ROLLBACK`, KernelSU was unloaded again and the run falls back to
+   the rootd-only O1 path: `SELWRITE target=0x…959629` (current OTA) or
    `0x…958629` (legacy), `ENFORCE:[0]`, `★ UIDNOW uid=0`, the `@o3p_rootd`
    lines and `FULLROOT armed=1` — see `docs/TESTING_O1.md`.
 5. If the built-in KernelSU manager is missing, the button becomes
@@ -181,6 +212,7 @@ The app's LogBox shows every payload stage; use **Export log** to write
 |---|---|
 | `固件门禁未通过` | kernel/fingerprint mismatch — see `docs/ARCHITECTURE.md` (kernel profile) |
 | `VERDICT NO_RECLAIM` repeatedly | race is probabilistic; press Continue again (or reboot), usually succeeds in 1–6 attempts |
+| `O3SHADOW_ROLLBACK` | O1 shadow shim failed to load; KernelSU was unloaded and the run continued on the rootd-only path — check the `O3SHADOW_*` line above, reboot before retrying |
 | Network dead after loading KernelSU | only with legacy `O3P_SELDIRTY=1`: `policycap` polluted + Enforcing — `su -c setenforce 0` or reboot (v3 default keeps `policycap` clean) |
 | Shizuku `root mode` instead of shell | start Shizuku in adb/wireless-debug mode on a device without `su`; root mode is rejected by the chain |
 | `INSTALL_FAILED_USER_RESTRICTED` | allow install-via-USB, or root `pm install` |
@@ -188,24 +220,31 @@ The app's LogBox shows every payload stage; use **Export log** to write
 
 ## Reproducibility
 
-Reference build (v3.3.6, `release/o3root2-v3.3.6.apk`):
+Reference build (v3.3.7, `release/o3root2-v3.3.7.apk`):
 
-- APK `14,243,344` bytes
-- `sha256 c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`
-- payload `libo3p.so` `1,496,860` bytes (with the stock LKM),
-  `sha256 36a56153a9e201e2a5d9a40856d705497e1d2ef86c8e47235ff19b3fa03b5e3f`
-  — the v3.3.6 payload change is the second O1 `selinux_state` constant.
-  The previous stable v3.3.5 (`release/o3root2-v3.3.5.apk`, 14,243,344 B,
-  `sha256 28dd6652…`) embeds the older `1,496,668` B payload
-  (`sha256 fef5e065…`); v3.3 (`sha256 c98a9ced…`) stays in git history at tag
-  `v3.3`.
+- APK `14,251,604` bytes
+- `sha256 7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`
+- payload `libo3p.so` `1,504,460` bytes (with the stock LKM),
+  `sha256 36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`;
+  `o3p.bin` `85,744` bytes, `sha256
+  c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`.
+- shadow shim `assets/o3ksu_shadow.ko` (also `payload/shadow/o3ksu_shadow.ko`)
+  `18,712` bytes,
+  `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`.
+  The v3.3.7 payload change is the O1 shadow-shim loader; it keeps the v3.3.6
+  dual `selinux_state` constants. Previous stable v3.3.6
+  (`release/o3root2-v3.3.6.apk`, 14,243,344 B, `sha256 c53bc16b…`) embeds the
+  older `1,496,860` B payload (`sha256 36a56153…`); v3.3.5
+  (`release/o3root2-v3.3.5.apk`, 14,243,344 B, `sha256 28dd6652…`) embeds
+  `1,496,668` B (`sha256 fef5e065…`); v3.3 (`sha256 c98a9ced…`) stays in git
+  history at tag `v3.3`.
 
 The O1 test build (v3.3.5-o1-test, `release/test/o3root2-v3.3.5-o1-test.apk`)
 is historical: `14,247,440` B /
 `sha256 405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`,
 and its payload only carries the legacy O1 constant, so it fails on OS4.0.5.0 /
-OS4.0.6.0. No v3.3.6 test APK is published; `VERIFY_BETA=1` builds the next
-test variant (`3.3.6-o1-test`, versionCode 29) without publishing it. The
+OS4.0.6.0. No v3.3.7 test APK is published; `VERIFY_BETA=1` builds the next
+test variant (`3.3.7-o1-test`, versionCode 30) without publishing it. The
 earlier O1 test build (`v3.3.4-o1-test`, `sha256 1a298929…`) stays as history.
 
 The APK hash above pins the committed artifact. `app/build.sh` re-zips with

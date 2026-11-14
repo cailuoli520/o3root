@@ -26,12 +26,16 @@ licenses and redistribution terms.
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt LKM
     for GKI `android17-6.18` (release asset, aarch64).
   - `app/assets/ksu-manager.apk` — KernelSU manager APK from the same release.
-  - The release APKs (current `release/o3root2-v3.3.6.apk`; earlier
-    `release/o3root2-v3.3.5.apk` / `release/o3root2-v3.3.apk` and the O1 test
-    builds under `release/test/`) embed both the manager APK and the unmodified
-    official LKM; the payload generates a *runtime copy* with rebased symbols
-    (via `/proc/kallsyms`); v3 applies no init patch by default (legacy
-    `O3P_CODEPATCH=1` restores it), then loads that copy. The offline `payload/ksu/relink_ksu.py` does the same rebasing.
+  - The release APKs (current `release/o3root2-v3.3.7.apk`; earlier
+    `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` /
+    `release/o3root2-v3.3.apk` and the O1 test builds under `release/test/`)
+    embed both the manager APK and the unmodified official LKM; the payload
+    generates a *runtime copy* with rebased symbols (via `/proc/kallsyms`);
+    v3 applies no init patch by default (legacy `O3P_CODEPATCH=1` restores it),
+    then loads that copy. On O1 in shadow mode the runtime copy additionally has
+    one `CALL26` in `.init.text` rewritten to a `NOP` (its
+    `tracepoint_probe_register_prio` call is deferred to the shim); the
+    committed LKM file is still unmodified. The offline `payload/ksu/relink_ksu.py` does the same rebasing.
 - The runtime/offline rebasing only rewrites ELF symbol values (and, only in
   legacy mode, one `mov` immediate in `.init.text`); it does not modify KernelSU source code. KernelSU itself is not
   vendored here — fetch it from the project if you need the sources, as
@@ -63,8 +67,9 @@ licenses and redistribution terms.
 - Artifacts: `dev.rikka.shizuku:api`, `:provider`, `:aidl`, `:shared` (13.1.5),
   fetched from Maven Central by `scripts/fetch-toolchain.sh`.
 - Not committed to this repository; compiled classes from these jars are
-  embedded in the release APKs (current `release/o3root2-v3.3.6.apk`; earlier
-  `release/o3root2-v3.3.5.apk` and the O1 test builds under `release/test/`).
+  embedded in the release APKs (current `release/o3root2-v3.3.7.apk`; earlier
+  `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` and the O1 test
+  builds under `release/test/`).
 
 ## Android SDK (Android SDK License)
 
@@ -79,11 +84,15 @@ licenses and redistribution terms.
 
 ## License scope (MIT)
 
-`LICENSE` contains only the standard MIT text, so GitHub and license scanners
-identify this repository as MIT. The note that used to follow it is kept here:
+`LICENSE` contains only the standard MIT text, so code hosts and license
+scanners identify this repository as MIT. The note that used to follow it is
+kept here:
 
 - The MIT license covers the original code in this repository; bundled or
   fetched third-party components carry their own licenses (see above).
+- `payload/shadow/o3ksu_shadow.c` (the O1 KernelSU shadow syscall-table shim)
+  is original GPL-2.0 code written for this project; it contains no
+  third-party source or binary content and is compiled as a separate module.
 - This project is security research tooling for devices you own. Using it may
   violate warranties, service terms, or local law depending on jurisdiction.
   No warranty of any kind is provided.

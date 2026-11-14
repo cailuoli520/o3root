@@ -2,7 +2,7 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v3.3.6 (2026-11-14); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v3.3.7 (2026-11-14); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 ## Read this first
 
@@ -41,7 +41,7 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `3.3.6-o1-test` variant) also ship a hidden root console (long press the
+  `3.3.7-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
@@ -63,16 +63,30 @@ the kernel**, so treat it as code, not data:
   only: no hardware verification, and testers reported v3.3.5 failed on those
   OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
-  older implementation and may change UAF timing. On O1 the profile sets
-  `O3P_NOKSU=1`: the KernelSU LKM's `sys_call_table` page patch cannot land
-  under the EL2 hypervisor (the page is read-only), so the embedded LKMs are
-  not loaded, no manager or `/system/bin/su` appears, root comes only from
-  `@o3p_rootd`, and SELinux ends Permissive. A custom `.ko` is rejected on O1.
-  The relaxed gate also accepts other `6.18.21-android17…-4k` builds without a
-  per-build comparison, and for an unknown O1 build v3.3.6 defaults to the
-  current address, so a shifted static can turn a run into a kernel write to
-  the wrong page. Treat every run as a potential panic/boot-loop and only test
-  devices you own and can recover; see `docs/TESTING_O1.md`.
+  older implementation and may change UAF timing.
+- On O1, v3.3.7 has two runtime shapes:
+  * **shadow mode** — only on the two analysed kernel builds. The payload NOPs
+    one `CALL26` in the in-memory copy of the stock tiann v3.3.1 LKM (deferring
+    its `tracepoint_probe_register_prio` call), loads that LKM, then loads
+    `o3ksu_shadow.ko`, which copies the 469-entry `sys_call_table` into module
+    memory, redirects `invoke_syscall` through a kprobe, and only then registers
+    KSU's static `sys_enter` handler; the real table page is never written. It
+    needs the tiann KernelSU manager (the app installs the bundled manager APK
+    if missing), and a custom `.ko` is disabled in this mode. If the shim is
+    missing or fails, the payload calls `delete_module("kernelsu")`
+    (`O3SHADOW_ROLLBACK`) and falls back to the next bullet — there is no
+    `-ENOSYS` window. On success SELinux ends **Enforcing**.
+  * **rootd-only fallback** — other O1 kernels, or any shadow failure. The
+    profile sets `O3P_NOKSU=1`: no LKM is loaded, root comes only from
+    `@o3p_rootd`, SELinux ends **Permissive**, and a custom `.ko` is rejected.
+  The shadow path is **static-analysis only and has never run on O1 hardware** —
+  do not describe it as verified. The relaxed gate also accepts other
+  `6.18.21-android17…-4k` builds without a per-build comparison, but such builds
+  cannot use shadow mode (they take the rootd fallback); for an unknown O1 build
+  the payload defaults to the current `selinux_state` address, so a shifted
+  static can still turn a run into a kernel write to the wrong page. Treat every
+  run as a potential panic/boot-loop and only test devices you own and can
+  recover; see `docs/TESTING_O1.md`.
 
 
 ## Threat model
@@ -104,14 +118,22 @@ The payload modifies kernel memory only:
    **no init patch** by default; because `policycap` is clean, KernelSU's own
    `setenforce(1)` does not break networking. `O3P_CODEPATCH=1` restores the
    legacy patch (which then needs the old dirty-write caveats below). On O1
-   (v3.3.5+) this step is skipped entirely (`O3P_NOKSU=1`): no LKM is loaded
-   and root exists only through rootd.
+   (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
+   no LKM is loaded and root exists only through rootd. In v3.3.7's O1 shadow
+   mode the tiann LKM *is* loaded, but one `CALL26` in its in-memory
+   `.init.text` copy is NOPed (deferred `sys_enter` registration) and the shim
+   supplies the shadow table — see "O1 KernelSU shadow table" below.
 
 Nothing is written to disk except:
 - `/data/local/tmp/o3p_<millis>.bin` (the app's copy of the payload, mode 0755)
   and `/data/local/tmp/o3p_ksu.ko` (the runtime-rebased LKM, mode 0644; the
   embedded LKM ships unmodified and v3 patches neither `.init.text` nor its
-  bytes — only its UNDEF symbols are rebased for the current slide),
+  bytes — only its UNDEF symbols are rebased for the current slide. On O1 in
+  shadow mode one `CALL26` in the *in-memory copy* is rewritten to a NOP; the
+  committed LKM file is still unchanged),
+- in O1 shadow mode also `/data/local/tmp/o3ksu_shadow.ko` (the staged shim,
+  embedded in the APK as `assets/o3ksu_shadow.ko`) and
+  `/data/local/tmp/o3shadow_report.txt` (module/enforce/uptime report),
 - `/data/local/tmp/o3p_rootd.log` (mode 0600) and the proof file
   `/data/local/tmp/o3p_proof.txt` (written through `sh` redirection, so mode
   0666 before umask), plus `/data/local/tmp/o3p_stage.txt` (mode 0644),
@@ -119,6 +141,23 @@ Nothing is written to disk except:
   `/data/local/tmp/canary_t34` (mode 0666, stage-0 probe), and optionally
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
+
+### O1 KernelSU shadow table (v3.3.7, static-analysis only)
+
+On the two analysed O1 kernels the app loads the tiann KernelSU manager and runs
+the payload with `O3P_O1_SHADOW=1`. The payload first rewrites one `CALL26`
+(the `tracepoint_probe_register_prio` call at `.init.text+0x420`) to a `NOP` in
+its in-memory copy of the stock tiann v3.3.1 LKM, loads that LKM, then loads
+`o3ksu_shadow.ko`. The shim copies the 469-entry `sys_call_table` into module
+memory, writes KSU's dispatcher into the `ksu_dispatcher_nr` slot there,
+redirects `invoke_syscall` to the shadow copy through a kprobe, and only then
+registers KSU's static `sys_enter` handler with
+`tracepoint_probe_register_prio(…, INT_MIN)`. The real table is never written,
+so there is no `-ENOSYS` window; on a shim failure the payload unloads the LKM
+(`delete_module("kernelsu")`) and continues on the rootd fallback. LKM and shim
+are GPL code and live only in kernel memory; nothing persists across a reboot.
+This path is static design + a clean build only — **no O1 hardware run yet** —
+so treat it as experimental.
 
 ## Known side effects
 
@@ -135,20 +174,23 @@ RX continues, all traffic dies. Recovery:
 v1.8–v2.1 shipped a probe/warning and a one-click `su -c setenforce 0`; v3.0
 removed them because the default no longer corrupts `policycap`.
 
-### Global permissive SELinux (legacy paths, and O1 by design)
+### Global permissive SELinux (legacy paths, and the O1 rootd fallback)
 
-The v3 default ends in Enforcing with MAC on. Two cases leave the device
+The v3 default ends in Enforcing with MAC on. Three cases leave the device
 Permissive: the legacy `O3P_SELDIRTY=1` path (or a manual `setenforce 0`) on
-yingtian/lhasa, and the O1 profile, whose stage 0 clears enforcing and which
-loads no LKM to restore it. With MAC off:
+yingtian/lhasa, the O1 **rootd-only fallback** (a kernel outside the analysed
+pair, a missing shim asset, or `O3SHADOW_ROLLBACK`), and the O1 profile on an
+older build that cannot load the LKM. In shadow mode the LKM's late-load
+`setenforce(true)` restores Enforcing. With MAC off:
 
 - SELinux domain isolation is gone; a local app compromise is much easier to
   turn into root (tracefs/kprobe interfaces are 0777 and only SELinux stops
   them).
 - Some system components behave differently (e.g. zygote/`powerkeeper`
   `selinux_android_setcontext` failures observed in logs).
-- Detection: `getenforce` (on O1 there is no KernelSU manager; `getenforce`
-  prints `Permissive` and nothing restores Enforcing until reboot).
+- Detection: `getenforce` (in the O1 rootd fallback there is no KernelSU
+  manager; `getenforce` prints `Permissive` and nothing restores Enforcing
+  until reboot; the shadow path restores Enforcing itself).
 
 This is not a normal daily-driver posture. Reboot when done.
 
@@ -158,7 +200,8 @@ The KernelSU LKM was built by upstream for `android17-6.18`
 (`6.18.32-4k-g47cc22554442-dirty`) but is loaded on `6.18.21-…`. The runtime
 relink bypasses symbol/CRC namespace checks; the module is tainted (`(O)` in
 `/proc/modules`). Treat this as a research setup, not a production root. On O1
-no LKM is loaded, so this taint does not apply there.
+the rootd-only fallback loads no LKM, so this taint does not apply there;
+shadow mode loads the tiann LKM and the shim, so it does.
 
 ### Leftover files and labels
 
@@ -185,8 +228,9 @@ because it affects exploitability.
 ## Recovery / cleanup checklist
 
 1. `setenforce 0` if the network is broken (or reboot).
-2. Remove test artifacts: `rm -f /data/local/tmp/o3p*` (root), and uninstall the
-   APK and, if installed by the app, the KernelSU manager.
+2. Remove test artifacts: `rm -f /data/local/tmp/o3p* /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt`
+   (root), and uninstall the APK and, if installed by the app, the KernelSU
+   manager.
 3. Reboot: SELinux returns to Enforcing, `selinux_state` is intact, no root.
 4. If you granted KSU superuser to apps, `ksud`/manager allow-list lives in
    `/data/adb` and survives reboots — remove it with the manager or

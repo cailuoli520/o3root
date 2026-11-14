@@ -582,7 +582,7 @@ public class Main extends Activity implements PayloadSink {
             }
             if (koView != null) {
                 koView.setText(o1ShadowActive
-                        ? "内核模块: 影子 syscall 表 + 内置 tiann KernelSU（staging）"
+                        ? "内核模块: 影子 syscall 表 + 内置 tiann KernelSU（影子模式）"
                         : "内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
                 koView.setTextColor(MUTED);
             }
@@ -597,7 +597,7 @@ public class Main extends Activity implements PayloadSink {
             if (o1Kernel) {
                 if (o1ShadowActive) {
                     append("固件门禁通过（O1 影子模式：" + o1Dev + " / " + kv + "）");
-                    append("⚠ staging 测试构建：加载 tiann KernelSU LKM 与 o3ksu_shadow 影子表垫片；"
+                    append("⚠ O1 影子模式：加载 tiann KernelSU LKM 与 o3ksu_shadow 影子表垫片；"
                             + "需要 KernelSU 管理器；失败会自动卸载 LKM，重启可恢复，不写分区");
                     if (warnView != null) {
                         warnView.setText("O1 影子模式（实验性）：需 KernelSU 管理器；"
@@ -1018,7 +1018,7 @@ public class Main extends Activity implements PayloadSink {
         String kv = System.getProperty("os.version", "");
         AlertDialog.Builder b = new AlertDialog.Builder(this);
         b.setTitle("O1 影子模式：风险与说明");
-        b.setMessage("这是 staging 测试构建（不是正式版）：会在 O1 上加载 tiann KernelSU LKM，"
+        b.setMessage("这是 O1 影子模式（v3.3.7 正式版）：会在 O1 上加载 tiann KernelSU LKM，"
                 + "并安装 o3ksu_shadow 影子 syscall 表垫片。\n"
                 + "设备：" + dev + "\n" + kv + "\n\n"
                 + "开始前请确认：\n"
@@ -1028,8 +1028,8 @@ public class Main extends Activity implements PayloadSink {
                 + "不会把系统留在 -ENOSYS 状态；仍建议准备好 fastboot\n"
                 + "• SELinux 预期保持 Enforcing；如异常请重启并回传日志\n"
                 + "• 请勿在主力机上测试\n\n"
-                + "预期成功日志：KSU_MODULE LIVE → O3SHADOW_PREP got=4 → "
-                + "O3SHADOW_SYM got=4 → O3SHADOW_LOAD rc=0；随后 KernelSU 管理器应显示"
+                + "预期成功日志：KSU_MODULE LIVE → O3SHADOW_PREP got=6 → "
+                + "O3SHADOW_SYM got=5 → O3SHADOW_LOAD rc=0；随后 KernelSU 管理器应显示"
                 + "“工作中［越狱模式］”。\n\n"
                 + "测试后请把完整运行日志、/data/local/tmp/o3shadow_report.txt 与设备信息"
                 + "回传到 项目 GitLab issue（125-group1/o3rrrr）。");
@@ -1604,7 +1604,7 @@ public class Main extends Activity implements PayloadSink {
             return;
         }
         if (o1ShadowActive) {
-            koView.setText("内核模块: 影子 syscall 表 + 内置 tiann KernelSU（staging）");
+            koView.setText("内核模块: 影子 syscall 表 + 内置 tiann KernelSU（影子模式）");
             koView.setTextColor(MUTED);
             return;
         }

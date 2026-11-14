@@ -218,15 +218,15 @@ the same boot and opens no new privilege path — it is a thin client of rootd.
 The stable build contains no console classes and its manifest has no
 `ConsoleActivity`.
 
-### v3.3 — O1 (XRING) kernel profile
+### v3.3 / v3.3.6 — O1 (XRING) kernel generations
 
 `dijun`, `jinghu` and `violin` (Xiaomi's O1 SoC) now have **two kernel
 generations**:
 
 | generation | release string | image | `selinux_state` | status |
 |---|---|---|---|---|
-| legacy OS4.0.0.x | `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` | 42,936,832 B, `sha256 0d9917ca…` | `0xffffffc082958630` | community-tested once (`jinghu` / OS4.0.0.16) |
-| current OS4.0.5.0 / OS4.0.6.0 | `6.18.21-android17-5-g284297031c53-abogki553682993-4k` | 42,940,928 B, `sha256 1a971c83…` | `0xffffffc082959630` | statically analysed 2026-11-14 only; no hardware run |
+| legacy OS4.0.0.x | `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` | 42,936,832 B, `sha256 0d9917ca…` | `0xffffffc082958630` | rootd path community-tested once (`jinghu` / OS4.0.0.16); shadow mode not hardware-tested |
+| current OS4.0.5.0 / OS4.0.6.0 | `6.18.21-android17-5-g284297031c53-abogki553682993-4k` | 42,940,928 B, `sha256 1a971c83…` | `0xffffffc082959630` | statically analysed 2026-11-14 only; no hardware run (rootd or shadow) |
 
 The legacy image was compared with the yingtian image used by v3.0–v3.2: BTF
 layouts (`task_struct`, `cred`, `k_itimer`, `selinux_state`), the config (only
@@ -262,10 +262,53 @@ clean boots with `uid=0` + `@o3p_rootd`); the maintainer has not independently
 verified it. The current generation has **no hardware run yet**. The main open
 risks are the older `posix_cpu_timer_del` (O1 uses `__rcu_read_lock` +
 `pid_task` + `__lock_task_sighand`, yingtian uses `timer_lock_sighand`), which
-can change UAF timing, and the fact that the KernelSU LKM route cannot work on
-O1 at all (`v3.3.4-o1-test` showed its `sys_call_table` patch cannot land under
-the EL2 hypervisor), so v3.3.5+ sets `O3P_NOKSU=1` there. `docs/TESTING_O1.md`
-is the tester guide.
+can change UAF timing, and the fact that the KernelSU LKM route could not land
+before v3.3.7 (`v3.3.4-o1-test` showed its `sys_call_table` patch cannot land
+under the EL2 hypervisor), so v3.3.5 skipped it (`O3P_NOKSU=1`); v3.3.7's
+shadow mode supersedes that on the two analysed kernels while keeping rootd as
+the fallback. `docs/TESTING_O1.md` is the tester guide.
+
+### v3.3.7 — O1 KernelSU shadow syscall table
+
+On the two analysed O1 kernels v3.3.7 loads the tiann KernelSU LKM again,
+without ever writing the real `sys_call_table` page. The sequence is built to
+avoid any window in which KSU's host syscall handler is registered while
+`sys_call_table` is still the stock one (the v3.3.5 failure: the dispatcher slot
+stays `__arm64_sys_ni_syscall`, so every syscall returns `-ENOSYS` until
+reboot):
+
+1. `o3_shadow_prepare()` (before the LKM load) resolves `sys_call_table`,
+   `invoke_syscall`, `__arm64_sys_setresuid`, `__tracepoint_sys_enter`,
+   `tracepoint_probe_register_prio` and `tracepoint_probe_unregister`, fills
+   the cfg block, and stages the shim from `O3P_SHADOW_KO` (default
+   `/data/local/tmp/o3ksu_shadow.ko`).
+2. `ksu_try_load()` NOPs the stock tiann v3.3.1 LKM's deferred registration
+   (`CALL26` at `.init.text+0x420` → `NOP` in the in-memory copy) and insmods
+   it. Markers: `KSU_TP_NOP n=1 off=0x…`, then `KSU_MODULE LIVE`.
+3. `o3_shadow_install()` resolves `ksu_syscall_dispatcher`, `ksu_dispatcher_nr`,
+   `ksu_install_fd`, `ksu_patch_text` and `ksu_sys_enter_handler`, writes the
+   cfg and `finit_module`s the shim. The shim copies the 469-entry
+   `sys_call_table` into its `.bss`, puts KSU's dispatcher into the
+   `ksu_dispatcher_nr` slot of that copy, redirects `invoke_syscall` to the
+   copy through a kprobe, and only then registers KSU's static `sys_enter`
+   handler with `tracepoint_probe_register_prio(…, INT_MIN)`. It also mirrors
+   KSU's `ksu_patch_text` table writes into the shadow copy and, if
+   `O3_FLAG_INSTALL_FD` is set, delivers the manager fd through a
+   `__arm64_sys_setresuid` kprobe. Markers: `O3SHADOW_PREP got=6`,
+   `O3SHADOW_SYM got=5`, `O3SHADOW_LOAD rc=0`, followed by the manager opening
+   and SELinux returning to Enforcing.
+4. On any shim failure the payload calls `delete_module("kernelsu")`
+   (`O3SHADOW_ROLLBACK delete_module rc=… errno=…`) and continues on the
+   v3.3.5 rootd-only path — a clean fallback, no `-ENOSYS` window.
+
+The cfg block (v3, `struct o3_shadow_cfg`, 0x78 bytes) is documented in
+`docs/O1_KERNELSU_SHADOW.md`; it is tiann-v3.3.1-specific (symbol set and KSU's
+`ksu_patch_text` behaviour). Shadow mode is enabled only for the two analysed
+O1 kernel release strings, with `O3P_SELINUX_PROFILE=o1 O3P_KSU_FORK=tiann
+O3P_O1_SHADOW=1 O3P_O1_SHADOW_UID=<manager uid> O3P_SHADOW_KO=<staged path>`;
+the exact-kernel requirement keeps the LKM offsets valid. **It has not been run
+on O1 hardware yet** (static design + clean build only); the rootd path remains
+the community-tested-once fallback.
 
 ## rootd
 
@@ -298,8 +341,11 @@ alive for the rest of the boot:
   v3.3 also accepts `/dijun/`, `/jinghu/` or `/violin/` with an analysed O1
   kernel — legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` or
   current `6.18.21-android17-5-g284297031c53-abogki553682993-4k` — or with any
-  `6.18.21-android17…-4k` kernel in the series (relaxed mode). The current O1
-  generation is static-analysis only (see below).
+  `6.18.21-android17…-4k` kernel in the series (relaxed mode). The two analysed
+  strings are `O1_KERNELS[]`; on them v3.3.7 enables shadow mode (tiann manager
+  required, custom `.ko` disabled). Any other O1 build in the series is accepted
+  in relaxed mode but falls back to the rootd-only path. The current O1
+  generation and the shadow path are static-analysis only (see below).
 
 ## Kernel profile
 
@@ -327,7 +373,7 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3 / v3.3.6, experimental)
+### O1 profile (v3.3 / v3.3.6 / v3.3.7, experimental)
 
 The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
 42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the
@@ -340,7 +386,7 @@ legacy column below; the current one (OS4.0.5.0 / OS4.0.6.0, 42,940,928 B,
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` (same as yingtian) |
 | `selinux_state - 7` neighbour | `avc_latest_notif_update.notif_lock` (verified with `neighbor_lookup.py`) | same static object by the static comparison; re-verify with `neighbor_lookup.py` on the image |
 | kernel image sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` | `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d` |
-| status | community-tested once (`jinghu` / OS4.0.0.16) | static analysis only, no hardware run |
+| status | rootd path community-tested once (`jinghu` / OS4.0.0.16); shadow mode not hardware-tested | static analysis only, no hardware run (rootd or shadow) |
 
 `init_user_ns` is identical (`0xffffffc0826d10d8`) in both, so the slide formula
 and `INIT_USER_NS_STATIC` stay valid. The payload only swaps the
@@ -386,6 +432,10 @@ differs from yingtian (see above).
 7. Update the firmware gate (`Main.checkFirmware`) and rebuild the APK —
    v3.3.6's O1 profile is the reference for adding kernel generations
    (`O1_KERNELS[]` in the gate, a constant pair selected from the release
-   string in the payload) instead of replacing the yingtian one.
+   string in the payload) instead of replacing the yingtian one. If the new
+   build should also use the v3.3.7 shadow mode, add its release string to the
+   app's shadow opt-in and to the payload's O1 detection, and re-verify the
+   tiann-LKM `CALL26` site and the shim cfg symbols against that image first —
+   shadow mode is currently limited to the two analysed kernels.
 
 KASLR itself needs no per-device work: the slide is derived at runtime.

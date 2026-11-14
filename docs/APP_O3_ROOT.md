@@ -7,22 +7,25 @@
 
 ## 产物（v1.8，历史）
 
-> 当前发布件是 **v3.3.6**（稳定版，2026-11-14）：`release/o3root2-v3.3.6.apk`
+> 当前发布件是 **v3.3.7**（稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
+> （14,251,604 B，sha256
+> `7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`，
+> versionCode 29）；上一稳定版 **v3.3.6**：`release/o3root2-v3.3.6.apk`
 > （14,243,344 B，sha256
 > `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
-> versionCode 28）；上一稳定版 **v3.3.5**：`release/o3root2-v3.3.5.apk`
+> versionCode 28）；更早的 v3.3.5：`release/o3root2-v3.3.5.apk`
 > （14,243,344 B，sha256
 > `28dd6652d23511953d983f607b7691871aa568378026e745e8feabe055096e56`，
-> versionCode 25）；更早的 v3.3：`release/o3root2-v3.3.apk`（14,243,344 B，
+> versionCode 25）；v3.3：`release/o3root2-v3.3.apk`（14,243,344 B，
 > sha256 `c98a9ced675abd5086da3c0bd05ff8fd836ae948e3bcaf1895a73414ad3bd21e`，
 > tag `v3.3`）。O1 测试构建 `release/test/o3root2-v3.3.5-o1-test.apk`
 > （14,247,440 B，sha256
 > `405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`，
-> versionCode 26）是**历史构建**：它只带旧代 O1 常量，在新 OTA
->（OS4.0.5.0 / OS4.0.6.0）上会失败，O1 请改用 v3.3.6。上一 O1 测试
+> versionCode 26）是**历史构建**：它只带旧代 O1 常量、没有影子模式，在新 OTA
+>（OS4.0.5.0 / OS4.0.6.0）上会失败，O1 请改用 v3.3.7。上一 O1 测试
 > `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）与
 > 上一测试构建 `release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256
-> `9cba365a…`）也保留作历史。v3.3.6 的开发记录见文末。下表的
+> `9cba365a…`）也保留作历史。v3.3.7 与 v3.3.6 的开发记录见文末。下表的
 > 13,973,008 B/`0d7c5ea8…` 仅指 v1.8 的 APK，保留作历史记录。
 
 | 文件 | 大小 | sha256 |
@@ -853,3 +856,69 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   `dijun` / `violin` 未测；宽松门禁未复核。最优先事项：在 OS4.0.5.0 / 4.0.6.0
   O1 上实测 v3.3.6，记录 `SELINUX_PROFILE` 的 base/src、`SELWRITE` 目标、
   `UIDNOW`、rootd 与 `getenforce` 终态。
+
+## v3.3.7（2026-11-14）—— O1 影子 syscall 表并入正式版
+
+- 背景：v3.3.6 修好了 O1 双代 `selinux_state` 常量，但 O1 上 KernelSU 仍只能
+  跳过（v3.3.5 起 `O3P_NOKSU=1`，root 仅来自 `@o3p_rootd`）。原因：O1 的
+  `sys_call_table` 被 EL2 hypervisor 强制只读，LKM 的 `stop_machine` 页补丁写不
+  进去；而 LKM 的 `sys_enter` tracepoint 仍会把分发改写到尚未安装 dispatcher 的
+  `ksu_dispatcher_nr` 槽（`__arm64_sys_ni_syscall`），造成持续 `-ENOSYS`。
+  v3.3.7 把 `o1-ksu-shadow` 分支试验的 shadow syscall-table 方案并入正式版：
+  KernelSU LKM 可以加载，但真实 `sys_call_table` 页仍不被写。
+- 原理：
+  1. App 仅在两代已分析 O1 内核串上自动启用影子模式
+     （`o1ShadowActive = 内置垫片资产 && 精确内核`）；要求 tiann KernelSU
+     管理器（缺失时用内置管理器 APK 代装；其它 fork 会被拒绝），自定义 `.ko`
+     被禁用；把 `assets/o3ksu_shadow.ko` 推到
+     `/data/local/tmp/o3ksu_shadow.ko`。
+  2. 载荷 `o3_shadow_prepare()` 解析 6 个符号（`sys_call_table`、
+     `invoke_syscall`、`__arm64_sys_setresuid`、`__tracepoint_sys_enter`、
+     `tracepoint_probe_register_prio`、`tracepoint_probe_unregister`），打印
+     `O3SHADOW_PREP got=6`。
+  3. `ksu_load()` 在私有内存副本里把 tiann v3.3.1 LKM 的 `sys_enter` 注册调用
+     （`.init.text+0x420` 的 `CALL26`，指向 `tracepoint_probe_register_prio`）
+     改成 NOP（`KSU_TP_NOP n=1 off=0x…`），再按 kallsyms/relink 流程
+     `insmod`（`KSU_MODULE LIVE`）。仓库里的 LKM 文件不变，补丁只作用于运行时
+     副本。
+  4. `o3_shadow_install()` 解析 5 个 KSU 符号（`ksu_syscall_dispatcher`、
+     `ksu_dispatcher_nr`、`ksu_install_fd`、`ksu_patch_text`、
+     `ksu_sys_enter_handler`，`O3SHADOW_SYM got=5`），回填垫片 ELF 配置
+     （magic `0x4f335348` "O3SH"，version 3），`finit_module` 加载垫片
+     （`O3SHADOW_LOAD rc=0`）。
+  5. 垫片：把 469 项 `sys_call_table` 复制进模块内存；把 KSU dispatcher 写进
+     `ksu_dispatcher_nr` 槽；在 `invoke_syscall` 上挂 kprobe，把分发用的真实表
+     指针改指向影子表；用 kprobe 镜像 `ksu_patch_text` 的写入；通过 setresuid
+     kprobe / task_work 路径安装管理器 fd；最后以 `INT_MIN` 优先级调用
+     `tracepoint_probe_register_prio` 注册 KSU 的 `sys_enter` handler。此后
+     syscall 分发经影子表，真实表页保持原样。
+  6. 失败处理：垫片加载或上报失败 → `delete_module("kernelsu")`
+     （`O3SHADOW_ROLLBACK`），App 回退 rootd 路径，不留下半加载状态或
+     `-ENOSYS` 窗口；垫片同时写 `/data/local/tmp/o3shadow_report.txt` 供诊断。
+- App 流程：成功时自动打开 KernelSU 管理器，并提示若仍显示旧状态就强停管理器
+  再重开；模块行/按钮/提示文案切到影子模式（代码里仍残留 “staging 测试构建”
+  字样与 `O3SHADOW_PREP got=4` / `O3SHADOW_SYM got=4` 旧计数，属滞后文案，实际
+  以 got=6 / got=5 为准）。宽松内核、垫片缺失、非 tiann 管理器或垫片失败时，
+  App 记录回退并走 v3.3.5 的 skip-KSU `@o3p_rootd` 路径。
+- 预期标记：`KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` →
+  `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0`；管理器
+  显示 LKM 工作中，SELinux 回到 Enforcing（LKM late-load `setenforce(true)`）。
+  回退路径仍打印 `SELWRITE target=0x…959629`（旧代 `…958629`）、
+  `ENFORCE:[0]`、`UIDNOW`、rootd 行，终态 Permissive。
+- 产物：正式版 `release/o3root2-v3.3.7.apk` 14,251,604 B，sha256
+  `7613319d5dfabd38ce34a0c21833b7fa0620cd19460641cb150dfd53af402dba`，
+  versionCode 29 / versionName 3.3.7；载荷 `libo3p.so` 1,504,460 B sha256
+  `36dd2cf38aed1dd9394dd9aa6ca75f1bc3a19d78c68060e6afce524015740164`，容器内
+  `o3p.bin` 85,744 B sha256
+  `c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`；APK 资产
+  `assets/o3ksu_shadow.ko` 18,712 B sha256
+  `d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`。
+  v3.3.6 的 1,496,860 B / 78,144 B 作为历史值。
+- 历史/实验件：`v3.3.5-o1-test` 仅旧代、无影子；未发布的
+  `3.3.6-o1-shadow-test`（versionCode 27，tag `o1-shadow-table-test2`）是这条
+  实验的 staging 包，实现已并入 v3.3.7，包本身不是发布件。
+- 验证缺口：影子模式**只有静态设计与构建验证，从未在 O1 真机运行**；新代 O1
+  只有静态分析；旧代社区报告（`jinghu`，issue #2）只覆盖 skip-KSU rootd 路径，
+  维护者未独立复验；`dijun`/`violin` 未测；宽松门禁未复核。最优先：在两代已
+  分析 O1 上实测 v3.3.7，记录 `KSU_TP_NOP` / `O3SHADOW_*` / 管理器状态 /
+  `getenforce`，以及回退时的 `SELWRITE`/`UIDNOW`/rootd 日志。

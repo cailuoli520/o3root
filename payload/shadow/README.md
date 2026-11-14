@@ -1,118 +1,126 @@
-# o3ksu_shadow (staging)
+# o3ksu_shadow (v3.3.7)
 
-Companion LKM for running the stock KernelSU LKM on XRING O1 devices where
-the real `sys_call_table` page cannot be written by KSU's fixmap text-poke.
-See `docs/O1_KERNELSU_SHADOW.md` for the design and integration plan.
+GPL-2.0 shim that makes the tiann KernelSU LKM usable on O1 (XRING), where the
+real `sys_call_table` page cannot be patched. The shim keeps a private
+469-entry syscall table in module memory, redirects `invoke_syscall` lookups to
+it with a kprobe, and registers KSU's static `sys_enter` handler **last** — so
+the real table is never written and a failure never opens the `-ENOSYS` window
+(the LKM is unloaded again instead).
 
-Status: **staging (cfg v2), integrated in the payload loader
-(`O3P_O1_SHADOW=1`), not yet verified on O1 hardware.** Do not ship in a
-stable release until T0–T4 on `work/o1_issue2/shadow_build/` pass.
-
-Verified build: 18,248 bytes, sha256
-`366d8592c0a78b587b1df206e1f850e04a7225b3a156f592a8a60bf6f62467c4`
-(2026-11-08, Debian clang 19 against the DDK `android17-6.18` tree).
+Shipped in **v3.3.7**. Enabled automatically only on the two analysed O1
+kernels; static-analysis only, **never run on O1 hardware**. Full design:
+`docs/O1_KERNELSU_SHADOW.md`.
 
 ## Build
 
+Needs the DDK `android17-6.18` kdir (a normal app build does not — the built
+`.ko` is committed):
+
 ```bash
-# with the DDK android17-6.18 kernel build tree (see o3root docs):
-make -C /opt/ddk/kdir/android17-6.18 M="$PWD" \
-     ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
-     LLVM=1 LLVM_IAS=1 CC=clang modules
-llvm-strip --strip-debug o3ksu_shadow.ko
+make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
+     ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang modules
+llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko
+# -> o3ksu_shadow.ko 18,712 B
+#    sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c
 ```
 
-Produces `o3ksu_shadow.ko` (relocatable, GPL-2.0, vermagic
-`6.18.32-… SMP preempt mod_unload modversions aarch64`). The o3root payload
-relinker converts all undefined symbols to absolute addresses before
-`finit_module`, so the 6.18.32 vermagic + `__versions` CRCs do not matter
-on the 6.18.21 device (same `same_magic()` rule as the KSU LKM).
+`app/build.sh` copies the shim to `build/assets/o3ksu_shadow.ko` by default
+(`SHADOW=1`; `SHADOW=0` builds an app without it, which then takes the rootd
+fallback; `SHADOW_KO=...` overrides the source path).
 
-## Loader-patched config (`o3_cfg`), cfg version 2
+## cfg v3
 
-The `.ko` contains the global `o3_cfg` in `.data`; the loader locates it via
-the ELF symtab and writes these fields before `finit_module` (little endian):
+The payload passes `struct o3_shadow_cfg` as the module parameter via
+`finit_module`. `aligned(8)`, 17 fields, **0x78 bytes**:
 
-| offset | field | value |
-|---|---|---|
-| 0x00 | magic | `0x4f335348` ("O3SH") — required |
-| 0x04 | version | `2` |
-| 0x08 | target_uid | manager app uid; task_work triggers on its `setresuid` |
-| 0x0c | dispatcher_slot | unused; slot is read from `dispatcher_nr` |
-| 0x10 | flags | reserved (hide layer TBD) |
-| 0x14 | reserved | 0 |
-| 0x18 | sys_call_table | kernel `sys_call_table` VA |
-| 0x20 | dispatcher | KSU `ksu_syscall_dispatcher` VA |
-| 0x28 | dispatcher_nr | address of KSU's u32 `ksu_dispatcher_nr` |
-| 0x30 | install_fd | KSU `ksu_install_fd` VA (magic checked at `-4`) |
-| 0x38 | ksu_patch_text | KSU `ksu_patch_text` VA (shadow redirection) |
-| 0x40 | invoke_syscall | kernel `invoke_syscall` VA |
-| 0x48 | setresuid | `__arm64_sys_setresuid` VA |
-| 0x50 | setprocattr | `selinux_setprocattr` VA (hide layer, unused now) |
-| 0x58 | tracepoint_sys_enter | `&__tracepoint_sys_enter` VA |
+| offset | field | type | meaning |
+|---|---|---|---|
+| 0x00 | `magic` | u32 | `0x4f335348` (`"O3SH"`) |
+| 0x04 | `version` | u32 | `3` |
+| 0x08 | `target_uid` | u32 | manager uid |
+| 0x0c | `dispatcher_slot` | u32 | unused (slot comes from `dispatcher_nr`) |
+| 0x10 | `flags` | u32 | bit 0 = `O3_FLAG_INSTALL_FD` |
+| 0x14 | `reserved` | u32 | 0 |
+| 0x18 | `sys_call_table` | u64 | real table base |
+| 0x20 | `dispatcher` | u64 | KSU `ksu_syscall_dispatcher` |
+| 0x28 | `dispatcher_nr` | u64 | address of KSU `ksu_dispatcher_nr` (u32) |
+| 0x30 | `install_fd` | u64 | KSU `ksu_install_fd` |
+| 0x38 | `ksu_patch_text` | u64 | KSU table-write function (mirror) |
+| 0x40 | `invoke_syscall` | u64 | redirect kprobe target |
+| 0x48 | `setresuid` | u64 | `__arm64_sys_setresuid` |
+| 0x50 | `setprocattr` | u64 | `__arm64_sys_setprocattr` |
+| 0x58 | `tracepoint_sys_enter` | u64 | `__tracepoint_sys_enter` |
+| 0x60 | `tp_register` | u64 | `tracepoint_probe_register_prio` |
+| 0x68 | `tp_unregister` | u64 | `tracepoint_probe_unregister` |
+| 0x70 | `ksu_sys_enter_handler` | u64 | KSU static handler |
 
-Total size 0x60. Addresses come from `/proc/kallsyms` after lifting
-`kptr_restrict` the same way the payload does for the KSU relink; the loader
-runs one combined scan (8 names) right after the KSU LKM is live.
+Required: `sys_call_table`, `dispatcher`, `dispatcher_nr`, `invoke_syscall`,
+`ksu_sys_enter_handler`, `tp_register`, `tracepoint_sys_enter`. The cfg magic
+and version reject stale staging shims; `MODULE_VERSION` is `0.3.0`.
 
-## Runtime sequence (cfg v2)
+## Runtime sequence
 
-1. module init validates cfg magic/version and reads the real dispatcher slot
-   from `*dispatcher_nr`;
-2. saves and clears `__tracepoint_sys_enter.funcs` (defuse: no -ENOSYS window
-   while the shadow is built);
-3. copies `sys_call_table[0..468]` (469 × 8 = 3752 bytes) into the module
-   `.bss`, then overwrites the copied dispatcher slot with `dispatcher`;
-4. registers a kprobe on `invoke_syscall`; the pre-handler replaces the table
-   argument with the shadow table when it equals the real one (x2 argument);
-5. registers a kprobe on `ksu_patch_text`: future KSU `len==8` writes to the
-   real table are redirected to the same index of the shadow table and the
-   real page is never touched;
-6. restores the tracepoint funcs;
-7. queues a task_work on manager `setresuid` that calls KSU
-   `ksu_install_fd()` (`install_fd`, magic `0x6fbb3035` at `-4`).
+Init (`o3_shadow_init`):
 
-Module exit unregisters the probes and restores the saved tracepoint funcs.
+1. validate cfg magic/version and required pointers;
+2. read the slot from `*dispatcher_nr`; reject 0 or `>= 469`;
+3. copy all 469 real `sys_call_table` entries into `.bss`
+   (`static unsigned long o3_shadow[469] __aligned(64)`);
+4. write `dispatcher` into `o3_shadow[slot]`;
+5. register the `invoke_syscall` kprobe (its pre-handler rewrites
+   `regs->regs[2]` from the real table to the shadow copy);
+6. optional: register a `ksu_patch_text` kprobe that mirrors KSU's 8-byte table
+   writes into the shadow copy (the real page stays untouched);
+7. optional (`O3_FLAG_INSTALL_FD`): register a `__arm64_sys_setresuid` kprobe
+   that schedules a `task_work` to call `install_fd` after the native handler,
+   checked against magic `0x6fbb3035`;
+8. **last:** `tp_register(tracepoint_sys_enter, ksu_sys_enter_handler, NULL,
+   INT_MIN)` — KSU's host handler goes live only after dispatch is redirected.
 
-## Payload integration (done)
+On any error the init unregisters what it registered and fails the load; the
+payload then unloads the LKM (`O3SHADOW_ROLLBACK`). Exit unregisters the
+`sys_enter` handler (`tp_unregister`) then the kprobes.
 
-`payload/o3p.c` gained `O3P_O1_SHADOW` support:
+## Payload integration
 
-- `O3P_O1_SHADOW=1` — after a successful `ksu_load()` run
-  `o3_shadow_install()`;
-- `O3P_SHADOW_KO=path` — shim module (default
-  `/data/local/tmp/o3ksu_shadow.ko`);
-- `O3P_O1_SHADOW_UID=uid` — manager uid override; when unset the loader stats
-  the known manager dirs (`me.weishu.kernelsu`, `com.sukisu.ultra`,
-  `com.rifsxd.ksunext`);
-- the built-in KernelSU fork must be the tiann v3.3.1 LKM
-  (`O3P_KSU_FORK=tiann`) because the symbol/dispatcher/install_fd ABI is
-  version-specific; `O3P_NO_KSU`/`O3P_NOKSU` remain supported fallbacks.
+The payload (`payload/o3p.c`) runs it only with `O3P_O1_SHADOW=1`:
 
-v2 is two-phase: `o3_shadow_prepare()` (before KSU load) reads/relinks the shim
-and resolves the kernel symbols; `o3_shadow_install()` (after `KSU_MODULE LIVE`)
-does one kallsyms scan for the KSU symbols, patches `o3_cfg` and
-`finit_module()`s it. On failure `o3_ksu_rollback()` deletes the `kernelsu`
-module so its tracepoint cannot cause an `-ENOSYS` storm, and
-`/data/local/tmp/o3shadow_report.txt` captures modules/enforce/uptime.
+- `o3_shadow_prepare()` — before the LKM load; resolves 6 symbols and stages
+  the shim from `O3P_SHADOW_KO` (default `/data/local/tmp/o3ksu_shadow.ko`);
+  marker `O3SHADOW_PREP got=6`;
+- `ksu_try_load()` — NOPs the stock tiann v3.3.1 LKM's `CALL26` at
+  `.init.text+0x420` in the in-memory copy (`KSU_TP_NOP`), then insmods;
+- `o3_shadow_install()` — resolves 5 KSU symbols (`O3SHADOW_SYM got=5`),
+  writes the cfg, `finit_module`s the shim (`O3SHADOW_LOAD rc=0`) and writes
+  `/data/local/tmp/o3shadow_report.txt`;
+- on failure: `o3_ksu_rollback()` → `delete_module("kernelsu")` →
+  `O3SHADOW_ROLLBACK delete_module rc=... errno=...` → rootd fallback.
 
-Loader markers: `O3SHADOW_PREP`, `O3SHADOW_BEGIN`, `O3SHADOW_SYM got=…`,
-`O3SHADOW_LOAD rc=…`, `O3SHADOW_ROLLBACK`; failures: `O3SHADOW_KO_MISSING`,
-`O3SHADOW_RELINK_FAIL`, `O3SHADOW_PREP_FAIL`, `O3SHADOW_SYM_MISSING`,
-`O3SHADOW_CFG_FAIL`.
+Env switches: `O3P_SELINUX_PROFILE=o1`, `O3P_KSU_FORK=tiann`,
+`O3P_O1_SHADOW=1`, `O3P_O1_SHADOW_UID=<uid>`, `O3P_SHADOW_KO=<path>`.
 
-## Open items / TODO
+## Compatibility
 
-- [x] `ksu_patch_text` redirection: write len==8 table patches into the shadow
-      entry and fake success for KSU, keeping the real page untouched.
-- [x] loader integration in `payload/o3p.c` (`O3P_O1_SHADOW=1`).
-- [ ] verify `o3_cfg` patch path and `finit_module` on O1 (T2 in the design
-      doc); the loader currently passes 6 of 8 symbols as required, allowing
-      `setresuid`/`tracepoint` to be optional.
-- [ ] SELinux hide layer (intercept app-uid `selinux_setprocattr` writes of
-      `ksu:` so `getenforce` stays Enforcing); cfg `flags` bit 0.
-- [ ] reachability of the module's own text for kprobes; verify on O1.
-- [ ] unload/reload and `KSU_REBOOT_REQUIRED` fallback policy in the payload.
-- [ ] re-derive the `ksu_install_fd` offset/magic for any KSU build other than
-      tiann v3.3.1; loader-side magic check + graceful fallback to
-      `O3P_NOKSU=1`.
+- **Kernels (exact match):** legacy
+  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current
+  `6.18.21-android17-5-g284297031c53-abogki553682993-4k` (OS4.0.5.0 /
+  4.0.6.0). Other O1 builds take the relaxed gate + rootd fallback.
+- **KernelSU:** tiann v3.3.1 only — the shim needs that LKM's exported symbols,
+  its `.init.text` `CALL26` site and its `ksu_patch_text` table-write behaviour.
+- **Table:** 469 entries; slot read at load time.
+- **Real `sys_call_table`:** never written (only the module's own `.bss` and
+  hook registrations).
+
+## Failure / rollback markers
+
+`O3SHADOW_PREP_FAIL`, `O3SHADOW_SYM_MISSING`, `KSU_TP_NOP pattern_not_found`,
+`O3SHADOW_LOAD rc!=0` (check `dmesg`), `O3SHADOW_ROLLBACK`. All of them end on
+the rootd-only path — there is no `-ENOSYS` window by construction.
+
+## Open items
+
+1. Hardware validation on O1 (T1/T2 in `docs/O1_KERNELSU_SHADOW.md`).
+2. Re-derive the `CALL26` site / KSU slot / table size for any new kernel image.
+3. Only tiann v3.3.1 is supported; other forks need a new cfg symbol set.
+4. Long-session and unload/reload stability untested.
+5. No concealment: both modules are visible in `/proc/modules`.
