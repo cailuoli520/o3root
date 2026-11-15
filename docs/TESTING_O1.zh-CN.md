@@ -12,9 +12,11 @@ O1 现有**两代内核**，v3.3.7.2 都支持：
 - **旧代 OS4.0.0.x**：`jinghu` / OS4.0.0.16 有过一次社区实测，但当时跑的是
   v3.3.5 时代的 **skip-KSU rootd** 路径，不是影子模式；维护者未独立复验；
   `dijun` / `violin` 未测试。
-- **新代 OS4.0.5.0 / 4.0.6.0**：2026-11-14 只做了静态分析，**没有任何真机验证**。
-- **v3.3.7.2 影子模式（本轮重点）**：只有静态设计与构建验证，**从未在 O1 真机上
-  运行过**。本次测试的最高价值目标就是首次跑通它。
+- **新代 OS4.0.5.0 / 4.0.6.0**：2026-11-14 做过静态分析；2026-11-15 由社区在
+  `jinghu` / `OS4.0.5.0` 上**实测影子模式一次成功**（SELinux 最终 Enforcing、
+  KernelSU 管理器显示 LKM 工作中；维护者未独立复验，见文末证据链接）。
+- **v3.3.7.2 影子模式（本轮重点）**：已有上述一次社区实测成功；**维护者未独立
+  复验**，旧代影子模式、重启后复测、`dijun`/`violin` 仍是未验证项。
 
 每次测试都可能弄坏启动，只测试你拥有且能自行恢复的设备。
 
@@ -23,10 +25,10 @@ O1 现有**两代内核**，v3.3.7.2 都支持：
 | 项目 | 状态 |
 |---|---|
 | 旧代 O1 端到端 root | **社区实测一次**：GitHub issue #2，@Silas-02 于 2026-11-07 在 Xiaomi Pad 7 Ultra `jinghu` 上报告 —— HyperOS `OS4.0.0.16.XOXCNXM`，Android 17 / API 37，内核 `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，**bootloader 锁定 / vbmeta green**。两次干净启动均在 10 s 内取得 `uid=0` 且 `@o3p_rootd` 常驻（尝试 1–2 次）。当时用的是 v3.3.5 时代构建，只覆盖 skip-KSU rootd 路径。 |
-| 新代 O1（OS4.0.5.0 / 4.0.6.0） | **仅静态分析**（2026-11-14）。内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k` 与旧代逐项比对后只有 `selinux_state` 地址不同，但**无真机验证**。 |
-| v3.3.6 双常量修复 | **未在真机上执行过**：payload 的两代常量选择逻辑和 App 的新门禁都只经过源码/静态检查。v3.3.7.2 继承该修复，同样未在真机验证。 |
-| **v3.3.7.2 O1 影子模式** | **仅静态设计与构建验证，从未在 O1 真机运行**。这是本轮测试要验证的新能力，不要把设计预期当结果。 |
-| 维护者复现 | **未做** —— 维护者没有独立复现任何 O1 结果（社区 `jinghu` 报告除外）。 |
+| 新代 O1（OS4.0.5.0 / 4.0.6.0） | **2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功**（`jinghu` / `OS4.0.5.0.XOXCNXM`：SELinux 最终 Enforcing、KernelSU 管理器 v3.3.1 显示 LKM 工作中、rootd 返回 `uid=0`）。维护者未独立复验；重启后复测、管理器授权/`su`/模块安装仍未测。 |
+| v3.3.6 双常量修复 | 该逻辑随 v3.3.7.2 的首次真机影子运行在设备上实际执行（2026-11-15，`jinghu` / OS4.0.5.0）；没有单独用 v3.3.6 APK 在真机上跑过。 |
+| **v3.3.7.2 O1 影子模式** | **社区实测一次成功**（2026-11-15，`jinghu` / `OS4.0.5.0`，见 `evidence/o1-shadow-success-2026-11-15/`）；维护者未独立复验，旧代影子模式、`dijun`/`violin`、重启后复测与模块安装未验证。 |
+| 维护者复现 | **未做** —— 维护者没有独立复现任何 O1 结果（两次社区报告/运行除外）。 |
 | `dijun` / `violin` | **未测试**。 |
 | 宽松门禁构建 | 未测试。门禁也接受 `6.18.21-android17…-4k` 系列中其他 OS4.0.x 构建；这些构建无法使用影子模式，只能走 rootd 回退，且沿用的 O1 `selinux_state` 地址未逐构建比对，属于已知风险。 |
 
@@ -47,8 +49,8 @@ O1 现有**两代内核**，v3.3.7.2 都支持：
 | 内核 sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` | `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d` |
 | `selinux_state` 链接地址 | `0xffffffc082958630` | `0xffffffc082959630` |
 | 设备/OTA | `dijun`（如 OS4.0.0.19）、`jinghu`（OS4.0.0.16）、`violin`（OS4.0.0.14） | 同代的新 OTA（OS4.0.5.0 / 4.0.6.0） |
-| v3.3.7.2 路径 | 精确串 → **影子模式**；社区实测只覆盖 rootd 回退 | 精确串 → **影子模式**（仅静态分析，无真机验证） |
-| 验证状态 | 旧代三份 OTA 内核逐位相同；`jinghu` 社区实测一次（rootd 路径），维护者未复验 | 仅静态分析；仅 `selinux_state` 地址与旧代不同（`init_user_ns` 相同），无真机验证 |
+| v3.3.7.2 路径 | 精确串 → **影子模式**；社区实测只覆盖 rootd 回退 | 精确串 → **影子模式**（2026-11-15 社区实测一次成功，维护者未独立复验） |
+| 验证状态 | 旧代三份 OTA 内核逐位相同；`jinghu` 社区实测一次（rootd 路径），维护者未复验 | 2026-11-14 静态分析（仅 `selinux_state` 地址与旧代不同、`init_user_ns` 相同）+ 2026-11-15 影子模式社区实测一次；维护者未复验 |
 
 门禁对上述**两个精确内核串**打印
 `固件门禁通过（O1 影子模式：<codename> / <kernel>）`，并自动启用影子模式。
@@ -154,9 +156,12 @@ adb install -r release/o3root2-v3.3.7.2.apk
 4. 按提示授予 Shizuku 权限；若缺少 tiann KernelSU 管理器，按提示用它内置的
    管理器 APK 安装（或自行安装 tiann 分支）。载荷会在确认后启动，等待 20–120 s。
 5. 影子模式成功标记（顺序见下一节）：`KSU_TP_NOP n=1 off=0x…` →
-   `KSU_SE_NOP n=1 off=0x148` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
-   `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → `SELINUX_RESTORE rc=0 enforce=1`；随后 App 自动打开 KernelSU 管理器，管理器显示
-   **LKM 工作中 / 已授权**，SELinux 回到 **Enforcing**。
+   `KSU_SE_NOP n=1 off=0x…` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
+   `O3SHADOW_SYM got=5` → `O3SHADOW_CFG rc=0` →
+   `O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1` → `O3SHADOW_LOAD rc=0` →
+   `SELINUX_RESTORE rc=0 enforce=1`；随后 App 自动打开 KernelSU 管理器，管理器显示
+   **LKM 工作中 / 已授权**，SELinux 最终为 **Enforcing**（2026-11-15 `jinghu` /
+   OS4.0.5.0 社区实测一次即为此形态）。
 6. 若出现 `O3SHADOW_ROLLBACK` 或 `O3SHADOW_LOAD rc≠0`：垫片安装失败，KernelSU
    已被自动卸载，本次按 **rootd 回退**成功标准判定（见下），并务必把日志和
    `/data/local/tmp/o3shadow_report.txt` 一起反馈。
@@ -181,13 +186,19 @@ adb install -r release/o3root2-v3.3.7.2.apk
 | profile | `SELINUX_PROFILE kernel=… base=0xffffffc082958630 src=env` | `SELINUX_PROFILE kernel=… base=0xffffffc082959630 src=env` |
 | 写入 | `SELWRITE target=0xffffffc082958629 …` | `SELWRITE target=0xffffffc082959629 …` |
 | 强制位 | `ENFORCE:[0]`（stage 0 中间状态） | 同左 |
-| LKM 补丁 | `KSU_TP_NOP n=1 off=0x…` | 同左（若 `pattern_not_found` 则影子模式不可用，会回退） |
+| LKM 补丁 | `KSU_TP_NOP n=1 off=0x…` → `KSU_SE_NOP n=1 off=0x…` | 同左（若 `pattern_not_found` 则影子模式不可用，会回退） |
 | LKM 加载 | `KSU_INSMOD_OUT:[rc=0]` → `KSU_MODULE LIVE` | 同左 |
 | 垫片准备 | `O3SHADOW_PREP got=6 uid=… table=… inv=… suid=… tp=… treg=… tunreg=…` | 同左 |
 | 垫片符号 | `O3SHADOW_SYM got=5 disp=… nr=… fd=… patch=… handler=…` | 同左 |
-| 垫片加载 | `O3SHADOW_LOAD rc=0 target_uid=…` | 同左 |
+| 垫片配置 | `O3SHADOW_CFG begin len=19288` → `O3SHADOW_CFG rc=0` | 同左 |
+| 垫片安装 | `O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1` → `O3SHADOW_LOAD rc=0 target_uid=…` | 同左 |
+| SELinux 恢复 | `SELINUX_RESTORE rc=0 enforce=1`（载荷写回，非 LKM `setenforce`） | 同左 |
 | 凭据 | `CREDPTR … PTR_OK` → `★ UIDNOW uid=0 euid=0 gid=0` | 同左 |
 | 终态 | 管理器显示 LKM 工作中，SELinux **Enforcing**；无 `-ENOSYS` 现象 | 同左 |
+
+上表的新代形态已在 2026-11-15 由 `jinghu` / `OS4.0.5.0` 的一次社区实测验证
+（维护者未独立复验；证据见 `evidence/o1-shadow-success-2026-11-15/`）；旧代仍是
+按同一设计推导的预期，旧代影子模式尚未在设备上运行过。
 
 关于 `src`：经 App 启动时会导出 `O3P_SELINUX_PROFILE=o1`，所以通常是
 `src=env`；手动裸跑且未导出该变量、但 `uname` 命中已分析 O1 内核时为
@@ -196,9 +207,12 @@ adb install -r release/o3root2-v3.3.7.2.apk
 工作，请把完整日志反馈上来。
 
 影子成功的判据是 `O3SHADOW_LOAD rc=0` + 管理器显示 LKM 工作中；终端 `getenforce`
-应为 Enforcing（LKM late-load 的 `setenforce(true)`）。**若只看到 rootd 标记而
-没有 `O3SHADOW_LOAD rc=0`，说明走了回退路径**，此时终态是 Permissive、没有
-KernelSU——按回退标准记录，并反馈失败原因。
+应为 Enforcing——由载荷在垫片生效后自己写回 `/sys/fs/selinux/enforce`
+（`SELINUX_RESTORE rc=0 enforce=1`），而不是靠 LKM late-load 的
+`setenforce(true)`（该调用被 `KSU_SE_NOP` 中和，好让载荷还能读
+`/proc/kallsyms`）。**若只看到 rootd 标记而没有 `O3SHADOW_LOAD rc=0`，说明走了
+回退路径**，此时终态是 Permissive、没有 KernelSU——按回退标准记录，并反馈失败
+原因。
 
 ## 回退路径的预期日志
 
@@ -214,9 +228,11 @@ KernelSU——按回退标准记录，并反馈失败原因。
 | rootd | `ROOTD …` / `ROOTD sock ready` / `ROOTD_OUT:[uid=0(root) …` / `FULLROOT armed=1` | 同左 |
 | 终态 | SELinux **Permissive**，无 KernelSU 管理器、无 `su` | 同左 |
 
-**新代尚未真机验证**：上述新代标记是静态分析得出的预期，不是实测结果。影子
-模式同样从未真机运行。干净启动期望 2 次 attempt 内、10 s 内成功；实际表现以
-测试者日志为准。
+**新代已有一次实测**：上述新代标记的形态来自 2026-11-15 `jinghu` /
+`OS4.0.5.0` 的一次社区运行（维护者未独立复验，证据见
+`evidence/o1-shadow-success-2026-11-15/`）；旧代标记仍是静态推导的预期，旧代影子
+模式尚未在设备上运行过。干净启动期望 2 次 attempt 内、10 s 内成功；第二次冷启动、
+重启后复测与更多设备仍以测试者日志为准。
 
 ## 常见失败与处理
 
@@ -269,15 +285,18 @@ adb shell 'rm -f /data/local/tmp/o3p* /data/local/tmp/o3ksu_shadow.ko /data/loca
 ```
 
 如果设备 boot loop，使用你惯用的 fastboot / EDL 恢复流程。影子模式会加载
-KernelSU LKM 与 kprobe，首次真机验证建议在可恢复设备上进行。
+KernelSU LKM 与 kprobe，仍请在可恢复设备上测试。
 
 ## 已知风险（运行前必读）
 
-- **影子模式从未在 O1 真机上运行**：它改变内核 syscall 分发行为（kprobe 重定向 +
-  延后注册 tracepoint），只有设计与构建验证；可能 panic、boot loop 或出现
-  `-ENOSYS` 类异常。必须反馈日志。
-- **新代 O1 从未在真机上验证**：`selinux_state` 地址来自静态比对，双常量选择
-  逻辑也从未执行过。若新 OTA 上还有其他偏移变化，可能 panic 或 boot loop。
+- **影子模式只有一次社区实测**：它改变内核 syscall 分发行为（kprobe 重定向 +
+  延后注册 tracepoint）。2026-11-15 在 `jinghu` / `OS4.0.5.0` 上成功跑通一次
+  （SELinux 最终 Enforcing、管理器显示 LKM 工作中），但**维护者未独立复验**，
+  也没有重启后复测、管理器授权/`su`/模块安装或长时间稳定性数据；仍可能 panic、
+  boot loop 或出现 `-ENOSYS` 类异常。必须反馈日志。
+- **新代 O1 只有这一次社区实测**：`selinux_state` 地址来自静态比对，双常量选择
+  逻辑也只在这次运行中执行过；第二次冷启动、更多 OTA 版本仍可能暴露其他偏移变化，
+  可能 panic 或 boot loop。
 - **旧代只有一份社区报告**（`jinghu`，issue #2），且发生在 v3.3.5 时代、只覆盖
   rootd 路径；维护者未独立复验，`dijun` / `violin` 从未运行，v3.3.7.2 在旧代上
   也未复测。

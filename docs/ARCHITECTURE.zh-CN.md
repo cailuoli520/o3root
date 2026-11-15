@@ -228,9 +228,12 @@ UI 给出更强警告）；系列外内核仍走原门禁。
 
 验证状态：旧代已由社区在 Xiaomi Pad 7 Ultra（`jinghu` / OS4.0.0.16）实测成功
 一次（v3.3.5 时代，2 次干净启动内拿到 `uid=0` + `@o3p_rootd`，<10 s；只覆盖
-skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）。新代与 v3.3.6
-的双常量修复、以及 v3.3.7.2 的影子模式**都只有静态分析/构建验证，尚无真机
-验证**；测试者反馈 v3.3.5 在新代 OTA 上失败，原因是它只带旧常量
+skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）。新代在
+2026-11-14 静态分析后，v3.3.7.2 的影子模式已由社区在 `jinghu` / OS4.0.5.0 上
+**实测一次成功**（SELinux 最终 Enforcing、管理器显示 LKM 工作中；维护者未独立
+复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）；v3.3.6 的双常量逻辑也随
+这次首次真机运行执行。旧代影子模式、重启后复测、管理器授权/`su`/模块安装仍未
+验证。测试者反馈 v3.3.5 在新代 OTA 上失败，原因是它只带旧常量
 `0xffffffc082958630`，该地址在新内核上落在 `selinux_avc` 内部。主要风险：O1 的
 `posix_cpu_timer_del` 是旧实现（`__rcu_read_lock` + `pid_task` +
 `__lock_task_sighand`，yingtian 是新 `timer_lock_sighand` 版），可能影响 UAF
@@ -277,8 +280,10 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    cfg 契约与实现见 `payload/o3p.c` 的 `o3_shadow_*()`、
    `payload/shadow/o3ksu_shadow.c` 与 `docs/O1_KERNELSU_SHADOW.md`（英文；该
    文档中的早期 got=8 / staging 描述已过时，以代码与本文件为准）。
-7. **验证状态**：影子模式只有静态设计与构建验证，**从未在 O1 真机运行**；不要
-   把它写成已验证。
+7. **验证状态**：影子模式已有 2026-11-15 `jinghu` / OS4.0.5.0 的一次社区实测成功
+   （SELinux 最终 Enforcing、管理器显示 LKM 工作中，证据见
+   `evidence/o1-shadow-success-2026-11-15/`），但**维护者未独立复验**，旧代、
+   `dijun`/`violin`、重启后复测与模块安装仍未验证；不要把它写成“维护者已验证”。
 
 ## rootd
 
@@ -314,8 +319,9 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
   并启用影子模式（要求 APK 内置 `assets/o3ksu_shadow.ko` 与 tiann KernelSU
   管理器；管理器缺失时 App 用内置 APK 代装，自定义 `.ko` 被禁用）；宽松路径打印
   `固件门禁通过（O1 宽松模式：<代号> / <内核>）` 并回退 skip-KSU rootd。旧代
-  仅有社区实测一次（且只覆盖 rootd 路径），新代仅静态分析，影子模式从未真机
-  运行（见下）。
+  仅有社区实测一次（且只覆盖 rootd 路径）；新代影子模式已有 2026-11-15
+  `jinghu` / OS4.0.5.0 的一次社区实测成功（维护者未独立复验，证据见
+  `evidence/o1-shadow-success-2026-11-15/`），旧代影子模式仍未真机运行（见下）。
 
 ## 内核 profile
 
@@ -357,8 +363,8 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
 | 镜像 sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` | `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d` |
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
 | `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
-| 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 仅静态分析（2026-11-14），无真机验证 |
-| v3.3.7.2 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**仅静态验证** | 设计可用，**仅静态验证** |
+| 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功（`jinghu` / OS4.0.5.0），维护者未独立复验 |
+| v3.3.7.2 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测） |
 
 `init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
 `INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构

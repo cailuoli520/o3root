@@ -8,8 +8,12 @@ the real table is never written and a failure never opens the `-ENOSYS` window
 (the LKM is unloaded again instead).
 
 Shipped in **v3.3.7.2**. Enabled automatically only on the two analysed O1
-kernels; static-analysis only, **never run on O1 hardware**. Full design:
-`docs/O1_KERNELSU_SHADOW.md`.
+kernels. The shadow path has been **community-tested once** (`jinghu` /
+OS4.0.5.0, 2026-11-15: SELinux Enforcing, KernelSU manager shows the LKM
+working — see `docs/evidence/o1-shadow-success-2026-11-15/`); the maintainer
+has **not** independently verified it, and the legacy generation,
+`dijun`/`violin`, reboot-retest and manager `su`/module operations remain
+untested. Full design: `docs/O1_KERNELSU_SHADOW.md`.
 
 ## Build
 

@@ -81,8 +81,9 @@ KSU 的 sys_enter handler；真实 `sys_call_table` 不被写。垫片失败则
 `delete_module("kernelsu")` 并回退 skip-KSU（`O3P_NOKSU=1` + `@o3p_rootd`），
 不会有 `-ENOSYS` 窗口。宽松内核、垫片资产缺失或非 tiann 管理器也走回退。O1 旧代
 链路**社区实测一次**（`jinghu`，issue #2，但只验证了 skip-KSU rootd 路径）；
-新代只做静态分析、无真机验证，维护者未独立复验，**影子模式本身也从未在 O1 真机
-上跑过**。三个内置 LKM 未变（2026-10-29 时除 SukiSU 外均为上游最新，SukiSU 现已有 v4.3.0，见 `python3 tools/check_lkm_updates.py`）；v1.8/v1.9 保留在 git 历史里。
+新代 2026-11-15 在 `jinghu` / OS4.0.5.0 上影子模式**社区实测一次成功**（维护者未
+独立复验；旧代影子模式与 `dijun`/`violin` 仍未测试，证据见
+`docs/evidence/o1-shadow-success-2026-11-15/`）。三个内置 LKM 未变（2026-10-29 时除 SukiSU 外均为上游最新，SukiSU 现已有 v4.3.0，见 `python3 tools/check_lkm_updates.py`）；v1.8/v1.9 保留在 git 历史里。
 - 已在 `yingtian` / `OS4.0.16.0.XBMCNXM` 实机验证（冷启动、端到端）。v3.1/v3.1.1
   于 2026-11-01 复验：自适应冷启动（`KSU_BLOB v2 tag=3 matched=1`）、自选 tiann
   v3.3.1 `.ko`（警告接受、force-stop 后仍恢复）、强制 6.6.000 模块
@@ -97,9 +98,11 @@ KSU 的 sys_enter handler；真实 `sys_call_table` 不被写。垫片失败则
   （无管理器、无自定义 `.ko`、终态 Permissive）。v3.3.6 加入新代 O1 内核
   （`g284297031c53`，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）：
   2026-11-14 与旧代做过静态比对（仅 `selinux_state` 偏移不同），因此 payload 与
-  门禁都知道它，但**没有真机验证**；v3.3.6 的双常量修复本身也尚未在设备上跑过。
-  v3.3.7.2 的影子模式同样只有桌面静态验证：两代已分析内核会自动启用（需要 tiann
-  管理器），失败回退 skip-KSU；旧的社区报告只覆盖 skip-KSU、不覆盖影子路径。
+  门禁都知道它；v3.3.6 的双常量选择逻辑也随 v3.3.7.2 的首次真机影子运行在设备上
+  执行过。v3.3.7.2 的影子模式已有**一次社区实测成功**（2026-11-15，`jinghu` /
+  OS4.0.5.0，SELinux Enforcing、管理器显示 LKM 工作中；见
+  `docs/evidence/o1-shadow-success-2026-11-15/`），但维护者未独立复验，旧代影子
+  模式、`dijun`/`violin`、重启后复测均未验证。
 - `lhasa` / `OS4.0.26.0.XPNCNXM` 携带**逐位相同的内核**
   （`sha256 cde87cd7…`）；未实机测试。
 - 仅当前 boot 有效：重启后 root 与 KernelSU 消失（旧 `O3P_SELDIRTY=1` 路径下的 Permissive 也一并消失；v3 默认终态是 Enforcing）。
@@ -207,7 +210,10 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7.2-o1-test BETA_CODE=32 bash app/build.sh
     再加载 `o3ksu_shadow.ko`，让影子表接管分发并最后注册 KSU handler；真实
     `sys_call_table` 从不被写。宽松内核 / 垫片资产缺失 / 垫片安装失败时保持
     v3.3.5 的 skip-KSU 行为（`O3P_NOKSU=1` + `@o3p_rootd`）。不要用普通加载替换
-    影子模式、不要移除 先中和 CALL26 再 insmod 的顺序，也不要声称影子模式已在真机验证。
+    影子模式，也不要移除先中和 CALL26 再 insmod 的顺序。影子模式已有一次社区实测
+    （2026-11-15，`jinghu` / OS4.0.5.0，SELinux 最终 Enforcing），但维护者未独立复验，
+    不要把它写成“维护者已验证”，也不要据此声称旧代、`dijun`/`violin` 或重启后的
+    影子模式可用。
 12. **O1 两个 `selinux_state` 常量都承重，按内核 release 字符串选择 —— 不要
     退化成单一常量。** v3.3.6 起 payload 同时携带旧代
     `0xffffffc082958630`（`g1d099fcb35e0` / OS4.0.0.x）和新代
@@ -231,11 +237,13 @@ v3.3.4 于 2026-11-05 在 yingtian 复验：65 节的 SukiSU 4.3.0 LKM 经 kalls
 路径加载成功（`KSU_LOADER kallsyms found=251 missing=0`、`KSU_INSMOD_OUT:[rc=0`、
 `KSU_MODULE LIVE`）；LogBox 连续追加 50 行保持底部，手动上滚后追加不再被拉回。
 
-未独立验证：**O1 实机**——旧代（OS4.0.0.x）除单个 `jinghu` 社区报告外，
-`dijun`/`violin` 未测试，维护者未复现 issue #2；新代（OS4.0.5.0 / 4.0.6.0）只有
-静态分析，**没有真机验证**，v3.3.6 的双常量修复与 v3.3.7.2 的影子模式都尚未在设备
-上跑过，旧代社区报告也只覆盖 skip-KSU 回退路径（见
-`docs/TESTING_O1.zh-CN.md`）；`lhasa` 实机；**原版
+未独立验证：**O1 实机**——旧代（OS4.0.0.x）除单个 `jinghu` 社区报告（只覆盖
+skip-KSU rootd 路径）外，`dijun`/`violin` 未测试，维护者未复现 issue #2；新代
+（OS4.0.5.0 / 4.0.6.0）的 v3.3.7.2 影子模式有 2026-11-15 一次社区实测成功
+（`jinghu`，Enforcing、管理器显示 LKM 工作中），但维护者未独立复验，旧代影子模式、
+重启后复测、管理器授权/`su`/模块安装测试均未做（见
+`docs/TESTING_O1.zh-CN.md` 与 `docs/evidence/o1-shadow-success-2026-11-15/`）；
+`lhasa` 实机；**原版
 Shizuku**（我们用的是官方 `dev.rikka.shizuku` API，但只实测过 ShizukuX 13.7）；
 `/system/bin/su` 只在 KernelSU 首次收到 root 请求后才出现。
 
@@ -276,9 +284,12 @@ Shizuku**（我们用的是官方 `dev.rikka.shizuku` API，但只实测过 Shiz
 3. 打开 App，授予 Shizuku 权限，点 Continue；等待 20–120 秒。
 4. 成功标记：`★ UIDNOW uid=0`、`KSU_INSMOD_OUT:[rc=0]`、
    `★ KSU_MODULE LIVE`、管理器在前台（`am start` 日志 + `top ->`）。
-   O1 上分两种路径：影子模式依次出现 `KSU_TP_NOP n=1 off=0x…` →
-   `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` →
-   `O3SHADOW_LOAD rc=0`，随后管理器打开、SELinux 回到 Enforcing；若出现
+   O1 上分两种路径：影子模式依次出现 `O3SHADOW_PREP got=6` →
+   `KSU_TP_NOP n=1 off=0x…` → `KSU_SE_NOP n=1 off=0x…` → `KSU_MODULE LIVE` →
+   `O3SHADOW_SYM got=5` → `O3SHADOW_CFG rc=0` → `O3SHADOW_FINIT done=1 …` →
+   `O3SHADOW_LOAD rc=0` → `SELINUX_RESTORE rc=0 enforce=1`，随后管理器打开、
+   SELinux 回到 Enforcing（2026-11-15 `jinghu` / OS4.0.5.0 实测日志即此形态；见
+   `docs/evidence/o1-shadow-success-2026-11-15/`）；若出现
    `O3SHADOW_ROLLBACK`，KernelSU 已被卸载，成功改看 rootd 行（`★ UIDNOW uid=0`
    + `ROOTD`/`@o3p_rootd`，见 `docs/TESTING_O1.md`）。
 5. 健康检查：`getenforce` = Enforcing（v3；旧的脏写路径会停在 Permissive）、`ping <gateway>`、
@@ -313,9 +324,12 @@ Shizuku**（我们用的是官方 `dev.rikka.shizuku` API，但只实测过 Shiz
    `★ UIDNOW uid=0 euid=0 gid=0`、`ROOTD`/`@o3p_rootd`、`FULLROOT armed=1`，
    SELinux Permissive，没有管理器、没有 `/system/bin/su`；即使失败也要导出日志。
    v3.3.5 及更早（含 `v3.3.5-o1-test`）只带旧常量，在 OS4.0.5.0 / 4.0.6.0 上
-   **会失败**；v3.3.6 修了常量但没有影子模式 —— 影子路径必须用 v3.3.7.2。旧代只有
-   一份社区报告（`jinghu`，issue #2，且只覆盖 rootd 路径），新代只有静态分析，
-   影子模式从未在真机跑过，维护者未独立验证任何一代 —— 绝不能声称维护者验证过。
+   **会失败**；v3.3.6 修了常量但没有影子模式 —— 影子路径必须用 v3.3.7.2。旧代
+   影子模式未测试（旧代只有 rootd 路径的一份社区报告：`jinghu`，issue #2）；
+   新代影子模式
+   2026-11-15 有**一次社区实测成功**（`jinghu` / OS4.0.5.0，SELinux Enforcing、
+   管理器显示 LKM 工作中；维护者未独立复验，没有重启/授权/模块安装/第二次冷启动
+   测试）—— 绝不能声称维护者验证过。
 
 | 症状 | 含义 / 处理 |
 |---|---|

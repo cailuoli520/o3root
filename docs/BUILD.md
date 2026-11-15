@@ -120,21 +120,29 @@ keeps `selinux_state 0xffffffc082958630`, while OS4.0.5.0 / OS4.0.6.0
 (`6.18.21-android17-5-g284297031c53-abogki553682993-4k`, `sha256
 1a971c83…`) uses `0xffffffc082959630`; the payload carries both constants and
 selects one from the release string, and the gate accepts both. The current
-generation was statically analysed on 2026-11-14 only — no hardware run yet,
-and testers reported v3.3.5 failed on it because its payload only had the
+generation was statically analysed on 2026-11-14; its shadow path has one
+community run on 2026-11-15 (`jinghu` / OS4.0.5.0: SELinux Enforcing, manager
+shows the LKM working), while the rootd path has not been run there. Testers
+reported v3.3.5 failed on it because its payload only had the
 legacy constant. v3.3.5 made the O1 profile set `O3P_NOKSU=1` because the
 KernelSU LKM's `sys_call_table` page patch cannot land under the O1 EL2
 hypervisor (the page is read-only); v3.3.7.2 adds the **shadow syscall-table**
-path for the two analysed kernels instead: the payload neutralises the LKM's
-`sys_enter` registration call, loads the LKM, then `o3ksu_shadow.ko` redirects
+path for the two analysed kernels instead: the payload neutralises two `CALL26`
+sites in the in-memory LKM copy (its `sys_enter` registration and its own
+late-load `setenforce(true)`; markers `KSU_TP_NOP` / `KSU_SE_NOP`), loads the
+LKM, then `o3ksu_shadow.ko` redirects
 `invoke_syscall` to a private table and only then registers KSU's handler
 (markers `KSU_TP_NOP`, `O3SHADOW_PREP got=6`, `O3SHADOW_SYM got=5`,
 `O3SHADOW_LOAD rc=0`; manager opens, SELinux Enforcing). If the shim is
 missing or fails, the payload unloads KernelSU (`O3SHADOW_ROLLBACK`) and the
 run continues on the rootd-only fallback from v3.3.5: root from `@o3p_rootd`,
-no manager, SELinux Permissive. The shadow path is **static-analysis only —
-no O1 hardware run yet**; the legacy rootd path is community-tested only
-(issue #2, `jinghu`); see `docs/TESTING_O1.md`. The stable version is 3.3.7.2
+no manager, SELinux Permissive. The shadow path is **community-tested once**
+(`jinghu` / OS4.0.5.0, 2026-11-15: SELinux Enforcing, manager shows the LKM
+working — `docs/evidence/o1-shadow-success-2026-11-15/`); the maintainer has not
+repeated it, and the legacy generation, reboot-retest and manager
+`su`/module operations remain untested. The legacy rootd path is community-
+tested only (issue #2, `jinghu`); see `docs/TESTING_O1.md`. The stable version
+is 3.3.7.2
 (versionCode 31); the test variant is
 `BETA=1 BETA_VERSION=3.3.7.2-o1-test BETA_CODE=32 bash app/build.sh`
 (versionName `3.3.7.2-o1-test`, versionCode 32, hidden console).

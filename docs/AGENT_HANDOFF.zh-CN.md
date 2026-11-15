@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 发布 | v3.3.7.2，`release/o3root2-v3.3.7.2.apk`（14,255,700 B，sha256 `4ec15644…`，versionCode 31；O1 影子 syscall 表实验支持并入正式版——两代已分析 O1 内核上自动加载 tiann KernelSU LKM + `o3ksu_shadow.ko` 垫片，失败回退 skip-KSU `@o3p_rootd`；双代 `selinux_state` 常量、两步确认、LogBox/LKM 修复保留；无控制台）。上一稳定版 v3.3.6（14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与更早的 v3.3（sha256 `c98a9ced…`）、v3.2 保留在 tag |
+| 发布 | v3.3.7.2，`release/o3root2-v3.3.7.2.apk`（14,255,700 B，sha256 `4ec15644…`，versionCode 31；O1 影子 syscall 表实验支持并入正式版——两代已分析 O1 内核上自动加载 tiann KernelSU LKM + `o3ksu_shadow.ko` 垫片，失败回退 skip-KSU `@o3p_rootd`；双代 `selinux_state` 常量、两步确认、LogBox/LKM 修复保留；无控制台）。**2026-11-15 社区在 `jinghu` / OS4.0.5.0 上影子模式实测一次成功**（SELinux 最终 Enforcing、KernelSU 管理器显示 LKM 工作中；维护者未独立复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）。上一稳定版 v3.3.6（14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与更早的 v3.3（sha256 `c98a9ced…`）、v3.2 保留在 tag |
 | 测试构建 | v3.2.1-console，`release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256 `9cba365a…`；隐藏 root 控制台；历史版本，v3.3.7.2 没有公开发布的控制台构建） |
 | O1 测试构建 | v3.3.5-o1-test（历史），`release/test/o3root2-v3.3.5-o1-test.apk`（14,247,440 B，sha256 `405158cc…`；v3.3.5 + 隐藏控制台；**只适用于旧代 OS4.0.0.x，在新代 OS4.0.5.0 / 4.0.6.0 上会因旧 `selinux_state` 常量失败**；也没有影子模式；新 OTA 请用正式版 v3.3.7.2；旧代**社区实测于 `jinghu`，维护者未独立复验**）。上一 O1 测试构建 v3.3.4-o1-test 保留在 `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）。另有未发布的 O1 影子表 staging 包 `3.3.6-o1-shadow-test`（versionCode 27，`o1-ksu-shadow` 分支，tag `o1-shadow-table-test2`），不是发布件，功能已并入 v3.3.7.2 |
 | 已验证设备 | 小米 Pad 9 Pro Max `yingtian`，HyperOS `OS4.0.16.0.XBMCNXM`，内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` |
@@ -26,12 +26,17 @@ App 日志中的成功标记（按顺序）：
 - **影子模式**（两代已分析内核）：`SELINUX_PROFILE kernel=… base=…`（旧代
   `0xffffffc082958630` / 新代 `0xffffffc082959630`；App 启动时通常 `src=env`，
   裸跑未导出 `O3P_SELINUX_PROFILE` 时 `src=default`，`uname` 失败时为
-  `uname-fail-current`）→ `KSU_TP_NOP n=1 off=0x…` → `KSU_INSMOD_OUT:[rc=0]` →
+  `uname-fail-current`）→ `KSU_TP_NOP n=1 off=0x…`（新 LKM 还会先做
+  `KSU_SE_NOP n=1 off=0x…`）→ `KSU_INSMOD_OUT:[rc=0]` →
   `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` →
-  `O3SHADOW_LOAD rc=0` → `★ UIDNOW uid=0` → rootd（`fork` / `sock ready` /
-  `FULLROOT armed`）→ `ROOTD_OUT:[uid=0(root) …`；管理器自动打开，SELinux 回到
-  Enforcing。若出现 `O3SHADOW_ROLLBACK`，KernelSU 已被卸载，按下面的回退路径
-  判断成功与否。
+  `O3SHADOW_CFG rc=0` → `O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1` →
+  `O3SHADOW_LOAD rc=0` → `SELINUX_RESTORE rc=0 enforce=1` → `★ UIDNOW uid=0` →
+  rootd（`fork` / `sock ready` / `FULLROOT armed`）→ `ROOTD_OUT:[uid=0(root) …`；
+  管理器自动打开，SELinux 最终为 **Enforcing**（由载荷的 `SELINUX_RESTORE`
+  写回，不是 LKM late-load 的 `setenforce`）。若出现 `O3SHADOW_ROLLBACK`，
+  KernelSU 已被卸载，按下面的回退路径判断成功与否。
+  以上序列于 2026-11-15 在 `jinghu` / OS4.0.5.0 上由社区实测过一次（维护者未
+  独立复验）；旧代、`dijun`/`violin`、重启后复测仍是预期而非实测。
 - **skip-KSU 回退**（宽松内核 / 垫片资产缺失 / `O3SHADOW_ROLLBACK`）：
   `SELWRITE target=0x…958629`（新代 `…959629`）→ `ENFORCE:[0]` →
   `CREDPTR … PTR_OK` → `★ UIDNOW uid=0` → rootd → `ROOTD_OUT:[uid=0(root) …`；
@@ -202,15 +207,18 @@ xattr）；`restorecon -R` 会跳过该目录本身。正常 v1.7+ 流程（含 
 9. **LKM ABI 风险**（困难）：上游 LKM 是为 `6.18.32-4k` 构建的，被重链接后加载
    到 `6.18.21`。用 KernelSU 源码针对本内核配置（或匹配的 GKI）构建，可消除
    ABI 错配与“修改过的模块”顾虑；需要内核源码/配置。
-10. **独立复验 O1**（容易，需要硬件）。目前旧代 O1 只有一条社区报告
+10. **继续收集并独立复验 O1**（容易，需要硬件）。旧代 O1 只有一条社区报告
     （`jinghu`，issue #2，两次干净启动；只覆盖 skip-KSU rootd 路径）；维护者没有
     复现，`dijun`/`violin` 未测试，宽松 OS4.0.x 门禁也从未跑过。新代 O1
-    （OS4.0.5.0 / 4.0.6.0，`g284297031c53` 内核）只有静态分析，v3.3.6 的双常量
-    选择本身从未在真机上执行过；v3.3.7.2 的影子模式同样**从未在 O1 真机上跑过**
-    （只有静态设计与构建验证）。在新旧两代上验证 v3.3.7.2 并记录原始日志
-    （`SELINUX_PROFILE` 的 base、`KSU_TP_NOP`、`O3SHADOW_PREP/SYM/LOAD`、
-    `SELWRITE target=0x…959629`、`UIDNOW`、rootd 行、`getenforce`、管理器状态）
-    是当前最高价值的待办。
+    （OS4.0.5.0 / 4.0.6.0，`g284297031c53` 内核）与 v3.3.6 的双常量选择已由
+    v3.3.7.2 的首次真机影子运行带上设备：**2026-11-15 社区在 `jinghu` /
+    OS4.0.5.0 上影子模式实测一次成功**（SELinux 最终 Enforcing、管理器显示 LKM
+    工作中；维护者未独立复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）。
+    仍未验证：重启后复测、管理器授权/`su`/模块安装、旧代 O1 的影子模式、
+    `dijun`/`violin`、第二次冷启动与长时间稳定性。继续收集这些场景的原始日志
+    （`SELINUX_PROFILE` 的 base、`KSU_TP_NOP`/`KSU_SE_NOP`、
+    `O3SHADOW_PREP/SYM/CFG/FINIT/LOAD`、`SELINUX_RESTORE`、`SELWRITE target=0x…959629`、
+    `UIDNOW`、rootd 行、`getenforce`、管理器状态）仍是最高价值的待办。
 
 ## 复现工作流（开发循环）
 
@@ -514,8 +522,9 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   `3.3.6-o1-shadow-test`（versionCode 27，`o1-ksu-shadow` 分支，tag
   `o1-shadow-table-test2`）实现的是 shadow syscall-table shim loader，与本次
   “两代常量”修复无关，也不是发布件；不要混入发布说明。
-- **验证缺口**：新代 O1 无真机验证；旧代只有一次社区报告（`jinghu`，issue #2）；
-  v3.3.6 的双常量选择逻辑本身也尚未在任何真机上执行过。`dijun`/`violin`、
+- **验证缺口**：新代 O1 无真机验证（v3.3.6 发布时）；旧代只有一次社区报告（`jinghu`，issue #2）；
+  v3.3.6 的双常量选择逻辑本身也尚未在任何真机上执行过——该逻辑后来由 v3.3.7.2 的
+  首次真机影子运行在设备上实际执行（见下节）。`dijun`/`violin`、
   `lhasa`、宽松门禁仍未测试。
 
 ## v3.3.7.2 —— O1 影子 syscall 表并入正式版（2026-11-14）
@@ -542,10 +551,13 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   缺失、非 tiann 管理器也回退到 v3.3.5 的 skip-KSU `@o3p_rootd` 路径。影子模式
   只在两代精确内核串上启用，App 对宽松内核打印
   `固件门禁通过（O1 宽松模式：…）` 并禁用自定义 `.ko`。
-- **预期标记**：`KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` →
-  `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0`；
-  成功后管理器显示 LKM 工作中，SELinux 回到 Enforcing（LKM late-load 的
-  `setenforce(true)`）。回退路径仍打印 `SELWRITE target=0x…959629`（旧代
+- **预期标记**：`KSU_TP_NOP n=1 off=0x…` → `KSU_SE_NOP n=1 off=0x…` →
+  `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` →
+  `O3SHADOW_CFG rc=0` → `O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1` →
+  `O3SHADOW_LOAD rc=0` → `SELINUX_RESTORE rc=0 enforce=1`；成功后管理器显示
+  LKM 工作中，SELinux 最终为 **Enforcing**（由载荷的 `SELINUX_RESTORE` 写回
+  `/sys/fs/selinux/enforce`，不是 LKM late-load 的 `setenforce(true)`——该调用
+  同样被 `KSU_SE_NOP` 中和了）。回退路径仍打印 `SELWRITE target=0x…959629`（旧代
   `…958629`）、`ENFORCE:[0]`、`UIDNOW`、rootd 行，SELinux Permissive。
 - **载荷/资产**：`libo3p.so` 1,508,628 B sha256
   `7dbef710a7e1d1d52874c07a4b1e348c00d9b8b4de22942b0d7108262a8fc16e`；
@@ -558,9 +570,16 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   versionCode 31 / `3.3.7.2`，日期 2026-11-14。上一正式版 v3.3.6 继续可用；
   `v3.3.5-o1-test` 与未发布的 `3.3.6-o1-shadow-test`（versionCode 27）均为
   历史。
-- **验证缺口**：影子模式**只有静态设计与构建验证，从未在 O1 真机运行**；旧代
-  社区报告只覆盖 skip-KSU rootd 路径，新代只有静态分析；`dijun`/`violin`、
-  宽松门禁仍未测试。不要把这版 O1 KernelSU 描述为“已验证”。
+- **首次真机验证（社区）**：2026-11-15，`jinghu`（小米 Pad 7 Ultra，HyperOS
+  `OS4.0.5.0.XOXCNXM`，内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`）
+  上影子模式**实测一次成功**：SELinux 最终 Enforcing、KernelSU 管理器 v3.3.1
+  显示“工作中 [越狱模式] / LKM”、rootd 返回 `uid=0`。证据
+  `evidence/o1-shadow-success-2026-11-15/`（应用日志截图 + 管理器截图 + 实测日志
+  序列）。**维护者未独立复验**。
+- **验证缺口**：只有上述一次社区运行——重启后复测、第二次冷启动、管理器
+  授权/`su`/模块安装（Zygisk/LSPosed）、旧代 OS4.0.0.x 的影子模式、
+  `dijun`/`violin` 设备均未测试；旧代社区报告只覆盖 skip-KSU rootd 路径；
+  测试者无法提供更多原始日志。不要把这版 O1 KernelSU 描述为“维护者已验证”。
 - **已知代码文案滞后**：`Main.showO1ShadowWarning()` 与影子门禁日志仍把影子
   模式称作“staging 测试构建（不是正式版）”，对话框里的预期计数仍是
   `O3SHADOW_PREP got=4` / `O3SHADOW_SYM got=4`（实际载荷打印 got=6 / got=5）；

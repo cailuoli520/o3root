@@ -60,14 +60,18 @@ the kernel**, so treat it as code, not data:
   #2, `jinghu` / OS4.0.0.16, two clean boots with `uid=0` + `@o3p_rootd` — but
   the maintainer has **not** independently reproduced it and `dijun`/`violin`
   are untested. The current generation was statically analysed on 2026-11-14
-  only: no hardware verification, and testers reported v3.3.5 failed on those
-  OTAs because its payload only had the stale legacy constant (the wrong
+  and its shadow path has one community run on 2026-11-15 (see below); its
+  rootd path has no hardware verification. Testers reported v3.3.5 failed on
+  those OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
 - On O1, v3.3.7.2 has two runtime shapes:
-  * **shadow mode** — only on the two analysed kernel builds. The payload NOPs
-    one `CALL26` in the in-memory copy of the stock tiann v3.3.1 LKM (deferring
-    its `tracepoint_probe_register_prio` call), loads that LKM, then loads
+  * **shadow mode** — only on the two analysed kernel builds. The payload
+    neutralises two `CALL26` calls in the in-memory copy of the stock tiann
+    v3.3.1 LKM — its `tracepoint_probe_register_prio` call (deferred to the
+    shim) and its own late-load `setenforce(true)` (so module symbols can still
+    be resolved; the payload restores Enforcing itself afterwards) — loads that
+    LKM, then loads
     `o3ksu_shadow.ko`, which copies the 469-entry `sys_call_table` into module
     memory, redirects `invoke_syscall` through a kprobe, and only then registers
     KSU's static `sys_enter` handler; the real table page is never written. It
@@ -79,8 +83,10 @@ the kernel**, so treat it as code, not data:
   * **rootd-only fallback** — other O1 kernels, or any shadow failure. The
     profile sets `O3P_NOKSU=1`: no LKM is loaded, root comes only from
     `@o3p_rootd`, SELinux ends **Permissive**, and a custom `.ko` is rejected.
-  The shadow path is **static-analysis only and has never run on O1 hardware** —
-  do not describe it as verified. The relaxed gate also accepts other
+  The shadow path has one community run (`jinghu` / OS4.0.5.0, 2026-11-15:
+  Enforcing, KernelSU manager shows the LKM working — `evidence/o1-shadow-success-2026-11-15/`);
+  the maintainer has not repeated it — do not describe it as verified. The
+  relaxed gate also accepts other
   `6.18.21-android17…-4k` builds without a per-build comparison, but such builds
   cannot use shadow mode (they take the rootd fallback); for an unknown O1 build
   the payload defaults to the current `selinux_state` address, so a shifted
@@ -142,7 +148,7 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### O1 KernelSU shadow table (v3.3.7.2, static-analysis only)
+### O1 KernelSU shadow table (v3.3.7.2; first hardware run 2026-11-15)
 
 On the two analysed O1 kernels the app loads the tiann KernelSU manager and runs
 the payload with `O3P_O1_SHADOW=1`. The payload first rewrites one `CALL26`
@@ -156,8 +162,12 @@ registers KSU's static `sys_enter` handler with
 so there is no `-ENOSYS` window; on a shim failure the payload unloads the LKM
 (`delete_module("kernelsu")`) and continues on the rootd fallback. LKM and shim
 are GPL code and live only in kernel memory; nothing persists across a reboot.
-This path is static design + a clean build only — **no O1 hardware run yet** —
-so treat it as experimental.
+This path has one community run (2026-11-15, `jinghu` / OS4.0.5.0: SELinux
+Enforcing, manager shows the LKM working); the maintainer has **not**
+independently repeated it and the legacy generation, reboot-retest and manager
+`su`/module operations remain untested — so treat it as experimental and do not
+call it verified. Evidence:
+`evidence/o1-shadow-success-2026-11-15/`.
 
 ## Known side effects
 

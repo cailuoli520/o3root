@@ -10,7 +10,10 @@
 > 当前发布件是 **v3.3.7.2**（稳定版，2026-11-14）：`release/o3root2-v3.3.7.2.apk`
 > （14,255,700 B，sha256
 > `4ec1564431832e0e866e1b2a6a1bd4a64a03027e8624ad3289752612581912a5`，
-> versionCode 31）；上一稳定版 **v3.3.6**：`release/o3root2-v3.3.6.apk`
+> versionCode 31）；**2026-11-15 社区在 `jinghu` / OS4.0.5.0 上影子模式实测一次
+> 成功**（SELinux 最终 Enforcing、KernelSU 管理器显示 LKM 工作中；维护者未独立
+> 复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）。上一稳定版
+> **v3.3.6**：`release/o3root2-v3.3.6.apk`
 > （14,243,344 B，sha256
 > `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
 > versionCode 28）；更早的 v3.3.5：`release/o3root2-v3.3.5.apk`
@@ -836,7 +839,8 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   `UIDNOW uid=0 euid=0 gid=0`、`ROOTD … socket ready`、`FULLROOT armed=1`，随后
   载荷自动执行 `ROOTD_OUT:[uid=0(root) …` 与 `Permissive`；旧 OTA 的 `SELWRITE`
   目标是 `0xffffffc082958629`。预期干净启动 2 次 attempt 内成功、耗时 <10 s，
-  但这些仍是**预期**，新代尚未真机验证。
+  这些在 v3.3.6 发布时是**预期**；新代直到 v3.3.7.2 的首次真机影子运行才被带上
+  设备（2026-11-15，见后文）。
 - 产物：正式版 `release/o3root2-v3.3.6.apk` 14,243,344 B，sha256
   `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
   versionCode 28 / versionName 3.3.6。载荷本次有变化：`libo3p.so` 1,496,860 B，
@@ -851,8 +855,9 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   `o1-shadow-table-test2`）。它验证的是独立的 “shadow syscall-table shim
   loader” 实验（staging），与 v3.3.6 的“双常量”修复无关，**不是正式发布**，
   也不在 `release/` 目录。
-- 未验证 / 待办：新代 O1 只有静态分析（无真机）；v3.3.6 的双常量选择逻辑尚未在
-  真机跑过；旧代仍是社区一条报告（`jinghu` / OS4.0.0.16），维护者未独立复验；
+- 未验证 / 待办（当时的记录）：新代 O1 只有静态分析（无真机）；v3.3.6 的双常量
+  选择逻辑尚未在真机跑过（后来由 v3.3.7.2 的 2026-11-15 首次真机影子运行实际
+  执行）；旧代仍是社区一条报告（`jinghu` / OS4.0.0.16），维护者未独立复验；
   `dijun` / `violin` 未测；宽松门禁未复核。最优先事项：在 OS4.0.5.0 / 4.0.6.0
   O1 上实测 v3.3.6，记录 `SELINUX_PROFILE` 的 base/src、`SELWRITE` 目标、
   `UIDNOW`、rootd 与 `getenforce` 终态。
@@ -900,9 +905,12 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   字样与 `O3SHADOW_PREP got=4` / `O3SHADOW_SYM got=4` 旧计数，属滞后文案，实际
   以 got=6 / got=5 为准）。宽松内核、垫片缺失、非 tiann 管理器或垫片失败时，
   App 记录回退并走 v3.3.5 的 skip-KSU `@o3p_rootd` 路径。
-- 预期标记：`KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` →
-  `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0`；管理器
-  显示 LKM 工作中，SELinux 回到 Enforcing（LKM late-load `setenforce(true)`）。
+- 预期标记：`KSU_TP_NOP n=1 off=0x…` → `KSU_SE_NOP n=1 off=0x…` →
+  `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` →
+  `O3SHADOW_CFG rc=0` → `O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1` →
+  `O3SHADOW_LOAD rc=0` → `SELINUX_RESTORE rc=0 enforce=1`；管理器显示 LKM
+  工作中，SELinux 最终 **Enforcing**（由载荷写回 `/sys/fs/selinux/enforce`，
+  不是 LKM late-load 的 `setenforce(true)`——该调用被 `KSU_SE_NOP` 中和）。
   回退路径仍打印 `SELWRITE target=0x…959629`（旧代 `…958629`）、
   `ENFORCE:[0]`、`UIDNOW`、rootd 行，终态 Permissive。
 - 产物：正式版 `release/o3root2-v3.3.7.2.apk` 14,255,700 B，sha256
@@ -917,8 +925,14 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
 - 历史/实验件：`v3.3.5-o1-test` 仅旧代、无影子；未发布的
   `3.3.6-o1-shadow-test`（versionCode 27，tag `o1-shadow-table-test2`）是这条
   实验的 staging 包，实现已并入 v3.3.7.2，包本身不是发布件。
-- 验证缺口：影子模式**只有静态设计与构建验证，从未在 O1 真机运行**；新代 O1
-  只有静态分析；旧代社区报告（`jinghu`，issue #2）只覆盖 skip-KSU rootd 路径，
-  维护者未独立复验；`dijun`/`violin` 未测；宽松门禁未复核。最优先：在两代已
-  分析 O1 上实测 v3.3.7.2，记录 `KSU_TP_NOP` / `O3SHADOW_*` / 管理器状态 /
-  `getenforce`，以及回退时的 `SELWRITE`/`UIDNOW`/rootd 日志。
+- 首次真机验证（社区，2026-11-15）：`jinghu`（小米 Pad 7 Ultra，HyperOS
+  `OS4.0.5.0.XOXCNXM`，内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`）
+  上影子模式**实测一次成功**：SELinux 最终 Enforcing、KernelSU 管理器 v3.3.1
+  显示“工作中 [越狱模式] / LKM”、rootd 返回 `uid=0`；完整日志序列与截图见
+  `evidence/o1-shadow-success-2026-11-15/`。**维护者未独立复验**。
+- 验证缺口（更新）：只有上述一次社区运行；重启后复测、第二次冷启动、管理器
+  授权/`su`/模块安装、旧代 OS4.0.0.x 影子模式、`dijun`/`violin` 均未验证；
+  旧代社区报告（`jinghu`，issue #2）只覆盖 skip-KSU rootd 路径，维护者未独立
+  复验；宽松门禁未复核。后续优先记录 `SELINUX_PROFILE` / `KSU_TP_NOP` /
+  `KSU_SE_NOP` / `O3SHADOW_*` / `SELINUX_RESTORE` / 管理器状态 / `getenforce`，
+  以及回退时的 `SELWRITE`/`UIDNOW`/rootd 日志。

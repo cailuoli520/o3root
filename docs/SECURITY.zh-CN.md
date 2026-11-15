@@ -49,18 +49,23 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   旧代之间只观察到 `selinux_state` 地址不同。验证状态是分代的：
   旧代**社区实测一次**（GitHub issue #2，`jinghu` / OS4.0.0.16，两次干净启动取得
   `uid=0` + `@o3p_rootd`，只覆盖 skip-KSU rootd 路径），维护者**未**独立复现，
-  `dijun`/`violin` 未测试；新代**只有静态分析（2026-11-14），没有真机验证**，
-  v3.3.6 的双常量选择本身也未在真机上执行过。O1 的 `posix_cpu_timer_del` 是旧
+  `dijun`/`violin` 未测试；新代 2026-11-14 做静态分析后，于 2026-11-15 由社区在
+  `jinghu` / OS4.0.5.0 上**影子模式实测一次成功**（SELinux 最终 Enforcing、
+  管理器显示 LKM 工作中；维护者未独立复验），v3.3.6 的双常量选择随这次运行首次
+  在真机上执行。O1 的 `posix_cpu_timer_del` 是旧
   实现，可能影响 UAF 时序。v3.3.7.2 增加**影子 syscall 表模式**：只在上述两个精确
   内核构建上启用，载荷先 NOP 内置 tiann v3.3.1 LKM 的 `sys_enter` 注册调用
   （`CALL26`），加载 LKM 后加载 `o3ksu_shadow.ko`，由垫片把 `sys_call_table`
   复制进模块内存、以 kprobe 把 `invoke_syscall` 分发重定向到影子表，最后才让垫片
   注册 KSU 的 handler。**真实 `sys_call_table` 从不被写入**；垫片失败时载荷
   `delete_module("kernelsu")` 回滚，不留 `-ENOSYS` 窗口，App 回退到 rootd 路径。
-  影子模式**从未在 O1 真机运行**，只有静态设计与构建验证。宽松内核、垫片资产缺失、
+  影子模式**只有这一次社区实测成功**，维护者未独立复验，重启后复测与旧代影子模式
+  均未验证。宽松内核、垫片资产缺失、
   非 tiann 管理器或垫片失败时回退到 `O3P_NOKSU=1` + `@o3p_rootd`：不加载 LKM，
   无管理器 / `/system/bin/su`，SELinux 终态 Permissive；影子模式成功时 SELinux 由
-  LKM late-load 的 `setenforce(true)` 回到 **Enforcing**。O1 上自定义 `.ko` 会被
+  载荷自己写回 `/sys/fs/selinux/enforce`（`SELINUX_RESTORE rc=0 enforce=1`）回到
+  **Enforcing**（LKM late-load 的 `setenforce(true)` 已被 `KSU_SE_NOP` 中和）。
+  O1 上自定义 `.ko` 会被
   拒绝（影子模式尤其明确禁用）。宽松门禁还接受 OS4.0.x 中
   `6.18.21-android17…-4k` 系列的其他构建而不逐构建比对，沿用 O1 的
   `selinux_state` 地址；静态地址若移动，可能把内核写落到错误页。**v3.3.5 及更早
@@ -68,7 +73,6 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   清 enforcing），新代必须用 v3.3.6+；v3.3.6 没有影子模式，要 KernelSU 需
   v3.3.7.2。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
   `docs/TESTING_O1.zh-CN.md`。
-
 
 ## 威胁模型
 
@@ -138,9 +142,10 @@ v1.8–v2.1 会探测并告警、提供一键 `su -c setenforce 0`；v3.0 已移
 v3 默认终态是 Enforcing、MAC 开启。有三种情况会让设备停在 Permissive：旧
 `O3P_SELDIRTY=1` 路径（或手动 `setenforce 0`）下的 yingtian/lhasa；O1 的
 **rootd 回退路径**（stage 0 清掉 enforcing，且没有加载 LKM 去恢复它）；以及 O1
-影子模式失败回退后的同一次运行。v3.3.7.2 影子模式**成功**时，LKM late-load 的
-`setenforce(true)` 会把 SELinux 拉回 **Enforcing**（与 v3.3.6 及更早的 O1 行为
-不同；影子模式本身也从未在真机验证）。MAC 关闭期间：
+影子模式失败回退后的同一次运行。v3.3.7.2 影子模式**成功**时，由载荷在垫片生效后
+自己写回 `/sys/fs/selinux/enforce`（`SELINUX_RESTORE rc=0 enforce=1`），把 SELinux
+拉回 **Enforcing**（与 v3.3.6 及更早的 O1 行为不同；该能力已有 2026-11-15
+`jinghu` / OS4.0.5.0 一次社区实测，维护者未独立复验）。MAC 关闭期间：
 
 - SELinux 域隔离消失；本地 App 被攻破后更容易变成 root（tracefs/kprobe 接口是
   0777，只靠 SELinux 拦着）。
@@ -160,7 +165,8 @@ KernelSU LKM 是上游为 `android17-6.18`
 `(O)`）。请把它当研究环境，而不是生产级 root。O1 的 rootd 回退路径不加载 LKM，
 因此该 taint 不适用；但 **O1 影子模式（v3.3.7.2）会加载同一个重链接的 tiann LKM**
 并加装 `o3ksu_shadow.ko` 垫片（kprobe + 复制的 syscall 表），该 taint 与 ABI
-风险在影子路径上同样存在，且影子模式从未真机验证。
+风险在影子路径上同样存在；影子模式只被社区在 `jinghu` / OS4.0.5.0 上实测过一次
+（维护者未独立复验），长期稳定性未知。
 
 ### 残留文件与标签
 

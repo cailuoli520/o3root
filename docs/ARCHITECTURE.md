@@ -226,7 +226,7 @@ generations**:
 | generation | release string | image | `selinux_state` | status |
 |---|---|---|---|---|
 | legacy OS4.0.0.x | `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` | 42,936,832 B, `sha256 0d9917ca…` | `0xffffffc082958630` | rootd path community-tested once (`jinghu` / OS4.0.0.16); shadow mode not hardware-tested |
-| current OS4.0.5.0 / OS4.0.6.0 | `6.18.21-android17-5-g284297031c53-abogki553682993-4k` | 42,940,928 B, `sha256 1a971c83…` | `0xffffffc082959630` | statically analysed 2026-11-14 only; no hardware run (rootd or shadow) |
+| current OS4.0.5.0 / OS4.0.6.0 | `6.18.21-android17-5-g284297031c53-abogki553682993-4k` | 42,940,928 B, `sha256 1a971c83…` | `0xffffffc082959630` | shadow mode community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15); rootd path not hardware-tested; maintainer has not repeated it |
 
 The legacy image was compared with the yingtian image used by v3.0–v3.2: BTF
 layouts (`task_struct`, `cred`, `k_itimer`, `selinux_state`), the config (only
@@ -259,7 +259,10 @@ Kernels outside the series still hit the normal gate.
 
 The legacy generation has one community report (`jinghu` / OS4.0.0.16, two
 clean boots with `uid=0` + `@o3p_rootd`); the maintainer has not independently
-verified it. The current generation has **no hardware run yet**. The main open
+verified it. The current generation has one community shadow run (2026-11-15,
+`jinghu` / OS4.0.5.0: SELinux Enforcing, KernelSU manager shows the LKM
+working); the rootd path has not been run there and the maintainer has not
+repeated it. The main open
 risks are the older `posix_cpu_timer_del` (O1 uses `__rcu_read_lock` +
 `pid_task` + `__lock_task_sighand`, yingtian uses `timer_lock_sighand`), which
 can change UAF timing, and the fact that the KernelSU LKM route could not land
@@ -282,9 +285,11 @@ reboot):
    `tracepoint_probe_register_prio` and `tracepoint_probe_unregister`, fills
    the cfg block, and stages the shim from `O3P_SHADOW_KO` (default
    `/data/local/tmp/o3ksu_shadow.ko`).
-2. `ksu_try_load()` neutralises the stock tiann v3.3.1 LKM's deferred registration
-   (`CALL26` at `.init.text+0x420` -> `mov w0,#0` with the relocation cleared in the in-memory copy) and insmods
-   it. Markers: `KSU_TP_NOP n=1 off=0x…`, then `KSU_MODULE LIVE`.
+2. `ksu_try_load()` neutralises two `CALL26` sites in the in-memory copy of the
+   stock tiann v3.3.1 LKM — its deferred registration (`CALL26` at
+   `.init.text+0x420` -> `mov w0,#0` with the relocation cleared) and its own
+   late-load `setenforce(true)` (`+0x148`) — and insmods it. Markers:
+   `KSU_TP_NOP n=1 off=0x…`, `KSU_SE_NOP n=1 off=0x…`, then `KSU_MODULE LIVE`.
 3. `o3_shadow_install()` resolves `ksu_syscall_dispatcher`, `ksu_dispatcher_nr`,
    `ksu_install_fd`, `ksu_patch_text` and `ksu_sys_enter_handler`, writes the
    cfg and `finit_module`s the shim. The shim copies the 469-entry
@@ -296,7 +301,7 @@ reboot):
    `O3_FLAG_INSTALL_FD` is set, delivers the manager fd through a
    `__arm64_sys_setresuid` kprobe. Markers: `O3SHADOW_PREP got=6`,
    `O3SHADOW_SYM got=5`, `O3SHADOW_LOAD rc=0`, followed by the manager opening
-   and SELinux returning to Enforcing.
+   and the payload's `SELINUX_RESTORE` returning SELinux to Enforcing.
 4. On any shim failure the payload calls `delete_module("kernelsu")`
    (`O3SHADOW_ROLLBACK delete_module rc=… errno=…`) and continues on the
    v3.3.5 rootd-only path — a clean fallback, no `-ENOSYS` window.
@@ -306,9 +311,12 @@ The cfg block (v3, `struct o3_shadow_cfg`, 0x78 bytes) is documented in
 `ksu_patch_text` behaviour). Shadow mode is enabled only for the two analysed
 O1 kernel release strings, with `O3P_SELINUX_PROFILE=o1 O3P_KSU_FORK=tiann
 O3P_O1_SHADOW=1 O3P_O1_SHADOW_UID=<manager uid> O3P_SHADOW_KO=<staged path>`;
-the exact-kernel requirement keeps the LKM offsets valid. **It has not been run
-on O1 hardware yet** (static design + clean build only); the rootd path remains
-the community-tested-once fallback.
+the exact-kernel requirement keeps the LKM offsets valid. **It has one
+community run** (2026-11-15, `jinghu` / OS4.0.5.0: SELinux Enforcing, KernelSU
+manager shows the LKM working — `evidence/o1-shadow-success-2026-11-15/`); the
+maintainer has not repeated it, and the legacy generation, reboot-retest and
+manager `su`/module operations remain untested. The rootd path remains the
+community-tested-once fallback.
 
 ## rootd
 
@@ -345,7 +353,8 @@ alive for the rest of the boot:
   strings are `O1_KERNELS[]`; on them v3.3.7.2 enables shadow mode (tiann manager
   required, custom `.ko` disabled). Any other O1 build in the series is accepted
   in relaxed mode but falls back to the rootd-only path. The current O1
-  generation and the shadow path are static-analysis only (see below).
+  generation's shadow path has one community run (2026-11-15); its rootd path
+  and the legacy generation's shadow path have not been run (see below).
 
 ## Kernel profile
 
@@ -386,13 +395,15 @@ legacy column below; the current one (OS4.0.5.0 / OS4.0.6.0, 42,940,928 B,
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` (same as yingtian) |
 | `selinux_state - 7` neighbour | `avc_latest_notif_update.notif_lock` (verified with `neighbor_lookup.py`) | same static object by the static comparison; re-verify with `neighbor_lookup.py` on the image |
 | kernel image sha256 | `0d9917ca00657798e258889e258931b8b1fb0b2bbb8c0ad90e8c89ce517da0ac` | `1a971c836ff10b7f237adb01e2a0e30bfe72e43fb4fe7f460e7a9ad8067c267d` |
-| status | rootd path community-tested once (`jinghu` / OS4.0.0.16); shadow mode not hardware-tested | static analysis only, no hardware run (rootd or shadow) |
+| status | rootd path community-tested once (`jinghu` / OS4.0.0.16); shadow mode not hardware-tested | shadow mode community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15); rootd path not hardware-tested; maintainer has not repeated it |
 
 `init_user_ns` is identical (`0xffffffc0826d10d8`) in both, so the slide formula
 and `INIT_USER_NS_STATIC` stay valid. The payload only swaps the
 `selinux_state` base; all structure offsets match, and the `do_timer_create+0x68`
-probe lands on the same `cbz` instruction. On O1 the KernelSU LKM route is
-unusable (v3.3.4-o1-test), so v3.3.5+ sets `O3P_NOKSU=1`; `posix_cpu_timer_del`
+probe lands on the same `cbz` instruction. On O1 the plain KernelSU LKM route is
+unusable (v3.3.4-o1-test showed its `sys_call_table` patch cannot land), so
+v3.3.5–v3.3.6 set `O3P_NOKSU=1`; v3.3.7.2 uses the shadow path on the two
+analysed kernels and keeps the rootd path as the fallback. `posix_cpu_timer_del`
 differs from yingtian (see above).
 
 ### Porting to another kernel

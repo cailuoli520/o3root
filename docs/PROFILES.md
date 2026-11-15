@@ -1,4 +1,4 @@
-# Profiles: O3 stable vs O1 staging
+# Profiles: O3 stable vs O1 (experimental)
 
 > 中文版：[`PROFILES.zh-CN.md`](PROFILES.zh-CN.md).
 
@@ -15,7 +15,7 @@ build flavors or branches.
 | KernelSU | stock tiann LKM loads directly; manager opens | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM |
 | Custom `.ko` | supported | disabled in shadow mode |
 | Expected end state | `uid=0`, `KSU_MODULE LIVE`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing; fallback: rootd only, Permissive |
-| Hardware status | verified on `yingtian` (v3.0–v3.2.1, re-checked on v3.3.4) | legacy rootd: one community report (issue #2); shadow mode: **static analysis only** |
+| Hardware status | verified on `yingtian` (v3.0–v3.2.1, re-checked on v3.3.4) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); legacy rootd: one community report (issue #2) |
 | Code | mostly unchanged since v3.3 | payload `o3_shadow_*()`, `payload/shadow/`, app O1 gate + shadow UI |
 
 ## Paths and their markers
@@ -33,8 +33,11 @@ build flavors or branches.
 - **One stable APK** (`v3.3.7.2`, versionCode 31) carries all four paths; the gate
   decides automatically, so users never pick a profile.
 - O1 status is stated per path in `README.md`, `docs/TESTING_O1.md` and the
-  support table in the release post. Do not describe O1 shadow as verified
-  until a tester report with the markers above is in.
+  support table in the release post. The tester report with the markers above is
+  in (one community run on `jinghu` / OS4.0.5.0, 2026-11-15), but do not
+  describe O1 shadow as verified — the maintainer has not repeated it, and
+  `dijun`/`violin` and the legacy generation remain untested. Evidence:
+  `evidence/o1-shadow-success-2026-11-15/`.
 - Feature branches (`o1-ksu-shadow`, `o1-shadow-integration`) are squashed into
   `main` and deleted after the release tag; keep only tags.
 - A separate O1 tester build is only produced when a tester needs extra logging
@@ -45,8 +48,8 @@ build flavors or branches.
 
 - **Now: no split.** The exploit core, cred swap, rootd, manager install and
   docs are shared; splitting would duplicate maintenance while the shadow path
-  is still unverified.
-- **After O1 shadow passes on hardware:** build two flavors from the same
+  has only one community run.
+- **After O1 shadow is repeated on more hardware:** build two flavors from the same
   commit (`FLAVOR=o3` / `FLAVOR=o1`) if the O3 APK should stop carrying the
   shadow code and shim asset. Same signature, separate versionCodes.
 - **Only with a real O1 user base:** consider a separate product/repo, sharing

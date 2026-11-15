@@ -17,7 +17,7 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   (`db24088`) stay where they are.
 - Releases: **v3.3.7.2** is marked **Latest** with `o3root2-v3.3.7.2.apk`
   (14,255,700 B, sha256 `4ec15644…`) and `SHA256SUMS.txt`; it adds the O1
-  KernelSU shadow syscall table (static-analysis only, see below). **v3.3.6**
+  KernelSU shadow syscall table (community-tested once, see below). **v3.3.6**
   (14,243,344 B, sha256 `c53bc16b…`) is the previous stable release (O1 dual
   `selinux_state` constants), with **v3.3.5** (14,243,344 B, sha256
   `28dd6652…`), **v3.3** (14,243,344 B, sha256 `c98a9ced…`) and **v3.2**
@@ -41,9 +41,13 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 - `scripts/verify.sh` covers the v3.3.7.2 tree; with `VERIFY_BETA=1` it also
   builds and checks a test variant (`3.3.7.2-o1-test`, versionCode 32, not
   published).
-- The O1 shadow path is **static-analysis only** — never claim it is
-  hardware-verified. The only O1 hardware evidence is one community report on
-  the legacy rootd-only path (`TESTING_O1.md`).
+- The O1 shadow path is **community-tested once** (`jinghu` / OS4.0.5.0,
+  2026-11-15, v3.3.7.2: SELinux Enforcing, KernelSU manager shows the LKM
+  working; evidence in `docs/evidence/o1-shadow-success-2026-11-15/`). The
+  maintainer has not independently repeated it, and `dijun`/`violin`, the legacy
+  generation and reboot/stability are untested — never claim it is
+  maintainer-verified. The other O1 hardware evidence is the legacy rootd-only
+  community report (`TESTING_O1.md`).
 
 ## 1. Create an empty repository
 
@@ -104,7 +108,7 @@ verify-only `3.3.7.2-o1-test` test build.
 
 The test APKs have versionCode 18 (console) and 26 (O1 test), and the merged
 shadow staging build had 27; all are **below** the published stable v3.3.7.2
-(29), so they do not install over a v3.3.7.2 install as a normal upgrade
+(31), so they do not install over a v3.3.7.2 install as a normal upgrade
 (`adb install -r` fails with `INSTALL_FAILED_VERSION_DOWNGRADE`). The
 verify-only `3.3.7.2-o1-test` variant (code 32) does install over v3.3.7.2, but
 uninstall it before returning to the release build. Uninstall the stable build
@@ -150,11 +154,12 @@ Use it only on devices you own. The CVE is public; the README and
    `git remote add origin <url>` → `git push -u origin main`。
 3. `git tag v3.3.7.2 && git push origin v3.3.7.2`；在 Releases 上传
    `release/o3root2-v3.3.7.2.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
-   v3.3.7.2 新增 O1 KernelSU 影子 syscall 表（仅静态分析，未在 O1 真机验证）；
+   v3.3.7.2 新增 O1 KernelSU 影子 syscall 表（社区在 `jinghu` / OS4.0.5.0
+   实测一次，2026-11-15：SELinux Enforcing、管理器显示 LKM 工作；维护者未复验）；
    上一稳定版 v3.3.6 保留为历史发行。历史预发布 `v3.3.5-o1-test` 保持原样：
    它只带旧版 O1 `selinux_state` 常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。
    不要发布 `3.3.7.2-o1-test` 验证构建。
-4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）低于正式版 29，
+4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）低于正式版 31，
    不能直接 `adb install -r` 覆盖升级；验证用 `3.3.7.2-o1-test`（code 32）可升
    级安装，但回到正式版前需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
 5. 许可证：本项目 MIT；内置 LKM/管理器为 GPL-3.0（`NOTICE.md` 已列上游源码

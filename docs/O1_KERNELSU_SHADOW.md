@@ -4,9 +4,30 @@
 
 **Status:** shipped in **v3.3.7.2** (`release/o3root2-v3.3.7.2.apk`, versionCode 31).
 It is enabled automatically only on the two analysed O1 kernels; the v3.3.5
-rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The entire
-path is **static analysis + a clean build only — it has never run on O1
-hardware**. Do not describe it as verified.
+rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The path has
+been **community-tested once** on `jinghu` / OS4.0.5.0 (2026-11-15, v3.3.7.2:
+SELinux Enforcing, KernelSU manager showed the LKM working — see
+`evidence/o1-shadow-success-2026-11-15/`); the maintainer has **not**
+independently repeated it, and `dijun` / `violin`, the legacy generation,
+reboot-retest and manager `su` / module operations remain untested. Do not
+describe it as verified.
+
+## First hardware run (2026-11-15)
+
+The first run of the shadow path was on `jinghu` (Xiaomi Pad 7 Ultra, model
+25032RP42C), HyperOS `OS4.0.5.0.XOXCNXM` (Android 17), kernel
+`6.18.21-android17-5-g284297031c53-abogki553682993-4k` (current generation),
+app v3.3.7.2 / versionCode 31. Observed markers: `O3SHADOW_PREP got=6`,
+`KSU_TP_NOP n=1 off=0x22420`, `KSU_SE_NOP n=1 off=0x22148`,
+`KSU_MODULE LIVE`, `O3SHADOW_SYM got=5`, `O3SHADOW_CFG rc=0`,
+`O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1`, `O3SHADOW_LOAD rc=0 shim=1`,
+`SELINUX_RESTORE rc=0 enforce=1`, `ROOTD start … uid=0 euid=0
+sock=@o3p_rootd`, `FULLROOT armed=1`, then
+`✔ O1 影子模式成功：KernelSU LKM 工作中，@o3p_rootd 常驻…`. End state: SELinux
+Enforcing; manager v3.3.1 (32680-5) reported 工作中 [越狱模式] / LKM. This is a
+single data point: no reboot-retest, no manager `su`/authorization/module-install
+test, no second cold boot. Screenshots and the transcribed log:
+[`evidence/o1-shadow-success-2026-11-15/`](evidence/o1-shadow-success-2026-11-15/README.md).
 
 ## The problem
 
@@ -75,8 +96,10 @@ else is live:
    v3.3.5 rootd-only path. Because the handler is registered last and removed
    first on unload, the `-ENOSYS` window never opens.
 
-On success the LKM's late-load `setenforce(true)` returns SELinux to Enforcing,
-KernelSU's manager works, and `@o3p_rootd` is still started as a second path.
+On success the payload writes `1` to `/sys/fs/selinux/enforce`
+(`SELINUX_RESTORE rc=0 enforce=1`) once the shim is live — the LKM's own
+late-load `setenforce(true)` was neutralised in step 2 — KernelSU's manager
+works, and `@o3p_rootd` is still started as a second path.
 
 ## Payload loader sequence
 
@@ -180,7 +203,8 @@ rollback.
   off=0x420` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
   `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0`; manager opens; `getenforce` =
   Enforcing; `insmod`/`rmmod`-free steady state; check `dmesg` for shim
-  warnings.
+  warnings. **Passed once** in the 2026-11-15 community run (see above); repeat
+  it on more hardware to confirm.
 - **T2** shadow load on the **legacy** generation: same markers with
   `base=0xffffffc082958630` / `SELWRITE target=0x…958629`.
 - **T3** forced failure: remove `assets/o3ksu_shadow.ko` (or use `SHADOW=0`
@@ -231,13 +255,16 @@ typedef int (*o3_tp_unreg_fn)(struct tracepoint *tp, void *probe, void *data);
 ```
 
 With that, the call-site id is `0x687e7b47`, which equals the kernel's
-`tracepoint_probe_register_prio` entry hash on the analysed O1 builds. Do not
+`tracepoint_probe_register_prio` entry hash on the analysed O1 builds (the
+2026-11-15 run used the fixed 19,288 B shim, `sha256 1acab527…`). Do not
 "simplify" these prototypes back to `void *`.
 
 ## Open items
 
-1. **Hardware validation** (T1/T2 above) — the primary blocker; shadow mode is
-   static-analysis only.
+1. **Hardware validation** (T1/T2 above) — T1 passed **once** on `jinghu` /
+   OS4.0.5.0 (2026-11-15); the maintainer has not repeated it, and T2 (legacy
+   generation), T3 (forced failure), T4 (reboot/recovery), `dijun`/`violin` and
+   manager `su`/module operations remain open.
 2. Per-image re-derivation if a third O1 generation appears: the `CALL26` site
    in the tiann LKM, `ksu_dispatcher_nr` slot/offset and the table size must be
    re-checked against the new image before enabling shadow mode.

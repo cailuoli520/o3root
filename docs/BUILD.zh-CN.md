@@ -244,11 +244,13 @@ v3.3.1 LKM 的 `sys_enter` 注册调用（`.init.text+0x420` 的 `CALL26`）改�
 kprobe 把分发重定向到影子表，最后以 `INT_MIN` 优先级注册 KSU 的 `sys_enter`
 handler；**真实 `sys_call_table` 从不被写入**。垫片失败时载荷
 `delete_module("kernelsu")`（`O3SHADOW_ROLLBACK`）并回退到 rootd 路径；宽松内核、
-垫片资产缺失、非 tiann 管理器也回退。影子模式**只有静态设计与构建验证，从未在
-O1 真机运行**；旧代仅社区实测（issue #2，`jinghu`，且只覆盖 rootd 路径），新代
-只有静态分析；见 `docs/TESTING_O1.zh-CN.md`。正式版为 3.3.7.2（versionCode 31），
-上一正式版 v3.3.6（versionCode 28）与 v3.3.5（versionCode 25）作为历史保留；
-最后一个公开的控制台测试构建是历史里的
+垫片资产缺失、非 tiann 管理器也回退。影子模式已在 2026-11-15 由社区在
+`jinghu` / OS4.0.5.0 上**实测一次成功**（SELinux 最终 Enforcing、管理器显示
+LKM 工作中；维护者未独立复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）；
+旧代仅社区实测（issue #2，`jinghu`，且只覆盖 rootd 路径），旧代影子模式、重启后
+复测与 `dijun`/`violin` 仍未验证；见 `docs/TESTING_O1.zh-CN.md`。正式版为 3.3.7.2
+（versionCode 31），上一正式版 v3.3.6（versionCode 28）与 v3.3.5（versionCode 25）
+作为历史保留；最后一个公开的控制台测试构建是历史里的
 `BETA=1 BETA_VERSION=3.3.5-o1-test BETA_CODE=26 bash app/build.sh`
 （versionName `3.3.5-o1-test`，versionCode 26，含隐藏控制台，只适用旧代，且在
 新代 OTA 上会失败）。

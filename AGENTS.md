@@ -24,8 +24,12 @@ and leaves a root daemon for the current boot. Read this file first, then
   the real table page is never written and the payload restores Enforcing itself
   (`SELINUX_RESTORE`) once the shim is live. If the shim fails, the payload calls
   `delete_module("kernelsu")` (`O3SHADOW_ROLLBACK`) and falls back to the
-  v3.3.6 rootd-only O1 path — no `-ENOSYS` window. The shadow path is
-  **static-analysis only: it has not been run on O1 hardware**. v3.3.7.2 also
+  v3.3.6 rootd-only O1 path — no `-ENOSYS` window. The shadow path has been
+  **community-tested once** on `jinghu` / OS4.0.5.0 (2026-11-15, v3.3.7.2:
+  SELinux Enforcing, KernelSU manager shows the LKM working — see
+  `docs/evidence/o1-shadow-success-2026-11-15/`); the maintainer has **not**
+  independently verified it, and `dijun`/`violin`, the legacy generation,
+  reboot-retest and manager `su`/module operations remain untested. v3.3.7.2 also
   carries the v3.3.6 dual O1 `selinux_state` constants and the both-kernel
   gate, the v3.3.5 skip-KSU fallback, the two-step confirmation, and the
   v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload changed
@@ -53,8 +57,10 @@ and leaves a root daemon for the current boot. Read this file first, then
   once** (GitHub issue #2: `jinghu` / OS4.0.0.16, two clean boots with `uid=0` +
   `@o3p_rootd` in under 10 s); the maintainer has **not** independently
   verified it, and `dijun` / `violin` remain untested. The current O1 generation
-  is static-analysis only, and the v3.3.7.2 shadow path itself has no hardware
-  run. Previous O1 test build
+  and the v3.3.7.2 shadow path have one community run on 2026-11-15 (`jinghu` /
+  OS4.0.5.0: SELinux Enforcing, manager shows the LKM working); the maintainer
+  has not repeated it, and the legacy generation's shadow path, reboot-retest
+  and manager `su`/module operations are untested. Previous O1 test build
   `release/test/o3root2-v3.3.4-o1-test.apk` (`14,247,440 B`, sha256
   `1a298929…`, versionCode 24) remains in the tree as history.
   Previous test build `release/beta/o3root2-v3.2.1-console.apk`
@@ -104,7 +110,8 @@ and leaves a root daemon for the current boot. Read this file first, then
   the rootd-only `O3P_NOKSU=1` path stays as the fallback). The legacy O1
   rootd-only path has one community report (`jinghu`, issue #2) and the
   maintainer has not independently verified it; the current generation and the
-  shadow path are static-analysis only. On a recognised O1 device the app shows
+  shadow path have one community run on 2026-11-15 (`jinghu` / OS4.0.5.0:
+  SELinux Enforcing, manager shows the LKM working). On a recognised O1 device the app shows
   a two-step warning before any payload run (risk dialog, then a checkbox that
   enables 开始提权); nothing starts until both are accepted. The three built-in
   LKMs are unchanged (all were the latest upstream on 2026-10-29 except SukiSU,
@@ -256,11 +263,15 @@ through `@o3p_rootd` (no manager, no custom `.ko`, Permissive end state).
 v3.3.6 adds the current O1 generation (`g284297031c53`, `sha256 1a971c83…`,
 `selinux_state 0xffffffc082959630`): it was statically compared with the
 legacy build on 2026-11-14 (only the `selinux_state` offset differs), so the
-payload and gate know about it, but it has **no hardware verification**.
+payload and gate know about it, but its fix has not been run on hardware as its
+own build — v3.3.7.2 carries it and the 2026-11-15 run exercised the
+current-generation constants.
 v3.3.7.2 adds the O1 shadow syscall-table mode: it changes kernel dispatch
 behaviour (the shim redirects `invoke_syscall` and defers KSU's `sys_enter`
-registration), and it too has **not been run on O1 hardware** — it is static
-design + a clean build only. Do not describe v3.3.7.2 O1 KernelSU as verified.
+registration). The shadow path succeeded once on community hardware
+(`jinghu` / OS4.0.5.0, 2026-11-15: SELinux Enforcing, KernelSU manager shows
+the LKM working; `docs/evidence/o1-shadow-success-2026-11-15/`); the maintainer
+has not repeated it. Do not describe v3.3.7.2 O1 KernelSU as maintainer-verified.
 v3.3.4 was re-checked on yingtian (2026-11-05): a 65-section SukiSU 4.3.0 LKM loads via
 the kallsyms path (`KSU_LOADER kallsyms found=251 missing=0`, `KSU_INSMOD_OUT:
 [rc=0`, `KSU_MODULE LIVE`), and the LogBox keeps the newest line pinned at the
@@ -272,11 +283,13 @@ SukiSU): each time the app detected the manager, the payload selected the
 matching embedded LKM and the matching manager came to the foreground;
 `O3P_RELINK_ONLY=1` still falls back to the 248-symbol union.
 
-Not verified (independently): **O1 hardware** beyond the single community
-`jinghu` report on the legacy rootd path — the current O1 generation
-(OS4.0.5.0 / OS4.0.6.0) is static-analysis only, the v3.3.6 constant fix has
-not run on a device, and the **v3.3.7.2 shadow mode has never run on O1
-hardware**. The maintainer has not reproduced issue #2 (see
+Not verified (independently): **O1 hardware** beyond two community reports —
+the legacy rootd path (`jinghu`, issue #2) and one shadow run on the current
+generation (`jinghu` / OS4.0.5.0, 2026-11-15). The v3.3.6 constant fix has not
+been run as its own build (v3.3.7.2 carries it), the rootd path on the current
+generation, the shadow path on the legacy generation, `dijun`/`violin`, reboot
+stability, and manager `su`/authorization/module install remain unverified; the
+maintainer has not repeated the shadow run. The maintainer has not reproduced issue #2 (see
 `docs/TESTING_O1.md`); `dijun` / `violin` untested; `lhasa` hardware;
 **original Shizuku** (we use the official `dev.rikka.shizuku` API,
 but only ShizukuX 13.7 was exercised); `/system/bin/su`
@@ -375,9 +388,10 @@ Negative results — don't repeat without a new idea (details in
    (including `v3.3.5-o1-test`) embed only the legacy constant and **fail on
    OS4.0.5.0 / OS4.0.6.0**; v3.3.6 fixes the constants but has no shadow mode —
    use v3.3.7.2 for the shadow path. The legacy rootd path has one community
-   report (`jinghu`, issue #2), the current generation is static-analysis only,
-   and the shadow path has never run on hardware — never claim maintainer
-   verification.
+   report (`jinghu`, issue #2); the shadow path succeeded once on the current
+   generation (`jinghu` / OS4.0.5.0, 2026-11-15) but has not been repeated and
+   is untested on the legacy generation and on `dijun`/`violin` — never claim
+   maintainer verification.
 
 | symptom | meaning / action |
 |---|---|
