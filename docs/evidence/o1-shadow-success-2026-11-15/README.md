@@ -74,3 +74,13 @@ Not verified: reboot/re-run, manager `su`/authorization, module install (Zygisk/
 LSPosed), legacy OS4.0.0.x generation, `dijun` / `violin`, second cold boot,
 long-session stability. Tester is not technical enough to provide a raw log file
 or more tests.
+
+## Additional verbal reports (not evidence)
+
+2026-11-15: after the pre-fix `v3.3.7` log in the same tester thread, a community
+tester relayed "test passed" for v3.3.7.2. No screenshot, raw log or manager
+screenshot was provided, and the device/build was not restated (the pre-fix log
+in that thread came from `violin` / OS4.0.6.0). This is recorded as an
+**unverified verbal report** only: it does not upgrade the evidence status, does
+not count as a second hardware run, and the maintainer has still not reproduced
+any O1 shadow run.

@@ -656,7 +656,11 @@ The payload can be tested standalone (root or shell): push `libo3p.so` as
   (32680-5) reported 工作中 [越狱模式] / LKM and SELinux was Enforcing. One run
   only: no reboot-retest, no manager `su`/authorization/module-install test, no
   second cold boot; `dijun`/`violin` and the legacy generation remain untested.
-  Evidence: `evidence/o1-shadow-success-2026-11-15/`.
+  Evidence: `evidence/o1-shadow-success-2026-11-15/`. One additional community
+  tester relayed a verbal "test passed" for v3.3.7.2 (2026-11-15) without any
+  screenshot/log; the device was not restated, and the pre-fix log in that
+  thread came from `violin` / OS4.0.6.0. It is recorded as an unverified verbal
+  report only and does not change the "community-tested once" status.
 - Verification status: the shadow path is **community-tested once** (2026-11-15,
   `jinghu` / OS4.0.5.0) — the maintainer has **not** independently verified or
   repeated it, so do not call O1 KernelSU or shadow mode verified. Design and
