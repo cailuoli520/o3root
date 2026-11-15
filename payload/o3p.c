@@ -683,7 +683,8 @@ static void stage_note(const char *s){
 
 #define KSU_TAG_TIANN 1
 #define KSU_TAG_NEXT 2
-#define KSU_TAG_SUKISU 3
+#define KSU_TAG_SUKISU 3      /* legacy SukiSU Ultra (com.sukisu.ultra, UAPI 5) */
+#define KSU_TAG_SUKISU_NOVA 4 /* SukiSU Nova 3.0+ (com.sukisu.nova, UAPI 6) */
 static int g_ksu_tag = 0;
 static const char *g_ksu_fork = "?";
 
@@ -706,6 +707,7 @@ static void ksu_detect_fork(void) {
     if (!strcmp(e, "tiann")) { g_ksu_tag = KSU_TAG_TIANN; g_ksu_fork = "tiann"; }
     else if (!strcmp(e, "next")) { g_ksu_tag = KSU_TAG_NEXT; g_ksu_fork = "next"; }
     else if (!strcmp(e, "sukisu")) { g_ksu_tag = KSU_TAG_SUKISU; g_ksu_fork = "sukisu"; }
+    else if (!strcmp(e, "sukisu-nova") || !strcmp(e, "nova")) { g_ksu_tag = KSU_TAG_SUKISU_NOVA; g_ksu_fork = "sukisu-nova"; }
     if (g_ksu_tag) {
       printf("KSU_FORK chosen=%s tag=%d src=env\n", g_ksu_fork, g_ksu_tag);
       fflush(stdout);
@@ -714,6 +716,9 @@ static void ksu_detect_fork(void) {
   }
   if (ksu_have_pkg("me.weishu.kernelsu")) { g_ksu_tag = KSU_TAG_TIANN; g_ksu_fork = "tiann"; }
   else if (ksu_have_pkg("com.rifsxd.ksunext")) { g_ksu_tag = KSU_TAG_NEXT; g_ksu_fork = "next"; }
+  /* SukiSU Nova is the renamed successor of SukiSU Ultra; prefer it when both
+   * managers are installed (override with O3P_KSU_FORK=sukisu for the old one). */
+  else if (ksu_have_pkg("com.sukisu.nova")) { g_ksu_tag = KSU_TAG_SUKISU_NOVA; g_ksu_fork = "sukisu-nova"; }
   else if (ksu_have_pkg("com.sukisu.ultra")) { g_ksu_tag = KSU_TAG_SUKISU; g_ksu_fork = "sukisu"; }
   else { g_ksu_tag = KSU_TAG_TIANN; g_ksu_fork = "tiann(default)"; }
   printf("KSU_FORK chosen=%s tag=%d src=scan\n", g_ksu_fork, g_ksu_tag);
@@ -1277,6 +1282,7 @@ static unsigned int o3_shadow_uid(void){
   if(e&&*e){ unsigned long v=strtoul(e,0,10); if(v)return (unsigned int)v; }
   static const char *const p[]={
     "/data/data/me.weishu.kernelsu","/data/user/0/me.weishu.kernelsu",
+    "/data/data/com.sukisu.nova","/data/user/0/com.sukisu.nova",
     "/data/data/com.sukisu.ultra","/data/user/0/com.sukisu.ultra",
     "/data/data/com.rifsxd.ksunext","/data/user/0/com.rifsxd.ksunext"};
   unsigned i; for(i=0;i<sizeof(p)/sizeof(p[0]);i++){ struct stat st; if(stat(p[i],&st)==0&&st.st_uid)return (unsigned int)st.st_uid; }

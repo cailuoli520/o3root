@@ -13,7 +13,7 @@
 Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整条链打包成一个
 普通 Android 应用：它以 shell 模式驱动
 [Shizuku](https://github.com/RikkaApps/Shizuku)，利用 **CVE-2026-98260**，
-按已安装的管理器（KernelSU / KernelSU-Next / SukiSU）加载对应 LKM —— 不需要电脑、
+按已安装的管理器（KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova）加载对应 LKM —— 不需要电脑、
 不需要解锁 bootloader、不改任何分区。
 
 > 研究 / 教育 / 设备维修项目。仅当前 boot 有效（重启即失效）。只在自己拥有的
@@ -32,15 +32,15 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 
 | | |
 |---|---|
-| 发布 | **v3.3.7.2**（`release/o3root2-v3.3.7.2.apk`，14,255,700 B，sha256 `4ec15644…`，versionCode 31，versionName `3.3.7.2`，2026-11-14）：O1 **影子 syscall 表**实验支持并入正式版——App 在两代已分析 O1 内核上自动启用影子模式，加载内置 tiann KernelSU LKM 与 `o3ksu_shadow` 垫片：载荷先把该 LKM 的 `sys_enter` tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），再由垫片把 `invoke_syscall` 重定向到模块内的影子表并注册 KSU handler，真实 `sys_call_table` 不被写入；垫片失败时自动卸载 LKM 并回退到 skip-KSU `@o3p_rootd` 路径。**2026-11-15 社区在 `jinghu` / OS4.0.5.0 上实测一次成功**（SELinux Enforcing、KernelSU 管理器显示 LKM 工作中；维护者未独立复验，证据见 [`docs/evidence/o1-shadow-success-2026-11-15/`](docs/evidence/o1-shadow-success-2026-11-15/README.md)）。v3.3.6 的双代 `selinux_state` 常量与利用逻辑不变。上一正式版 v3.3.6（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28）保留作历史；v3.3.5（`release/o3root2-v3.3.5.apk`，14,243,344 B，sha256 `28dd6652…`，versionCode 25，tag `v3.3.5`）与 v3.3（`release/o3root2-v3.3.apk`，14,243,344 B，sha256 `c98a9ced…`，tag `v3.3`）保留 |
-| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它在载荷里强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**，也不含影子表；测新代内核或验证 v3.3.7.2 影子模式请用正式版 |
+| 发布 | **v3.3.7.3**（`release/o3root2-v3.3.7.3.apk`，14,407,252 B，sha256 `069c6d9f…`，versionCode 32，versionName `3.3.7.3`，2026-11-16）：内置 LKM 容器从三种扩到**四种**——新增 **SukiSU Nova v3.0.0**（tag 4，619,984 B），与 KernelSU（tiann）、KernelSU-Next、旧 SukiSU Ultra（tag 3，保留给旧管理器）一起打包进 `libo3p.so`。App 与载荷按已装管理器自动识别与选择（扫描顺序 tiann → next → `com.sukisu.nova` → `com.sukisu.ultra`；同时安装 Nova 与 Ultra 时优先 Nova；`O3P_KSU_FORK` 可强制指定）。SukiSU 在 v3.0.0 更名为 SukiSU-Nova，管理器包名改为 `com.sukisu.nova`、内核 UAPI 升到 6，因此**新管理器与旧 Ultra LKM 互不兼容**，必须配对。O1 **影子 syscall 表**、两代 `selinux_state` 常量与利用逻辑**不变**（O1 影子模式仍只配合 tiann 管理器，其余 O1 回退 skip-KSU `@o3p_rootd`）。Nova LKM 只做了静态兼容性检查（259 个未定义符号在三个 6.18.21 内核符号表中均存在、`missing=0`；vermagic flags 与 6.18.32 一致），**未做真机验证**。上一正式版 v3.3.7.2（14,255,700 B，sha256 `4ec15644…`，versionCode 31；O1 影子模式并入正式版并有一次社区实测）已从 `release/` 移除，仅保留历史数据；v3.3.6（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（`release/o3root2-v3.3.5.apk`，14,243,344 B，sha256 `28dd6652…`，versionCode 25，tag `v3.3.5`）与 v3.3（`release/o3root2-v3.3.apk`，14,243,344 B，sha256 `c98a9ced…`，tag `v3.3`）保留 |
+| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它在载荷里强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**，也不含影子表；测新代内核或验证 v3.3.7.x 影子模式请用正式版 v3.3.7.3 |
 | 上一 O1 测试构建（历史） | **v3.3.4-o1-test**（`release/test/o3root2-v3.3.4-o1-test.apk`，14,247,440 B，sha256 `1a298929…`，versionCode 24）：首个 O1 实机运行构建；它暴露了 EL2 `sys_call_table` 问题，v3.3.5 已修复，保留作历史 |
-| 影子表 staging 构建（未发布） | **v3.3.6-o1-shadow-test**（versionCode 27，tag `o1-shadow-table-test2`）：v3.3.6 上的 O1 影子表试验构建，**从未作为正式版发布**；相关功能已并入 v3.3.7.2，tag 仅作历史追溯 |
+| 影子表 staging 构建（未发布） | **v3.3.6-o1-shadow-test**（versionCode 27，tag `o1-shadow-table-test2`）：v3.3.6 上的 O1 影子表试验构建，**从未作为正式版发布**；相关功能已并入 v3.3.7.2（v3.3.7.3 保持），tag 仅作历史追溯 |
 | 旧测试构建 | **v3.2.1-console**（`release/beta/o3root2-v3.2.1-console.apk`，14,243,344 B，sha256 `9cba365a…`）：正式版 + 隐藏 root 控制台（长按版本行，三道确认） |
 | O1 设备（旧代） | 小米 O1 SoC 的 `dijun` / `jinghu` / `violin`（OS4.0.0.x）：三台内置**同一颗** 6.18.21 内核（42,936,832 B，`sha256 0d9917ca…`，`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，`selinux_state 0xffffffc082958630`）；`jinghu` 社区实测一次（issue #2，2026-11-07，v3.3.5 时代），`dijun`/`violin` 未测试，维护者未独立复验 |
-| O1 设备（新代） | 同三代号的 **OS4.0.5.0 / 4.0.6.0** OTA：内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（42,940,928 B，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）；2026-11-14 静态分析，2026-11-15 在 `jinghu` / OS4.0.5.0 上 v3.3.7.2 影子模式**社区实测一次成功**（SELinux Enforcing、KernelSU 管理器 LKM 工作中；维护者未独立复验；旧代影子模式与 `dijun` / `violin` 未测试）。v3.3.5 在这代 OTA 上会失败（强制旧 `selinux_state` 常量），v3.3.6 已改为按内核 release 选择两代常量 |
+| O1 设备（新代） | 同三代号的 **OS4.0.5.0 / 4.0.6.0** OTA：内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（42,940,928 B，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）；2026-11-14 静态分析，2026-11-15 在 `jinghu` / OS4.0.5.0 上 v3.3.7.2 影子模式**社区实测一次成功**（SELinux Enforcing、KernelSU 管理器 LKM 工作中；维护者未独立复验；v3.3.7.3 的 O1 路径未变，未再次真机验证；旧代影子模式与 `dijun` / `violin` 未测试）。v3.3.5 在这代 OTA 上会失败（强制旧 `selinux_state` 常量），v3.3.6 已改为按内核 release 选择两代常量 |
 | 自定义 LKM | 可选：任意 KernelSU 系列 .ko（基础兼容性检查；未通过可退回自适应内置模块；选择会保存并在下次启动恢复，长按该行可清除）。O1 上不可用：影子模式只加载内置 tiann LKM，skip-KSU 回退则完全不加载 LKM |
-| 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU）→ rootd；O1 已分析内核上改为加载内置 tiann KernelSU LKM + `o3ksu_shadow` 影子 syscall 表（v3.3.7.2，实验性），失败或无垫片资产时回退 skip-KSU，root 仅由 `@o3p_rootd` 提供 |
+| 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova）→ rootd；O1 已分析内核上改为加载内置 tiann KernelSU LKM + `o3ksu_shadow` 影子 syscall 表（v3.3.7.2 起，v3.3.7.3 保持，实验性），失败或无垫片资产时回退 skip-KSU，root 仅由 `@o3p_rootd` 提供 |
 | 持久化 | 无（仅当前 boot） |
 | 已验证设备 | 小米 Pad 9 Pro Max `yingtian`，HyperOS `OS4.0.16.0.XBMCNXM` |
 | 第二设备 | `lhasa`（Xiaomi 18 Fold，`OS4.0.26.0.XPNCNXM`）：其 boot 内核与 yingtian **逐位相同**（`sha256 cde87cd7…`），因此同一载荷适用；未实机测试 |
@@ -61,8 +61,9 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
    （回退：248 符号并集重链接 + 当前 KASLR slide），**默认不打 init 补丁**——
    `policycap` 干净，所以 KSU 自己的 `setenforce(1)` 无害、设备停在 Enforcing。
    然后 `insmod` 并留下一个 `rootd` 守护进程（抽象 socket `@o3p_rootd`，
-   peer-uid 0/2000）。上游 KernelSU、KernelSU-Next、SukiSU 三种 LKM 都可加载
-   （旧行为：`O3P_CODEPATCH=1` 才会去改 `setenforce` 立即数）。v3.1 起也可以在 App
+   peer-uid 0/2000）。上游 KernelSU、KernelSU-Next、SukiSU Ultra、SukiSU Nova
+   四种 LKM 都可加载（v3.3.7.3 起同时内置 Nova 与旧 Ultra，按管理器自动选择）。
+   旧行为：`O3P_CODEPATCH=1` 才会去改 `setenforce` 立即数。v3.1 起也可以在 App
    里自选 `.ko`（基础 ELF/.modinfo 兼容性检查；被拒绝或加载失败时自动退回内置 LKM）。v3.1.1 起选择会持久化到
    `files/custom-ko.ko` + `custom-ko.meta`，启动时恢复；失效文件会被丢弃，长按
    模块行可清除。v3.2 起 LogBox 可选中，并有 **复制** 链接复制全部日志；只有
@@ -87,16 +88,16 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 1. 设备上：开启开发者选项 → 无线调试（或 ADB）。安装 **Shizuku** / ShizukuX，
    并以 **shell 模式** 启动：`shizuku_plus_server` 必须是 `uid=2000`、
    `u:r:shell:s0`。
-2. 安装 `release/o3root2-v3.3.7.2.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
+2. 安装 `release/o3root2-v3.3.7.3.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
 3. 打开 **O3 Root**，授予 Shizuku 权限，点 **Continue to UID 0**。日志会显示
    `★ UIDNOW uid=0`、`★ KSU_MODULE LIVE`，随后 KernelSU 管理器自动打开
    （O1 已分析内核上还会出现 `KSU_TP_NOP`、`O3SHADOW_PREP`、`O3SHADOW_SYM`、
    `O3SHADOW_LOAD rc=0`，见下文；回退路径不加载 KernelSU）。
 
 O1 设备（`dijun` / `jinghu` / `violin`）测试：直接用正式版
-[`release/o3root2-v3.3.7.2.apk`](release/o3root2-v3.3.7.2.apk)，并按
+[`release/o3root2-v3.3.7.3.apk`](release/o3root2-v3.3.7.3.apk)，并按
 [docs/TESTING_O1.zh-CN.md](docs/TESTING_O1.zh-CN.md) 操作。O1 有两代内核，
-v3.3.7.2 都支持：
+v3.3.7.3 都支持（O1 路径与 v3.3.7.2 相同）：
 
 - **旧代 OS4.0.0.x**（`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
   `sha256 0d9917ca…`，`selinux_state 0xffffffc082958630`）：`jinghu` / OS4.0.0.16
@@ -111,7 +112,8 @@ v3.3.7.2 都支持：
   OTA 上会失败：它强制使用旧 `selinux_state` 常量，那个地址落在
   `selinux_avc` 内部而不是清 enforcing；v3.3.6 起按内核 release 字符串选择常量。
 
-在两代**已分析**内核上，v3.3.7.2 App 会自动启用 **O1 影子模式**：需要先安装
+在两代**已分析**内核上，v3.3.7.2 起 App 会自动启用 **O1 影子模式**（v3.3.7.3
+保持）：需要先安装
 tiann KernelSU 管理器（缺失时用内置 APK 代装），随后加载内置 tiann LKM 与
 `o3ksu_shadow` 垫片。载荷在 `insmod` 前把该 LKM 的 `sys_enter` tracepoint 注册
 调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）；垫片把 `invoke_syscall` 重定向到模块内的影子 syscall 表，再以
@@ -141,7 +143,7 @@ SELINUX_RESTORE rc=0 enforce=1
 提供，终态 SELinux **Permissive**，用日志里的 `ROOTD_OUT` 或 `adb` 验证。
 
 **影子模式已有一次社区实测成功**：2026-11-15，`jinghu` / OS4.0.5.0，App
-v3.3.7.2，SELinux 终态 Enforcing，KernelSU 管理器显示 LKM 工作中（证据见
+v3.3.7.2（v3.3.7.3 的 O1 代码未变，未再次真机验证），SELinux 终态 Enforcing，KernelSU 管理器显示 LKM 工作中（证据见
 [`docs/evidence/o1-shadow-success-2026-11-15/`](docs/evidence/o1-shadow-success-2026-11-15/README.md)）。
 但这只是**一次**报告、维护者**未独立复验**：没有重启后复测、没有管理器授权 /
 `su` / 模块安装测试、也没有第二次冷启动；旧代 OS4.0.0.x 的影子模式和
@@ -191,7 +193,7 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   垫片就绪后显式恢复，`SELINUX_RESTORE rc=0 enforce=1`）；skip-KSU 回退路径则按设计停
   **Permissive**：stage 0 清掉 `enforcing`，没有 KernelSU 去重新开启，
   `policycap` 不变，重启可干净恢复 Enforcing。
-- **O1 与 KernelSU**：v3.3.7.2 在两代已分析 O1 内核上通过**影子 syscall 表**加载
+- **O1 与 KernelSU**：v3.3.7.2 起（v3.3.7.3 保持）在两代已分析 O1 内核上通过**影子 syscall 表**加载
   内置 tiann KernelSU LKM（实验性；2026-11-15 在 `jinghu` / OS4.0.5.0 上**社区
   实测一次成功**，维护者未独立复验）；其他 O1
   构建、垫片资产缺失或安装失败时会回退旧的 skip-KSU 路径——该路径不加载 LKM
@@ -201,12 +203,21 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   复验，且只验证了 skip-KSU rootd 路径），新代（4.0.5.0 / 4.0.6.0）影子模式
   2026-11-15 有一次社区实测成功（维护者未独立复验；无重启后复测、无管理器
   授权/`su`/模块安装测试、无第二次冷启动）。v3.3.5 及更早版本在新代 OTA 上会因旧
-  `selinux_state` 常量而失败，请用 v3.3.7.2。
+  `selinux_state` 常量而失败，请用 v3.3.7.3。
 - **旧 policycap 副作用**：仅 `O3P_SELDIRTY=1` 时存在。该路径仍写旧的脏值，任何
   `setenforce 1` 都会让 Wi-Fi TX 卡住，直到 `setenforce 0` 或重启；v3 默认不碰
   `policycap`、也不再带恢复 UI（v1.8–v2.1 有守护与一键恢复）。
 - **KernelSU LKM ABI**：上游模块是为 `6.18.32-4k` 构建的；这里为 `6.18.21`
   内核重链接，因此会污染内核（taint）。不要把它当生产级 root 方案。
+- **SukiSU 管理器与 LKM 的 UAPI 兼容**：SukiSU 在 v3.0.0 更名为 SukiSU-Nova，
+  管理器包名从 `com.sukisu.ultra` 改为 `com.sukisu.nova`，内核 UAPI 升到 6；
+  因此**新 Nova 管理器与旧 Ultra LKM 互不兼容**（反之亦然），必须配对使用。
+  v3.3.7.3 同时内置 Nova LKM（tag 4）与旧 Ultra LKM（tag 3，冻结保留），按已装
+  管理器自动选择，两者同时安装时优先 Nova（可用 `O3P_KSU_FORK=sukisu` 强制旧
+  Ultra、`sukisu-nova` / `nova` 强制 Nova）。Nova LKM 只做了静态兼容性检查
+  （259 个未定义符号在三个 6.18.21 内核符号表中均存在、`missing=0`；vermagic
+  flags 与 6.18.32 一致），**未做真机验证**；spoofed / 随机包名管理器无法自动
+  识别，需环境变量覆盖。
 - **绑定 profile**：偏移/地址是按这个确切内核编译的。换内核构建需要新的
   profile（见 `docs/ARCHITECTURE.md` 的移植章节）。O1 profile 是唯一受控例外：
   载荷同时携带两代 O1 的 `selinux_state` 常量，按内核 release 字符串选择

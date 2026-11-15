@@ -8,17 +8,18 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-11-14)
+## Current publication state (2026-11-16)
 
-- `main` head: the v3.3.7.2 release commit (`git log -1`); tag `v3.3.7.2` → that
-  commit. Tags `v3.3.6` (previous stable), `v3.3.5`, `v3.3`, `v3.2`,
-  `v3.2.1-console`, `v3.3.5-o1-test` and `v3.3.4-o1-test` (experimental O1)
-  point at their own commits; earlier tags `v3.1.1` (`93618ac`) and `v3.1`
-  (`db24088`) stay where they are.
-- Releases: **v3.3.7.2** is marked **Latest** with `o3root2-v3.3.7.2.apk`
-  (14,255,700 B, sha256 `4ec15644…`) and `SHA256SUMS.txt`; it adds the O1
-  KernelSU shadow syscall table (community-tested once, see below). **v3.3.6**
-  (14,243,344 B, sha256 `c53bc16b…`) is the previous stable release (O1 dual
+- `main` head: the v3.3.7.3 release commit (`git log -1`); tag `v3.3.7.3` → that
+  commit. Tags `v3.3.7.2` (previous stable; its APK was withdrawn from the tree),
+  `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2`, `v3.2.1-console`, `v3.3.5-o1-test` and
+  `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
+  `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
+- Releases: **v3.3.7.3** is marked **Latest** with `o3root2-v3.3.7.3.apk`
+  (14,407,252 B, sha256 `069c6d9f…`) and `SHA256SUMS.txt`; it expands the
+  bundled KernelSU LKM set to four forks (adding SukiSU-Nova v3.0.0, tag 4) and
+  selects the LKM by installed manager package. **v3.3.6** (14,243,344 B,
+  sha256 `c53bc16b…`) is the previous stable release still shipped (O1 dual
   `selinux_state` constants), with **v3.3.5** (14,243,344 B, sha256
   `28dd6652…`), **v3.3** (14,243,344 B, sha256 `c98a9ced…`) and **v3.2**
   (14,239,248 B, sha256 `64bbc654…`) before it; **v3.2.1-console** is a
@@ -28,26 +29,37 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   `release/test/o3root2-v3.3.5-o1-test.apk` (14,247,440 B, sha256
   `405158cc…`) and `release/test/SHA256SUMS.txt`, superseding
   **v3.3.4-o1-test** (14,247,440 B, sha256 `1a298929…`), which stays as
-  history; `v3.1` (notes only) and `v3.1.1` remain as history.
+  history; `v3.1` (notes only) and `v3.1.1` remain as history. The v3.3.7.2
+  APK was withdrawn from `release/` and `SHA256SUMS.txt` when v3.3.7.3 shipped —
+  do not re-upload it as Latest.
 - v3.3.5-o1-test is no longer the O1 testers' build: it embeds only the
   **legacy** O1 `selinux_state` constant and fails on OS4.0.5.0 / OS4.0.6.0.
-  O1 testers should run the **v3.3.7.2 stable APK**, which carries both O1
-  constants and the shadow mode for the two analysed kernels. The shadow
-  staging build `3.3.6-o1-shadow-test` (versionCode 27) existed only on the
-  unreleased `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is
-  not a separate publication.
+  O1 testers should run the **v3.3.7.3 stable APK**, which carries both O1
+  constants and the shadow mode for the two analysed kernels (the shadow path
+  itself is unchanged since v3.3.7.2). The shadow staging build
+  `3.3.6-o1-shadow-test` (versionCode 27) existed only on the unreleased
+  `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is not a
+  separate publication.
 - The v3.1.1 APK moved out of the tree (it stays in git history at tag
   `v3.1.1`); v3.0 and v2.1 keep their APKs attached to their releases.
-- `scripts/verify.sh` covers the v3.3.7.2 tree; with `VERIFY_BETA=1` it also
-  builds and checks a test variant (`3.3.7.2-o1-test`, versionCode 32, not
+- `scripts/verify.sh` covers the v3.3.7.3 tree; with `VERIFY_BETA=1` it also
+  builds and checks a test variant (`3.3.7.3-o1-test`, versionCode 33, not
   published).
-- The O1 shadow path is **community-tested once** (`jinghu` / OS4.0.5.0,
-  2026-11-15, v3.3.7.2: SELinux Enforcing, KernelSU manager shows the LKM
-  working; evidence in `docs/evidence/o1-shadow-success-2026-11-15/`). The
-  maintainer has not independently repeated it, and `dijun`/`violin`, the legacy
-  generation and reboot/stability are untested — never claim it is
-  maintainer-verified. The other O1 hardware evidence is the legacy rootd-only
-  community report (`TESTING_O1.md`).
+- The four-LKM change is **not hardware-tested**: the SukiSU-Nova LKM (259
+  undefined symbols) was checked only statically against the three 6.18.21
+  kernel symbol tables (all symbols present, `missing=0`; vermagic flags match
+  6.18.32); no manager pairing, load or module-install run has been done. The
+  Nova manager requires kernel UAPI 6, so it is incompatible with the legacy
+  SukiSU-Ultra LKM (UAPI 5) and vice versa — keep each LKM paired with its own
+  manager generation.
+- The O1 shadow path keeps its status: **community-tested once** (`jinghu` /
+  OS4.0.5.0, 2026-11-15, v3.3.7.2: SELinux Enforcing, KernelSU manager shows
+  the LKM working; evidence in
+  `docs/evidence/o1-shadow-success-2026-11-15/`). The maintainer has not
+  independently repeated it, and `dijun`/`violin`, the legacy generation and
+  reboot/stability are untested — never claim it is maintainer-verified. The
+  other O1 hardware evidence is the legacy rootd-only community report
+  (`TESTING_O1.md`).
 
 ## 1. Create an empty repository
 
@@ -76,7 +88,7 @@ publishing target.
 
 ## 2. Publish the release
 
-The built APKs are committed at `release/o3root2-v3.3.7.2.apk`,
+The built APKs are committed at `release/o3root2-v3.3.7.3.apk`,
 `release/o3root2-v3.3.6.apk`, `release/o3root2-v3.3.5.apk`,
 `release/o3root2-v3.3.apk`, `release/beta/o3root2-v3.2.1-console.apk` and
 `release/test/o3root2-v3.3.5-o1-test.apk` (the previous
@@ -84,8 +96,8 @@ The built APKs are committed at `release/o3root2-v3.3.7.2.apk`,
 own `SHA256SUMS.txt`. Tag and push first:
 
 ```bash
-git tag -a v3.3.7.2 -m "v3.3.7.2: O1 KernelSU shadow syscall table"
-git push origin main v3.3.7.2
+git tag -a v3.3.7.3 -m "v3.3.7.3: SukiSU-Nova LKM (four-fork set)"
+git push origin main v3.3.7.3
 ```
 
 Earlier tags (`v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
@@ -95,25 +107,25 @@ stay where they are. Create the new release in the web UI, or with `glab`
 and the channel flag marks it Latest/pre-release:
 
 ```bash
-glab release create v3.3.7.2 --name "O3 Root v3.3.7.2" --notes-file notes.md \
-  release/o3root2-v3.3.7.2.apk release/SHA256SUMS.txt
-# GitHub equivalent: gh release create v3.3.7.2 --title "O3 Root v3.3.7.2" \
+glab release create v3.3.7.3 --name "O3 Root v3.3.7.3" --notes-file notes.md \
+  release/o3root2-v3.3.7.3.apk release/SHA256SUMS.txt
+# GitHub equivalent: gh release create v3.3.7.3 --title "O3 Root v3.3.7.3" \
 #   --notes-file notes.md --verify-tag --latest \
-#   release/o3root2-v3.3.7.2.apk release/SHA256SUMS.txt
+#   release/o3root2-v3.3.7.3.apk release/SHA256SUMS.txt
 ```
 
 The historical `v3.3.5-o1-test` pre-release and its files under `release/test/`
 stay as they are; do not re-upload it as Latest, and do not publish the
-verify-only `3.3.7.2-o1-test` test build.
+verify-only `3.3.7.3-o1-test` test build.
 
 The test APKs have versionCode 18 (console) and 26 (O1 test), and the merged
-shadow staging build had 27; all are **below** the published stable v3.3.7.2
-(31), so they do not install over a v3.3.7.2 install as a normal upgrade
-(`adb install -r` fails with `INSTALL_FAILED_VERSION_DOWNGRADE`). The
-verify-only `3.3.7.2-o1-test` variant (code 32) does install over v3.3.7.2, but
-uninstall it before returning to the release build. Uninstall the stable build
-first for the older variants, or wait for the next test variant built by
-`VERIFY_BETA=1` (not published). Keeping the committed copies makes
+shadow staging build had 27; the withdrawn v3.3.7.2 was 31; all are **below**
+the published stable v3.3.7.3 (32), so they do not install over a v3.3.7.3
+install as a normal upgrade (`adb install -r` fails with
+`INSTALL_FAILED_VERSION_DOWNGRADE`). The verify-only `3.3.7.3-o1-test` variant
+(code 33) does install over v3.3.7.3, but uninstall it before returning to the
+release build. Uninstall the stable build first for the older variants, or wait
+for the next test variant built by `VERIFY_BETA=1` (not published). Keeping the committed copies makes
 `scripts/verify.sh` reproducible; if you prefer Releases-only, delete the
 `release/**/*.apk` files from git and relax that check first. Older releases:
 `v3.1.1`, `v3.0` and `v2.1` have their APKs attached; `v3.1` has notes only.
@@ -152,16 +164,20 @@ Use it only on devices you own. The CVE is public; the README and
    历史 GitHub 链接仅作存档，不要当作发布目标。镜像说明见 `docs/MIRRORS.md`。
 2. 在目标平台建**空**仓库 `o3root`（不要初始化 README）：
    `git remote add origin <url>` → `git push -u origin main`。
-3. `git tag v3.3.7.2 && git push origin v3.3.7.2`；在 Releases 上传
-   `release/o3root2-v3.3.7.2.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
-   v3.3.7.2 新增 O1 KernelSU 影子 syscall 表（社区在 `jinghu` / OS4.0.5.0
-   实测一次，2026-11-15：SELinux Enforcing、管理器显示 LKM 工作；维护者未复验）；
-   上一稳定版 v3.3.6 保留为历史发行。历史预发布 `v3.3.5-o1-test` 保持原样：
-   它只带旧版 O1 `selinux_state` 常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。
-   不要发布 `3.3.7.2-o1-test` 验证构建。
-4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）低于正式版 31，
-   不能直接 `adb install -r` 覆盖升级；验证用 `3.3.7.2-o1-test`（code 32）可升
-   级安装，但回到正式版前需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
+3. `git tag v3.3.7.3 && git push origin v3.3.7.3`；在 Releases 上传
+   `release/o3root2-v3.3.7.3.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
+   v3.3.7.3 在 v3.3.7.2 的 O1 KernelSU 影子 syscall 表之上，把内置 LKM 扩为
+   **四家**（新增 SukiSU-Nova v3.0.0，管理器包名 `com.sukisu.nova`、内核 UAPI 6；
+   旧的 SukiSU-Ultra 仅作兼容保留）。Nova LKM 仅做静态核对、未上真机；
+   O1 行为不变（影子模式仍只配 tiann，rootd 仍是回退）。影子模式社区实测一次
+   （`jinghu` / OS4.0.5.0，2026-11-15：SELinux Enforcing、管理器显示 LKM 工作；
+   维护者未复验）；上一稳定版 v3.3.6 保留为历史发行。历史预发布
+   `v3.3.5-o1-test` 保持原样：它只带旧版 O1 `selinux_state` 常量，在
+   OS4.0.5.0 / 4.0.6.0 上会失败。不要发布 `3.3.7.3-o1-test` 验证构建。
+4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）、已撤下的
+   v3.3.7.2 为 31，均低于正式版 32，不能直接 `adb install -r` 覆盖升级；
+   验证用 `3.3.7.3-o1-test`（code 33）可升级安装，但回到正式版前需先卸载。
+   它由 `VERIFY_BETA=1` 构建、未发布。
 5. 许可证：本项目 MIT；内置 LKM/管理器为 GPL-3.0（`NOTICE.md` 已列上游源码
    链接）；影子表 shim 为原创 GPL-2.0；Shizuku 库 Apache-2.0。
    不要删除这些声明。

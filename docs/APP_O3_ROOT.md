@@ -7,12 +7,17 @@
 
 ## 产物（v1.8，历史）
 
-> 当前发布件是 **v3.3.7.2**（稳定版，2026-11-14）：`release/o3root2-v3.3.7.2.apk`
-> （14,255,700 B，sha256
+> 当前发布件是 **v3.3.7.3**（稳定版，2026-11-16）：`release/o3root2-v3.3.7.3.apk`
+> （14,407,252 B，sha256
+> `069c6d9ff95122fc2202c7983c0bc2950156aa672912d744fa2430fa14e19a51`，
+> versionCode 32）；它把内置 LKM 从三种扩到四种（新增 SukiSU-Nova v3.0.0，
+> tag 4），O1 影子模式与利用链未变。**2026-11-15 社区在 `jinghu` /
+> OS4.0.5.0 上影子模式实测一次成功**（SELinux 最终 Enforcing、KernelSU 管理器
+> 显示 LKM 工作中；维护者未独立复验，证据见
+> `evidence/o1-shadow-success-2026-11-15/`）。上一稳定版
+> **v3.3.7.2**（14,255,700 B，sha256
 > `4ec1564431832e0e866e1b2a6a1bd4a64a03027e8624ad3289752612581912a5`，
-> versionCode 31）；**2026-11-15 社区在 `jinghu` / OS4.0.5.0 上影子模式实测一次
-> 成功**（SELinux 最终 Enforcing、KernelSU 管理器显示 LKM 工作中；维护者未独立
-> 复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）。上一稳定版
+> versionCode 31）已被取代，APK 已从 `release/` 移除；再上一版
 > **v3.3.6**：`release/o3root2-v3.3.6.apk`
 > （14,243,344 B，sha256
 > `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
@@ -25,10 +30,10 @@
 > （14,247,440 B，sha256
 > `405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`，
 > versionCode 26）是**历史构建**：它只带旧代 O1 常量、没有影子模式，在新 OTA
->（OS4.0.5.0 / OS4.0.6.0）上会失败，O1 请改用 v3.3.7.2。上一 O1 测试
+>（OS4.0.5.0 / OS4.0.6.0）上会失败，O1 请改用 v3.3.7.3。上一 O1 测试
 > `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）与
 > 上一测试构建 `release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256
-> `9cba365a…`）也保留作历史。v3.3.7.2 与 v3.3.6 的开发记录见文末。下表的
+> `9cba365a…`）也保留作历史。v3.3.7.3、v3.3.7.2 与 v3.3.6 的开发记录见文末。下表的
 > 13,973,008 B/`0d7c5ea8…` 仅指 v1.8 的 APK，保留作历史记录。
 
 | 文件 | 大小 | sha256 |
@@ -936,3 +941,46 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   复验；宽松门禁未复核。后续优先记录 `SELINUX_PROFILE` / `KSU_TP_NOP` /
   `KSU_SE_NOP` / `O3SHADOW_*` / `SELINUX_RESTORE` / 管理器状态 / `getenforce`，
   以及回退时的 `SELWRITE`/`UIDNOW`/rootd 日志。
+
+## v3.3.7.3（2026-11-16）—— 内置 LKM 扩为四种：SukiSU Nova
+
+背景：SukiSU 上游已更名为 **SukiSU-Nova / SukiSU-Nova**，v3.0.0（2026-11-15）
+发布后管理器包名从 `com.sukisu.ultra` 改为 `com.sukisu.nova`（管理器 versionCode
+30000），内核 UAPI 升到版本 6（`KERNEL_SU_UAPI_VERSION = 6`）。Nova 管理器只有在
+`kernelUAPIVersion == managerUAPIVersion` 时才开放完整功能与模块安装，因此旧
+Ultra LKM（UAPI 5）与新 Nova 管理器互不兼容，反之亦然。为了两边都可用，APK 把
+内置 LKM 从三种扩到四种，而不是替换旧 Ultra。
+
+容器与选择（`payload/mk_payload.py` 的 `LKM_SET` + `payload/o3p.c`）：
+- tag 1 tiann KernelSU v3.3.1，375,328 B；tag 2 KernelSU-Next v3.4.2，473,552 B；
+  tag 3 旧 SukiSU-Ultra v4.2.1-r2，569,752 B（旧管理器专用、冻结保留）；
+  tag 4 **SukiSU-Nova v3.0.0**，619,984 B，sha256
+  `823a82a7a40c46ef3ff19fa3ec58356af794a149399cece09c93ab0ae97d48a2`
+  （文件 `payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`）。
+- 载荷扫描 `/data/app` 的顺序改为 tiann → KernelSU-Next → `com.sukisu.nova` →
+  `com.sukisu.ultra`（两个 SukiSU 管理器同时安装时优先 Nova）；`O3P_KSU_FORK`
+  新增 `sukisu-nova` / `nova` 取值，`sukisu` 仍指旧 Ultra LKM；App 的
+  `detectManager()` / `StateProbe` / 管理器安装流程也识别 `com.sukisu.nova`。
+- Nova LKM 的验证只有**静态兼容性检查**：259 个未定义符号在三个 6.18.21 内核
+  符号表中全部存在（`missing=0`），vermagic flags 与 6.18.32 一致；**没有在
+  真机上加载过**。`tools/check_lkm_updates.py` 改为跟踪 SukiSU-Nova 上游，旧
+  Ultra LKM 有意冻结、不再检查更新。
+
+产物与发布：
+- `release/o3root2-v3.3.7.3.apk`：14,407,252 B，sha256
+  `069c6d9ff95122fc2202c7983c0bc2950156aa672912d744fa2430fa14e19a51`，
+  versionCode 32 / versionName `3.3.7.3`（2026-11-16）。
+- payload `libo3p.so` 2,128,828 B，sha256
+  `ef58160220b194c49c2edaa858fb4a3d6b213d1a7bfb8fb8ae0a57d4663c3944`；
+  容器内 `o3p.bin` 90,104 B，sha256
+  `7cd3bb5cf9b1ce83ee53eee925197866270a166c15c42e22b1507ec42d993a0b`；
+  影子垫片 `assets/o3ksu_shadow.ko` 不变（19,288 B，sha256
+  `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`）。
+- 发布状态：v3.3.7.2 的 APK 已从 `release/` 移除，仅保留历史记录；v3.3.6 /
+  v3.3.5 / v3.3 继续作为历史版本。网盘更新包
+  `05-v3.3.7.3-更新包.zip` 13,859,559 B，sha256 `d35aeff5…`。
+- O1 行为未变：影子模式仍只在两代精确内核上启用、只支持 tiann LKM，回退路径
+  仍是 `O3P_NOKSU=1` + `@o3p_rootd`；v3.3.7.2 的 2026-11-15 影子成功记录不变。
+
+验证缺口：SukiSU-Nova LKM 未真机加载；v3.3.7.3 没有新的 O1 真机验证（O1 代码
+未改）；管理器授权、`su`、模块安装与重启后复测仍未覆盖。

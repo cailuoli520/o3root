@@ -11,9 +11,9 @@ work with rough effort estimates.
 
 | item | value |
 |---|---|
-| release | v3.3.7.2, `release/o3root2-v3.3.7.2.apk` (14,255,700 B, sha256 `4ec15644…`, versionCode 31; adds the **O1 KernelSU shadow syscall table**: on the two analysed O1 kernels the payload neutralises two CALL26 calls in the stock tiann v3.3.1 LKM — its `sys_enter` registration (`.init.text+0x420`) and KSU's own late-load `setenforce(true)` (`.init.text+0x148`) — loads the LKM, then loads `o3ksu_shadow.ko` (469-entry shadow table, `invoke_syscall` kprobe redirect, deferred `tracepoint_probe_register_prio(…, INT_MIN)`), so the real `sys_call_table` page is never written and there is no `-ENOSYS` window; a shim failure unloads KernelSU (`O3SHADOW_ROLLBACK`) and falls back to the rootd-only path. Community-tested once on `jinghu` / OS4.0.5.0 (2026-11-15: SELinux Enforcing, KernelSU manager shows the LKM working; `evidence/o1-shadow-success-2026-11-15/`); the maintainer has not repeated it, and `dijun`/`violin`, the legacy generation, reboot-retest and manager `su`/module operations remain untested. Keeps the v3.3.6 dual O1 `selinux_state` constants, the v3.3.5 rootd fallback, the two-step confirmation and the LogBox/LKM fixes; no console). Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, 14,243,344 B, sha256 `c53bc16b…`) stays available; v3.3.5 (14,243,344 B, sha256 `28dd6652…`) stays at tag `v3.3.5`; v3.3 (14,243,344 B, sha256 `c98a9ced…`) stays at tag `v3.3`, v3.2 at `v3.2` |
-| test build | v3.2.1-console, `release/beta/o3root2-v3.2.1-console.apk` (14,243,344 B, sha256 `9cba365a…`; hidden root console). The next test variant `3.3.7.2-o1-test` (versionCode 32) is built locally only by `VERIFY_BETA=1` and is not published. The O1 shadow staging build `3.3.6-o1-shadow-test` (versionCode 27) lived only on the `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is history, not a release |
-| O1 test build | v3.3.5-o1-test, `release/test/o3root2-v3.3.5-o1-test.apk` (14,247,440 B, sha256 `405158cc…`; v3.3.5 + hidden console; **historical** — it embeds only the legacy O1 `selinux_state` constant (`0xffffffc082958630`), so it fails on OS4.0.5.0 / OS4.0.6.0). The O1 tester build for v3.3.7.2 is the **stable APK** (shadow mode on the two analysed kernels, rootd fallback otherwise). The legacy rootd path is community-tested on `jinghu` (OS4.0.0.16), maintainer not independently verified; the current O1 generation and the v3.3.7.2 shadow path have one community run (2026-11-15, `jinghu` / OS4.0.5.0). Previous O1 test build v3.3.4-o1-test stays at `release/test/o3root2-v3.3.4-o1-test.apk` (14,247,440 B, sha256 `1a298929…`) |
+| release | v3.3.7.3, `release/o3root2-v3.3.7.3.apk` (14,407,252 B, sha256 `069c6d9f…`, versionCode 32; expands the bundled KernelSU LKM set to **four forks** — KernelSU v3.3.1 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3) and **SukiSU-Nova v3.0.0** (tag 4, 619,984 B, sha256 `823a82a7…`). SukiSU upstream was renamed to SukiSU-Nova; v3.0.0 (2026-11-15) moves the manager package to `com.sukisu.nova` (manager versionCode 30000) and the kernel UAPI to 6. Detection scans tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra`; with both SukiSU managers installed Nova wins (`O3P_KSU_FORK=sukisu` → legacy, `sukisu-nova`/`nova` → Nova); spoofed manager package names are not auto-detected. The Nova manager only enables full features/module install when the LKM's UAPI matches, so the legacy Ultra LKM (UAPI 5) and the Nova manager are mutually incompatible. The Nova LKM is **static compatibility only** (259 undefined symbols, all present in the three 6.18.21 kernel symbol tables with `missing=0`; vermagic flags match `6.18.32`) — **not hardware-tested**. The APK also carries the v3.3.7.2 O1 shadow syscall-table path (community-tested once on `jinghu` / OS4.0.5.0, 2026-11-15: SELinux Enforcing, manager shows the LKM working; maintainer has not repeated it; `dijun`/`violin`, the legacy generation, reboot-retest and manager `su`/module operations untested), the v3.3.6 dual O1 `selinux_state` constants, the v3.3.5 rootd fallback, the two-step confirmation and the LogBox/LKM fixes; no console). Payload `libo3p.so` 2,128,828 B sha256 `ef581602…`, `o3p.bin` 90,104 B sha256 `7cd3bb5c…`. Previous stable v3.3.7.2 (14,255,700 B, sha256 `4ec15644…`, versionCode 31) is superseded and its APK is no longer in `release/`; v3.3.6 (`release/o3root2-v3.3.6.apk`, 14,243,344 B, sha256 `c53bc16b…`) stays available; v3.3.5 (14,243,344 B, sha256 `28dd6652…`) stays at tag `v3.3.5`; v3.3 (14,243,344 B, sha256 `c98a9ced…`) stays at tag `v3.3`, v3.2 at `v3.2` |
+| test build | v3.2.1-console, `release/beta/o3root2-v3.2.1-console.apk` (14,243,344 B, sha256 `9cba365a…`; hidden root console). The next test variant `3.3.7.3-o1-test` (versionCode 33) is built locally only by `VERIFY_BETA=1` and is not published. The O1 shadow staging build `3.3.6-o1-shadow-test` (versionCode 27) lived only on the `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is history, not a release |
+| O1 test build | v3.3.5-o1-test, `release/test/o3root2-v3.3.5-o1-test.apk` (14,247,440 B, sha256 `405158cc…`; v3.3.5 + hidden console; **historical** — it embeds only the legacy O1 `selinux_state` constant (`0xffffffc082958630`), so it fails on OS4.0.5.0 / OS4.0.6.0). The O1 tester build for v3.3.7.3 is the **stable APK** (shadow mode on the two analysed kernels, rootd fallback otherwise). The legacy rootd path is community-tested on `jinghu` (OS4.0.0.16), maintainer not independently verified; the current O1 generation and the v3.3.7.3 shadow path have one community run (2026-11-15, `jinghu` / OS4.0.5.0). Previous O1 test build v3.3.4-o1-test stays at `release/test/o3root2-v3.3.4-o1-test.apk` (14,247,440 B, sha256 `1a298929…`) |
 | verified device | Xiaomi Pad 9 Pro Max `yingtian`, HyperOS `OS4.0.16.0.XBMCNXM`, kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` |
 | second target | `lhasa` (Xiaomi 18 Fold) `OS4.0.26.0.XPNCNXM` — same kernel sha256 `cde87cd7…` (boot header/ramdisk differ); **not device-tested** |
 | persistence | none (current boot only) |
@@ -22,7 +22,7 @@ work with rough effort estimates.
 Success markers in the app log (in order):
 `★ UIDNOW uid=0` → `KSU_INSMOD_OUT:[rc=0]` → `★ KSU_MODULE LIVE` →
 `✔ 全部完成，正在打开 KernelSU…` → `top -> …me.weishu.kernelsu/.ui.MainActivity`.
-On the two analysed O1 kernels v3.3.7.2 uses shadow mode:
+On the two analysed O1 kernels v3.3.7.3 uses shadow mode:
 `SELINUX_PROFILE kernel=… base=0x…959630|958630` →
 `KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
 `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → the manager opens and SELinux
@@ -213,10 +213,14 @@ research-grade improvements.
 8. **Crash forensics** (blocked): pstore/ramoops is empty and only readable
    from a kernel-domain context; our kernel-SID route is blocked (see above).
    Without a new way to read `/sys/fs/pstore`, panics cannot be captured.
-9. **LKM ABI risk** (hard): the upstream LKM was built for `6.18.32-4k`; it is
-   relinked and loaded on `6.18.21`. Building the module from KernelSU source
+9. **LKM ABI risk** (hard): the upstream LKMs were built for `6.18.32-4k`; they
+   are relinked and loaded on `6.18.21`. Building modules from KernelSU source
    against this kernel's config (or a matching GKI) would remove the ABI
-   mismatch and the "modified module" concern; needs kernel sources/config.
+   mismatch and the "modified module" concern; needs kernel sources/config. The
+   SukiSU-Nova LKM added in v3.3.7.3 is additionally a **static-check only**
+   candidate: 259 undefined symbols all resolve in the three `6.18.21` kernel
+   symbol tables (`missing=0` columns) and its vermagic flags match `6.18.32`,
+   but it has not been loaded on a device yet.
 10. **O1 hardware verification** (needs owned hardware, medium). First shadow
     success is in: 2026-11-15, `jinghu` / OS4.0.5.0 (`g284297031c53`), v3.3.7.2
     — SELinux Enforcing, KernelSU manager shows the LKM working, one community
@@ -227,7 +231,8 @@ research-grade improvements.
     generation, `dijun`/`violin`, the relaxed gate, the rootd-only path on the
     current generation, and manager `su`, KSU authorization and module install.
     The v3.3.6 dual-constant fix has not been run as its own build (v3.3.7.2
-    carries it). Record the raw log and the kernel build string; the tester is
+    carries it; v3.3.7.3 keeps O1 behaviour unchanged). Record the raw log and
+    the kernel build string; the tester is
     non-technical, so a maintainer run with full logs is the main remaining gap.
 
 ## Reproduction workflow (dev loop)
@@ -666,3 +671,45 @@ The payload can be tested standalone (root or shell): push `libo3p.so` as
   repeated it, so do not call O1 KernelSU or shadow mode verified. Design and
   cfg reference: `docs/O1_KERNELSU_SHADOW.md`; tester guide:
   `docs/TESTING_O1.md`.
+
+## v3.3.7.3 — SukiSU-Nova LKM + four-fork container (2026-11-16)
+
+The bundled KernelSU-family LKM set grows from three to **four forks**; the
+exploit, rootd and O1 behaviour are unchanged.
+
+- **Why:** SukiSU upstream (the project behind the `com.sukisu.ultra` manager)
+  renamed itself to **SukiSU-Nova** and shipped **v3.0.0** on 2026-11-15. The
+  manager package moved to `com.sukisu.nova` (manager versionCode 30000) and the
+  kernel UAPI version is now **6** (the legacy Ultra LKM is UAPI 5). The Nova
+  manager only enables full features/module installation when
+  `kernelUAPIVersion == managerUAPIVersion`, so the two SukiSU generations are
+  mutually incompatible — each LKM must be paired with its own manager.
+- **Container:** tag 1 KernelSU v3.3.1 (375,328 B), tag 2 KernelSU-Next v3.4.2
+  (473,552 B), tag 3 legacy SukiSU-Ultra v4.2.1-r2 (569,752 B, frozen for the
+  old manager) and tag 4 **SukiSU-Nova v3.0.0**
+  (`payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`, 619,984 B, sha256
+  `823a82a7a40c46ef3ff19fa3ec58356af794a149399cece09c93ab0ae97d48a2`).
+- **Detection/selection:** the app and the payload scan `/data/app` in the order
+  tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra`; when both
+  SukiSU managers are installed Nova wins. `O3P_KSU_FORK=sukisu` selects the
+  legacy Ultra LKM, `sukisu-nova`/`nova` the Nova one; spoofed or non-standard
+  manager package names are not auto-detected. The app's manager detection and
+  state probe also recognise `com.sukisu.nova`. `tools/check_lkm_updates.py`
+  now tracks the SukiSU-Nova upstream; the legacy Ultra LKM is intentionally
+  frozen.
+- **Verification:** the Nova LKM has 259 undefined symbols, all present in all
+  three `6.18.21` kernel symbol tables (`missing=0`), and its vermagic flags
+  match `6.18.32` — a **static compatibility check only**; it has **not** been
+  loaded on hardware, and no manager-pairing / module-install run has been done.
+- **O1 unchanged:** shadow mode remains tiann-only and the regular O1 profile
+  still uses the rootd fallback.
+- **Artifacts:** stable `release/o3root2-v3.3.7.3.apk` 14,407,252 B, sha256
+  `069c6d9ff95122fc2202c7983c0bc2950156aa672912d744fa2430fa14e19a51`,
+  versionCode 32, tag `v3.3.7.3` (Latest); payload `libo3p.so` 2,128,828 B
+  sha256 `ef581602…`, `o3p.bin` 90,104 B sha256 `7cd3bb5c…`; the shadow shim is
+  unchanged (19,288 B, sha256 `1acab527…`). The v3.3.7.2 APK was withdrawn from
+  `release/`; `release/SHA256SUMS.txt` lists v3.3.7.3, v3.3.6, v3.3.5 and v3.3.
+  The verify-only variant `3.3.7.3-o1-test` (versionCode 33) is built locally by
+  `VERIFY_BETA=1` and never published.
+- **Unchanged:** the exploit logic, the yingtian/lhasa profile, the O1 dual
+  `selinux_state` constants + gate, the O1 shadow path, and the rootd protocol.

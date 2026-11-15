@@ -324,7 +324,7 @@ public class Main extends Activity implements PayloadSink {
         koRow.setOrientation(LinearLayout.HORIZONTAL);
         koRow.setGravity(Gravity.CENTER_VERTICAL);
         koRow.setPadding(0, dp(10), 0, 0);
-        koView = text("内核模块: 自适应（内置 KSU / Next / SukiSU）", 11, MUTED, false);
+        koView = text("内核模块: 自适应（内置 KSU / Next / SukiSU（Ultra / Nova））", 11, MUTED, false);
         koRow.addView(koView, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         koPickView = text("选择 .ko", 11, ACCENT, false);
@@ -718,9 +718,10 @@ public class Main extends Activity implements PayloadSink {
 
     private String detectManager() {
         try {
-            String[] forks = {"tiann", "next", "sukisu"};
-            String[] pkgs = {"me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.ultra"};
-            for (int i = 0; i < 3; i++) {
+            String[] forks = {"tiann", "next", "sukisu-nova", "sukisu"};
+            String[] pkgs = {"me.weishu.kernelsu", "com.rifsxd.ksunext",
+                    "com.sukisu.nova", "com.sukisu.ultra"};
+            for (int i = 0; i < 4; i++) {
                 try {
                     getPackageManager().getPackageInfo(pkgs[i], 0);
                     return forks[i];
@@ -742,6 +743,8 @@ public class Main extends Activity implements PayloadSink {
             mgrPkg = "me.weishu.kernelsu";
         } else if (fork.equals("next")) {
             mgrPkg = "com.rifsxd.ksunext";
+        } else if (fork.equals("sukisu-nova")) {
+            mgrPkg = "com.sukisu.nova";
         } else {
             mgrPkg = "com.sukisu.ultra";
         }
@@ -804,7 +807,8 @@ public class Main extends Activity implements PayloadSink {
         String fork = null;
         for (int i = 2; i < parts.length; i++) {
             String f = parts[i].trim();
-            if (f.equals("tiann") || f.equals("next") || f.equals("sukisu")) {
+            if (f.equals("tiann") || f.equals("next") || f.equals("sukisu")
+                    || f.equals("sukisu-nova")) {
                 fork = f;
                 break;
             }
@@ -1420,7 +1424,7 @@ public class Main extends Activity implements PayloadSink {
             new AlertDialog.Builder(this)
                     .setTitle("自定义 .ko 兼容性验证未通过")
                     .setMessage(customKoCheck.reason
-                            + "。退回自适应将使用内置的 KernelSU / KernelSU-Next / SukiSU 模块（推荐）。")
+                            + "。退回自适应将使用内置的 KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova 模块（推荐）。")
                     .setPositiveButton("退回自适应", new KoChoice(this, KoChoice.FALLBACK))
                     .setNeutralButton("仍然尝试", new KoChoice(this, KoChoice.FORCE))
                     .setNegativeButton("取消", new KoChoice(this, KoChoice.CANCEL))
@@ -1610,7 +1614,7 @@ public class Main extends Activity implements PayloadSink {
             return;
         }
         if (customKoBytes == null || customKoCheck == null) {
-            koView.setText("内核模块: 自适应（内置 KSU / Next / SukiSU）");
+            koView.setText("内核模块: 自适应（内置 KSU / Next / SukiSU（Ultra / Nova））");
             koView.setTextColor(MUTED);
             return;
         }

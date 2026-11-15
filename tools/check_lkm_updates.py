@@ -21,8 +21,11 @@ LKMS = [
      "tiann/KernelSU", "lkm-aarch64-android17-6.18_kernelsu.ko"),
     ("next", "payload/lkm/aarch64-next-android17-6.18_kernelsu.ko",
      "KernelSU-Next/KernelSU-Next", "aarch64_android17-6.18_kernelsu.ko"),
-    ("sukisu", "payload/lkm/sukisu-aarch64-android17-6.18.ko",
-     "SukiSU-Ultra/SukiSU-Ultra", "lkm-aarch64-android17-6.18_kernelsu.ko"),
+    # SukiSU Ultra was renamed to SukiSU Nova in v3.0.0 (new manager package
+    # com.sukisu.nova, UAPI 6).  The legacy Ultra LKM stays frozen in payload/lkm
+    # for the old manager and is intentionally not checked here.
+    ("sukisu-nova", "payload/lkm/sukisu-nova-aarch64-android17-6.18.ko",
+     "SukiSU-Nova/SukiSU-Nova", "lkm-aarch64-android17-6.18_kernelsu.ko"),
 ]
 
 

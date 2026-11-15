@@ -13,16 +13,20 @@ shell-domain process.
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
 # -> build/o3p.bin      (payload executable)
-# -> build/libo3p.so    (payload + three KernelSU-family LKMs + table/trailer)
+# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer)
 ```
 
-`mk_payload.py` writes a v2 container: the payload, the three LKMs (KernelSU
-v3.3.1, KernelSU-Next v3.4.2, SukiSU v4.2.1-r2), a 24-byte-per-entry tag table
-and a `O3KSKM02` + `u32 count` trailer. The payload reads the trailer from
-`/proc/self/exe`, detects the installed manager (or honours `O3P_KSU_FORK`),
-slices out the matching LKM and loads it; the same file can still be executed
-directly (`./libo3p.so`). The legacy single-LKM `O3KSKO01` layout remains
-readable.
+`mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.1
+(tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3)
+and **SukiSU-Nova v3.0.0** (tag 4, 619,984 B) — a 24-byte-per-entry tag table
+and a `O3KSKM02` + `u32 count` trailer. SukiSU upstream renamed itself to
+SukiSU-Nova; the Nova manager is `com.sukisu.nova` (UAPI 6) and is incompatible
+with the legacy Ultra LKM (UAPI 5), so each tag must be paired with the matching
+manager generation. The payload reads the trailer from `/proc/self/exe`,
+detects the installed manager in the order tiann → KernelSU-Next →
+`com.sukisu.nova` → `com.sukisu.ultra` (or honours `O3P_KSU_FORK`), slices out
+the matching LKM and loads it; the same file can still be executed directly
+(`./libo3p.so`). The legacy single-LKM `O3KSKO01` layout remains readable.
 
 ## What the payload does
 
@@ -47,9 +51,12 @@ readable.
    original SELinux blob pointer.
 6. **KernelSU LKM (adaptive)**: before loading, the payload scans `/data/app`
    for the installed manager — `me.weishu.kernelsu` (KernelSU, tag 1),
-   `com.rifsxd.ksunext` (KernelSU-Next, tag 2) or `com.sukisu.ultra`
-   (SukiSU-Ultra, tag 3) — and picks that LKM from the embedded blob
-   (`O3P_KSU_FORK` overrides). It then resolves the LKM's undefined symbols at
+   `com.rifsxd.ksunext` (KernelSU-Next, tag 2), `com.sukisu.nova`
+   (SukiSU-Nova, tag 4) or `com.sukisu.ultra` (legacy SukiSU-Ultra, tag 3) —
+   and picks that LKM from the embedded blob (`O3P_KSU_FORK` overrides). If
+   both SukiSU managers are installed Nova wins; the legacy Ultra and Nova
+   managers/LKMs use different kernel UAPI versions (5 vs 6) and cannot be
+   mixed. It then resolves the LKM's undefined symbols at
    runtime via `/proc/kallsyms` (temporarily lowering `kptr_restrict`, then
    restoring it); `O3P_RELINK_ONLY=1` falls back to the 248-symbol union +
    address+slide. With the v3 default the module is loaded **unmodified** (no
@@ -81,7 +88,7 @@ unset.
 | `O3P_SHADOW_KO` | path | shadow shim module path (default `/data/local/tmp/o3ksu_shadow.ko`; the app stages it from its assets). |
 | `O3P_O1_SHADOW_UID` | uid | KernelSU manager uid (auto-detected from known manager dirs; the app passes it too). |
 | `O3P_RELINK_ONLY` | `1` | bypass `/proc/kallsyms`; relink with the embedded 248-symbol table + slide. |
-| `O3P_KSU_FORK` | `tiann` / `next` / `sukisu` | force one embedded LKM instead of manager-based selection. |
+| `O3P_KSU_FORK` | `tiann` / `next` / `sukisu` / `sukisu-nova`\|`nova` | force one embedded LKM instead of manager-based selection (`sukisu` = legacy Ultra, `sukisu-nova`/`nova` = SukiSU-Nova). |
 | `O3P_CUSTOM_KO` | path | load this user-supplied `.ko` instead of the embedded blob (v3.1). The payload validates it first (ELF64 AArch64 `ET_REL`, `.modinfo` `name=kernelsu`, same kernel series); an unreadable/rejected file or a failed `insmod` falls back to the embedded adaptive LKM automatically. |
 | `O3P_D3` | `1` | lab demo of the three-timerqueue single reap (D); no KernelSU, shell domain only. |
 | `O3P_D3V3` | `1` | **unsafe**: single-reap cred+enforcing+no-op experiment (v3a–v3c); panics on this kernel. |
@@ -96,13 +103,14 @@ unset.
 | `ksu/ksu_symtab.h` | union of 248 KernelSU symbols (upstream forks) → vmlinux addresses; used by the relink fallback |
 | `ksu/mksymtab.py` | regenerate `ksu_symtab.h` from `vmlinux.elf` (+ env `VMLINUX`) |
 | `ksu/relink_ksu.py` | offline relinker, reference for the runtime `ksu_patch` |
-| `mk_payload.py` | pack payload + three LKMs + tag table/trailer → `libo3p.so` |
+| `mk_payload.py` | pack payload + four LKMs + tag table/trailer → `libo3p.so` |
 | `shadow/o3ksu_shadow.c` | O1 shadow syscall-table shim (GPL-2.0): copies the 469-entry `sys_call_table` into module memory, kprobes `invoke_syscall` to swap in the shadow table, and registers KernelSU's `sys_enter` handler after the table is live. |
 | `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,288 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
-| `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0) |
+| `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0; legacy/frozen, UAPI 5) |
+| `lkm/sukisu-nova-aarch64-…ko` | official SukiSU-Nova v3.0.0 LKM for `android17-6.18` (GPL-3.0, 619,984 B, sha256 `823a82a7…`, UAPI 6; static-check only) |
 | `legacy/t32.c`, `legacy/t34.c`, `legacy/mk_o3p.py` | earlier exploit revisions; `mk_o3p.py` shows how `o3p.c` was derived from `t34.c` |
 
 ## Notes
@@ -117,9 +125,13 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary changed in v3.3.7.2 (`libo3p.so` 1,508,628 B, sha256
-  `7dbef710a7e1d1d52874c07a4b1e348c00d9b8b4de22942b0d7108262a8fc16e`;
-  `o3p.bin` 89,912 B): it carries both O1 `selinux_state` constants (legacy
+- The binary changed in v3.3.7.3 (`libo3p.so` 2,128,828 B, sha256
+  `ef58160220b194c49c2edaa858fb4a3d6b213d1a7bfb8fb8ae0a57d4663c3944`;
+  `o3p.bin` 90,104 B, sha256 `7cd3bb5c…`): it adds the fourth LKM
+  (SukiSU-Nova, tag 4) and the `com.sukisu.nova` detection/selection order.
+  The v3.3.7.2 payload was `libo3p.so` 1,508,628 B (`sha256 7dbef710…`) /
+  `o3p.bin` 89,912 B and introduced the O1 shadow-shim integration. The
+  payload still carries both O1 `selinux_state` constants (legacy
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` ->
   `0xffffffc082958630`, current OS4.0.5.0 / OS4.0.6.0
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k` ->

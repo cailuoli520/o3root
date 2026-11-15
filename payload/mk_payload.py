@@ -29,7 +29,10 @@ MAGIC_V2 = b'O3KSKM02'
 LKM_SET = [
     (1, 'tiann', 'lkm/lkm-aarch64-android17-6.18_kernelsu.ko'),
     (2, 'next', 'lkm/aarch64-next-android17-6.18_kernelsu.ko'),
+    # legacy SukiSU Ultra 4.2.1-r2 (old manager, com.sukisu.ultra)
     (3, 'sukisu', 'lkm/sukisu-aarch64-android17-6.18.ko'),
+    # SukiSU Nova 3.0.0 (new manager, com.sukisu.nova, UAPI 6)
+    (4, 'sukisu-nova', 'lkm/sukisu-nova-aarch64-android17-6.18.ko'),
 ]
 
 

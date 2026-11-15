@@ -2,7 +2,7 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v3.3.7.2 (2026-11-14); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v3.3.7.3 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 ## Read this first
 
@@ -41,12 +41,19 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `3.3.7.2-o1-test` variant) also ship a hidden root console (long press the
+  `3.3.7.3-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
   away; the hidden entry is not a security boundary, and the stable build
   contains no console code at all.
+- v3.3.7.3 adds a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
+  manager-based selection in the regular yingtian/lhasa flow. It is checked
+  statically only: 259 undefined symbols all resolve in the three `6.18.21`
+  kernel symbol tables (`missing=0`), vermagic flags match `6.18.32`, and it
+  has **not** been loaded on hardware. The legacy SukiSU-Ultra LKM (UAPI 5) and
+  the Nova manager (UAPI 6) are mutually incompatible — pair each LKM with its
+  own manager. O1 behaviour is unchanged by this LKM.
 - v3.3 adds an experimental O1 (XRING) kernel profile for `dijun` / `jinghu` /
   `violin`, based on a comparison of the O1 kernel with the yingtian kernel
   (same 6.18.21 series, identical BTF/config, same `begin_new_exec` timer
@@ -65,7 +72,7 @@ the kernel**, so treat it as code, not data:
   those OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
-- On O1, v3.3.7.2 has two runtime shapes:
+- On O1, v3.3.7.3 has two runtime shapes:
   * **shadow mode** — only on the two analysed kernel builds. The payload
     neutralises two `CALL26` calls in the in-memory copy of the stock tiann
     v3.3.1 LKM — its `tracepoint_probe_register_prio` call (deferred to the
@@ -125,10 +132,12 @@ The payload modifies kernel memory only:
    `setenforce(1)` does not break networking. `O3P_CODEPATCH=1` restores the
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
-   no LKM is loaded and root exists only through rootd. In v3.3.7.2's O1 shadow
-   mode the tiann LKM *is* loaded, but one `CALL26` in its in-memory
-   `.init.text` copy is NOPed (deferred `sys_enter` registration) and the shim
-   supplies the shadow table — see "O1 KernelSU shadow table" below.
+   no LKM is loaded and root exists only through rootd. In v3.3.7.3's O1 shadow
+   mode (introduced in v3.3.7.2) the tiann LKM *is* loaded, but two `CALL26`
+   sites in its in-memory `.init.text` copy are rewritten (`mov w0,#0` with the
+   relocation cleared) — deferred `sys_enter` registration and its own
+   late-load `setenforce(true)` — and the shim supplies the shadow table — see
+   "O1 KernelSU shadow table" below.
 
 Nothing is written to disk except:
 - `/data/local/tmp/o3p_<millis>.bin` (the app's copy of the payload, mode 0755)
@@ -148,12 +157,14 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### O1 KernelSU shadow table (v3.3.7.2; first hardware run 2026-11-15)
+### O1 KernelSU shadow table (v3.3.7.2+; first hardware run 2026-11-15)
 
 On the two analysed O1 kernels the app loads the tiann KernelSU manager and runs
-the payload with `O3P_O1_SHADOW=1`. The payload first rewrites one `CALL26`
-(the `tracepoint_probe_register_prio` call at `.init.text+0x420`) to a `NOP` in
-its in-memory copy of the stock tiann v3.3.1 LKM, loads that LKM, then loads
+the payload with `O3P_O1_SHADOW=1`. The payload first rewrites two `CALL26`
+sites (`mov w0,#0` with the relocation cleared) in its in-memory copy of the
+stock tiann v3.3.1 LKM — the `tracepoint_probe_register_prio` call at
+`.init.text+0x420` and its own late-load `setenforce(true)` — loads that LKM,
+then loads
 `o3ksu_shadow.ko`. The shim copies the 469-entry `sys_call_table` into module
 memory, writes KSU's dispatcher into the `ksu_dispatcher_nr` slot there,
 redirects `invoke_syscall` to the shadow copy through a kprobe, and only then

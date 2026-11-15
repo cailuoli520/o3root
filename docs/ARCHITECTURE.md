@@ -113,14 +113,27 @@ static addresses, including the embedded KernelSU LKM.
 
 ## KernelSU loading
 
-1. Three prebuilt LKMs ride after the payload in one v2 container (per-entry
+1. Four prebuilt LKMs ride after the payload in one v2 container (per-entry
    table + `O3KSKM02`/count trailer; the legacy single-LKM `O3KSKO01` trailer
-   is still read): KernelSU v3.3.1 (375,328 B), KernelSU-Next v3.4.2
-   (473,552 B) and SukiSU v4.2.1-r2 (569,752 B). Before loading, the payload
-   scans `/data/app` for the installed manager (`me.weishu.kernelsu` → 1,
-   `com.rifsxd.ksunext` → 2, `com.sukisu.ultra` → 3; `O3P_KSU_FORK`
-   overrides) and slices out that LKM; the app performs the same probe and
-   passes the fork to the payload.
+   is still read): KernelSU v3.3.1 (375,328 B, tag 1), KernelSU-Next v3.4.2
+   (473,552 B, tag 2), legacy SukiSU-Ultra v4.2.1-r2 (569,752 B, tag 3) and
+   **SukiSU-Nova v3.0.0** (619,984 B, tag 4, sha256 `823a82a7…`). SukiSU
+   upstream was renamed to SukiSU-Nova in 2026-11; the Nova manager package is
+   `com.sukisu.nova` (manager versionCode 30000) and its kernel UAPI version is
+   6, versus 5 for the legacy Ultra build. The Nova manager only enables full
+   features/module install when the LKM's UAPI version matches, so each LKM is
+   compatible only with its own manager generation. Before loading, the payload
+   scans `/data/app` in the order tiann → KernelSU-Next → `com.sukisu.nova` →
+   `com.sukisu.ultra` (`me.weishu.kernelsu` → 1, `com.rifsxd.ksunext` → 2,
+   `com.sukisu.nova` → 4, `com.sukisu.ultra` → 3); when both SukiSU managers
+   are installed Nova wins. `O3P_KSU_FORK` overrides the choice (`tiann` /
+   `next` / `sukisu` / `sukisu-nova`|`nova`); spoofed or non-standard manager
+   package names are not auto-detected and need that override. The app performs
+   the same probe (including `com.sukisu.nova`) and passes the fork to the
+   payload. The Nova LKM is additionally a **static-check only** candidate: its
+   259 undefined symbols all resolve in the three `6.18.21` kernel symbol tables
+   (`missing=0`) and its vermagic flags match `6.18.32`, but it has not been
+   loaded on hardware.
 2. Primary path — **runtime kallsyms resolution**: `kallsyms_patch()` walks the
    LKM's `.symtab`, collects every undefined symbol name, saves and zeroes
    `/proc/sys/kernel/kptr_restrict`, resolves each name through
@@ -318,6 +331,33 @@ maintainer has not repeated it, and the legacy generation, reboot-retest and
 manager `su`/module operations remain untested. The rootd path remains the
 community-tested-once fallback.
 
+### v3.3.7.3 — SukiSU-Nova LKM (four-fork container)
+
+v3.3.7.3 does not change the exploit, rootd or O1 code paths; it expands the
+bundled LKM set to four forks so the app can pair a manager with its matching
+kernel module. SukiSU upstream was renamed to SukiSU-Nova and shipped v3.0.0 on
+2026-11-15: the manager package is now `com.sukisu.nova` (manager versionCode
+30000) and the kernel UAPI version is 6, while the legacy SukiSU-Ultra LKM is
+UAPI 5. The Nova manager only enables full features/module installation when
+`kernelUAPIVersion == managerUAPIVersion`, so the legacy Ultra LKM is
+incompatible with the Nova manager and vice versa — each LKM is paired with its
+own manager generation.
+
+- Container tags: 1 KernelSU v3.3.1 (375,328 B), 2 KernelSU-Next v3.4.2
+  (473,552 B), 3 legacy SukiSU-Ultra v4.2.1-r2 (569,752 B, frozen) and
+  4 SukiSU-Nova v3.0.0 (619,984 B, sha256 `823a82a7…`).
+- Detection order: tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra`
+  (Nova wins when both SukiSU managers are installed); `O3P_KSU_FORK` overrides
+  (`sukisu` = legacy, `sukisu-nova`/`nova` = Nova). The app state probe also
+  recognises `com.sukisu.nova`.
+- Nova LKM compatibility was checked **statically only**: 259 undefined symbols
+  all resolve in the three `6.18.21` kernel symbol tables (`missing=0`); vermagic
+  flags match `6.18.32`; not loaded on hardware.
+- Artifacts: `release/o3root2-v3.3.7.3.apk` 14,407,252 B, sha256
+  `069c6d9f…`, versionCode 32; payload `libo3p.so` 2,128,828 B sha256
+  `ef581602…`, `o3p.bin` 90,104 B sha256 `7cd3bb5c…`; the O1 shadow shim is
+  unchanged. O1 behaviour is unchanged (shadow mode tiann-only, rootd fallback).
+
 ## rootd
 
 After success the payload forks a detached daemon (`o3p --rootd`) and keeps it
@@ -350,7 +390,7 @@ alive for the rest of the boot:
   kernel — legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` or
   current `6.18.21-android17-5-g284297031c53-abogki553682993-4k` — or with any
   `6.18.21-android17…-4k` kernel in the series (relaxed mode). The two analysed
-  strings are `O1_KERNELS[]`; on them v3.3.7.2 enables shadow mode (tiann manager
+  strings are `O1_KERNELS[]`; on them v3.3.7.2+ enables shadow mode (tiann manager
   required, custom `.ko` disabled). Any other O1 build in the series is accepted
   in relaxed mode but falls back to the rootd-only path. The current O1
   generation's shadow path has one community run (2026-11-15); its rootd path
@@ -382,7 +422,7 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3 / v3.3.6 / v3.3.7.2, experimental)
+### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3, experimental)
 
 The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
 42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the
@@ -402,7 +442,7 @@ and `INIT_USER_NS_STATIC` stay valid. The payload only swaps the
 `selinux_state` base; all structure offsets match, and the `do_timer_create+0x68`
 probe lands on the same `cbz` instruction. On O1 the plain KernelSU LKM route is
 unusable (v3.3.4-o1-test showed its `sys_call_table` patch cannot land), so
-v3.3.5–v3.3.6 set `O3P_NOKSU=1`; v3.3.7.2 uses the shadow path on the two
+v3.3.5–v3.3.6 set `O3P_NOKSU=1`; v3.3.7.2+ uses the shadow path on the two
 analysed kernels and keeps the rootd path as the fallback. `posix_cpu_timer_del`
 differs from yingtian (see above).
 
@@ -444,7 +484,7 @@ differs from yingtian (see above).
    v3.3.6's O1 profile is the reference for adding kernel generations
    (`O1_KERNELS[]` in the gate, a constant pair selected from the release
    string in the payload) instead of replacing the yingtian one. If the new
-   build should also use the v3.3.7.2 shadow mode, add its release string to the
+   build should also use the shadow mode (v3.3.7.2+), add its release string to the
    app's shadow opt-in and to the payload's O1 detection, and re-verify the
    tiann-LKM `CALL26` site and the shim cfg symbols against that image first —
    shadow mode is currently limited to the two analysed kernels.

@@ -1,8 +1,10 @@
-# O1 KernelSU shadow syscall table (v3.3.7.2)
+# O1 KernelSU shadow syscall table (v3.3.7.2+)
 
 > Chinese translation: [`O1_KERNELSU_SHADOW.zh-CN.md`](O1_KERNELSU_SHADOW.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Status:** shipped in **v3.3.7.2** (`release/o3root2-v3.3.7.2.apk`, versionCode 31).
+**Status:** shipped in **v3.3.7.2** and carried unchanged by **v3.3.7.3**
+(`release/o3root2-v3.3.7.3.apk`, 14,407,252 B, sha256 `069c6d9f…`, versionCode 32;
+the shadow path and shim are unchanged since v3.3.7.2).
 It is enabled automatically only on the two analysed O1 kernels; the v3.3.5
 rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The path has
 been **community-tested once** on `jinghu` / OS4.0.5.0 (2026-11-15, v3.3.7.2:
@@ -218,10 +220,12 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 
 ## Artifacts and build
 
-- Shipped APK: `release/o3root2-v3.3.7.2.apk` (14,255,700 B, `sha256 4ec15644…`);
-  embedded `assets/o3ksu_shadow.ko` 19,288 B,
+- Shipped APK: v3.3.7.3 `release/o3root2-v3.3.7.3.apk` (14,407,252 B,
+  `sha256 069c6d9f…`); the shadow path itself is unchanged since v3.3.7.2.
+  Embedded `assets/o3ksu_shadow.ko` 19,288 B,
   `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`;
-  embedded `lib/arm64-v8a/libo3p.so` 1,508,628 B, `sha256 7dbef710…`.
+  embedded `lib/arm64-v8a/libo3p.so` 2,128,828 B, `sha256 ef581602…` (the
+  v3.3.7.3 container adds a fourth LKM but the shadow code is the same).
 - Build (DDK `android17-6.18` kdir required):
 
   ```bash

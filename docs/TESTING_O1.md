@@ -1,8 +1,8 @@
-# Testing the O1 (XRING) profile (v3.3.7.2)
+# Testing the O1 (XRING) profile (v3.3.7.3)
 
 > Chinese translation: [`TESTING_O1.zh-CN.md`](TESTING_O1.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-The v3.3.7.2 **stable** APK includes the O1 profile for Xiaomi `dijun` / `jinghu` /
+The v3.3.7.3 **stable** APK includes the O1 profile for Xiaomi `dijun` / `jinghu` /
 `violin` (XRING O1 SoC) and is the tester build for O1. O1 devices now have two
 analysed kernel generations. On the two analysed kernels the app enables the
 **KernelSU shadow syscall-table mode** (it loads the tiann KernelSU LKM behind
@@ -25,7 +25,7 @@ to the v3.3.5 rootd-only path (`O3P_NOKSU=1`, root from `@o3p_rootd`).
 |---|---|---|
 | **Shadow mode** (KernelSU LKM + `o3ksu_shadow.ko`) | the two analysed kernels only | **community-tested once** (`jinghu` / OS4.0.5.0, 2026-11-15, v3.3.7.2: Enforcing, manager shows the LKM working); maintainer has not repeated it; legacy generation untested — see `evidence/o1-shadow-success-2026-11-15/` |
 | **Rootd-only fallback** (`O3P_NOKSU=1`, `@o3p_rootd`) | any accepted O1 build | legacy generation: community-tested **once** (`jinghu` / OS4.0.0.16, two clean boots, `uid=0` + `@o3p_rootd` in under 10 s); current generation: **no hardware run** |
-| v3.3.6 (both O1 `selinux_state` constants, no shadow) | both | static analysis only; not run as its own build — its fix is carried by v3.3.7.2 and was exercised by the 2026-11-15 run |
+| v3.3.6 (both O1 `selinux_state` constants, no shadow) | both | static analysis only; not run as its own build — its fix is carried by v3.3.7.2 and later releases, and was exercised by the 2026-11-15 run |
 | v3.3.5 and older (incl. `v3.3.5-o1-test`) | — | **fail on OS4.0.5.0 / OS4.0.6.0** (legacy constant only) |
 
 The maintainer has **not** independently verified any O1 result, `dijun` /
@@ -54,8 +54,8 @@ v3.3.5 and `v3.3.5-o1-test` embed only the **legacy** O1 `selinux_state`
 constant (`0xffffffc082958630`). Testers reported that on OS4.0.5.0 / OS4.0.6.0
 the 8-byte stage-0 write at that address lands inside `selinux_avc` instead of
 clearing `enforcing`, so the run fails. v3.3.6 fixed the constants (it carries
-both and selects one from the kernel release string); v3.3.7.2 keeps that fix and
-adds shadow mode. Use **v3.3.7.2** for both generations; do not test with
+both and selects one from the kernel release string); v3.3.7.3 keeps that fix and
+adds shadow mode. Use **v3.3.7.3** for both generations; do not test with
 v3.3.5-o1-test on the new OTAs.
 
 ## Two O1 kernel generations
@@ -70,7 +70,7 @@ Both are `6.18.21-android17` images; `init_user_ns` is identical
 in the single community report; the current build is the new OTA generation.
 Check yours on the device with `uname -r`.
 
-## What v3.3.7.2 changes on O1
+## What v3.3.7.3 changes on O1
 
 - **Shadow mode** (analysed kernels): the app requires the tiann KernelSU
   manager (it installs the bundled manager APK if it is missing), disables the
@@ -98,9 +98,14 @@ Check yours on the device with `uname -r`.
 - **Unchanged:** the v3.3.6 gate (both analysed kernels exact; other
   `6.18.21-android17…-4k` builds accepted in relaxed mode), the dual
   `selinux_state` selection, the exploit logic and the rootd protocol.
-- The payload changed in v3.3.7.2: `libo3p.so` 1,508,628 B (`sha256 7dbef710…`),
-  `o3p.bin` 89,912 B; the APK also embeds `assets/o3ksu_shadow.ko`
-  (19,288 B, `sha256 1acab527…`).
+- **Unchanged by v3.3.7.3:** the fourth bundled LKM (SukiSU-Nova) and its
+  manager-package selection apply to the regular yingtian/lhasa flow only; on O1
+  the shadow path remains tiann-v3.3.1-only and the fallback loads no LKM.
+- The payload changed in v3.3.7.3: `libo3p.so` 2,128,828 B
+  (`sha256 ef581602…`), `o3p.bin` 90,104 B (`sha256 7cd3bb5c…`); the previous
+  v3.3.7.2 payload was `libo3p.so` 1,508,628 B (`sha256 7dbef710…`),
+  `o3p.bin` 89,912 B. The APK also embeds `assets/o3ksu_shadow.ko`
+  (19,288 B, `sha256 1acab527…`, unchanged since v3.3.7.2).
 
 ## Why the LKM used to be skipped
 
@@ -109,7 +114,7 @@ EL2 hypervisor, so KernelSU's table patch cannot land; the dispatcher slot stays
 `__arm64_sys_ni_syscall`, KSU's `sys_enter` host handler then returns `-ENOSYS`
 for everything, and the device is effectively unusable until reboot. The first
 O1 run (`v3.3.4-o1-test`) showed this, so v3.3.5 skipped the LKM entirely on
-O1. v3.3.7.2 avoids the window: KSU's handler is not registered until the shadow
+O1. v3.3.7.3 avoids the window: KSU's handler is not registered until the shadow
 table is live, so a failure rolls back cleanly to the rootd path.
 
 ## Requirements
@@ -120,9 +125,17 @@ table is live, so a failure rolls back cleanly to the rootd path.
 - **Shizuku in shell mode** (`uid=2000`, `u:r:shell:s0`); for the shadow path
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
-- The v3.3.7.2 stable APK: `release/o3root2-v3.3.7.2.apk`, 14,255,700 B,
-  `sha256 4ec1564431832e0e866e1b2a6a1bd4a64a03027e8624ad3289752612581912a5`,
-  versionCode 31.
+- The v3.3.7.3 stable APK: `release/o3root2-v3.3.7.3.apk`, 14,407,252 B,
+  `sha256 069c6d9ff95122fc2202c7983c0bc2950156aa672912d744fa2430fa14e19a51`,
+  versionCode 32.
+- **Manager/fork note (v3.3.7.3):** the APK now bundles four KernelSU-family
+  LKMs (tiann, KernelSU-Next, legacy SukiSU-Ultra, SukiSU-Nova) for the regular
+  yingtian/lhasa flow, selected by the installed manager package. That set does
+  **not** apply to O1: the shadow path is tiann-v3.3.1-only (this guide), and
+  the regular O1 fallback loads no LKM at all, so no SukiSU (Ultra or Nova)
+  manager or LKM is used on O1. The Nova manager additionally requires kernel
+  UAPI 6 and is incompatible with the legacy Ultra LKM (UAPI 5); that pairing
+  is irrelevant on O1 but explains why the stable APK carries both.
 - Android 17 note: Shizuku 13.5.4 crashes on Android 17
   (`AbstractMethodError: IProcessObserver.onProcessStarted`). O1 testers need a
   patched/working Shizuku server; we do not ship or fix Shizuku.
@@ -139,17 +152,18 @@ table is live, so a failure rolls back cleanly to the rootd path.
 2. Install and verify the APK:
 
    ```sh
-   adb install -r release/o3root2-v3.3.7.2.apk
+   adb install -r release/o3root2-v3.3.7.3.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
-   # versionCode=31  versionName=3.3.7.2
-   sha256sum release/o3root2-v3.3.7.2.apk   # 4ec15644…b09b
+   # versionCode=32  versionName=3.3.7.3
+   sha256sum release/o3root2-v3.3.7.3.apk   # 069c6d9f…9a51
    ```
 
-   Older build? v3.3.5 is code 25 and v3.3.6 is code 28 (both lower than 31, so
-   `adb install -r` over them is a normal upgrade); a locally built
-   `3.3.7.2-o1-test` (code 32) must be uninstalled before installing the release
-   APK. `release/o3root2-v3.3.5.apk` remains available if you need to
-   reproduce the old failure on purpose.
+   Older build? v3.3.5 is code 25, v3.3.6 is code 28 and v3.3.7.2 is code 31
+   (all lower than 32, so `adb install -r` over them is a normal upgrade); a
+   locally built `3.3.7.3-o1-test` (code 33) installs over 32 but must be
+   uninstalled before installing the release APK again.
+   `release/o3root2-v3.3.5.apk` remains available if you need to reproduce the
+   old failure on purpose.
 
 3. Open the app, grant the Shizuku permission and accept the **two-step O1
    warning** (risk dialog, then the checkbox that enables 开始提权). Nothing
@@ -248,9 +262,9 @@ no `-ENOSYS` window and the run continues on rootd.
 | `O3SHADOW_SYM_MISSING` | KSU symbol mismatch (manager/LKM not the stock tiann v3.3.1) — install the tiann manager, do not use another fork in shadow mode |
 | `KSU_TP_NOP pattern_not_found` | the in-memory `CALL26` site moved — shadow mode must not be forced; report the image hash |
 | `O3SHADOW_LOAD rc!=0` (check `dmesg` for the shim's own error) | `finit_module` rejected; the payload rolls back and continues on rootd |
-| `CFI failure at init_module` / `Oops - CFI` | stale shim (old 19,256 B build) — install v3.3.7.2 (shim 19,288 B, type id `0x687e7b47`); the prototype must use `struct tracepoint *` |
+| `CFI failure at init_module` / `Oops - CFI` | stale shim (old 19,256 B build) — install v3.3.7.3 (shim 19,288 B, type id `0x687e7b47`); the prototype must use `struct tracepoint *` |
 | `O3SHADOW_ROLLBACK` | designed fallback after a shim failure; KernelSU unloaded, no `-ENOSYS` window; report the preceding `O3SHADOW_*` line |
-| device returns `-ENOSYS` for everything | should not happen on v3.3.7.2 (handler is registered last and rollback unloads the LKM); reboot immediately and report |
+| device returns `-ENOSYS` for everything | should not happen on v3.3.7.3 (handler is registered last and rollback unloads the LKM); reboot immediately and report |
 | manager not opening in shadow mode | the app needs `me.weishu.kernelsu`; it installs the bundled manager APK if missing — accept the installer prompt |
 | Shizuku restarted in root mode (`u:r:ksu:s0`) after a KSU grant | its bounded domain refuses to exec the payload — restart the Shizuku server in shell mode (or reboot) before retrying |
 | network dead after the run | not expected on O1 (stage 0 keeps `policycap` clean); the fallback leaves SELinux Permissive, which is what this path has always done |
@@ -261,7 +275,7 @@ no `-ENOSYS` window and the run continues on rootd.
 - Device codename (`dijun` / `jinghu` / `violin`), OTA build fingerprint, and
   `uname -r`; the O1 generation from the table above. If you have the image,
   its `sha256` (`tools/` can extract it from the OTA).
-- APK `sha256` (or at least versionCode 31), manager package/version
+- APK `sha256` (or at least versionCode 32), manager package/version
   (`me.weishu.kernelsu`), and Shizuku version.
 - The full app log — **Export log** writes
   `Android/data/o3.st.root1/files/o3root-log-*.log`; also

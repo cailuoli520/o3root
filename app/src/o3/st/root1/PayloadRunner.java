@@ -62,7 +62,7 @@ public class PayloadRunner implements Runnable {
         try {
             String env = "";
             if (o1Shadow) {
-                /* O1 shadow staging: load the tiann KernelSU LKM and install
+                /* O1 shadow mode: load the tiann KernelSU LKM and install
                    the o3ksu_shadow shim. The shim keeps a private copy of
                    sys_call_table; the real (EL2-protected) table is never
                    written. The payload rolls the LKM back if the shim fails. */

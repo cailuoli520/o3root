@@ -30,8 +30,9 @@ build flavors or branches.
 
 ## Version and channel policy
 
-- **One stable APK** (`v3.3.7.2`, versionCode 31) carries all four paths; the gate
-  decides automatically, so users never pick a profile.
+- **One stable APK** (`v3.3.7.3`, versionCode 32) carries all four paths; the gate
+  decides automatically, so users never pick a profile. v3.3.7.3 adds a fourth
+  bundled LKM (SukiSU-Nova) for the O3 flow; the O1 paths are unchanged.
 - O1 status is stated per path in `README.md`, `docs/TESTING_O1.md` and the
   support table in the release post. The tester report with the markers above is
   in (one community run on `jinghu` / OS4.0.5.0, 2026-11-15), but do not

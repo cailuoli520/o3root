@@ -18,7 +18,13 @@
     https://github.com/KernelSU-Next/KernelSU-Next（GPL-3.0）。
   - `payload/lkm/sukisu-aarch64-android17-6.18.ko` —— SukiSU-Ultra v4.2.1-r2
     的官方 LKM（未修改的二进制，569,752 字节），上游
-    https://github.com/SukiSU-Ultra/SukiSU-Ultra（GPL-3.0）。
+    https://github.com/SukiSU-Ultra/SukiSU-Ultra（GPL-3.0）。旧管理器
+    （`com.sukisu.ultra`）专用，有意冻结。
+  - `payload/lkm/sukisu-nova-aarch64-android17-6.18.ko` —— SukiSU-Nova v3.0.0
+    的官方 LKM（未修改的二进制，619,984 字节，sha256 `823a82a7…`），上游
+    https://github.com/SukiSU-Nova/SukiSU-Nova（GPL-3.0）。新管理器
+    （`com.sukisu.nova`，内核 UAPI 6）专用，v3.3.7.3 起内置；与旧 Ultra LKM
+    互不兼容。
   - `app/assets/ksu-manager.apk` —— KernelSU 管理器 APK（v3.3.1、32680、
     13,637,206 字节），在没有管理器时由 App 安装。
 - 修改是**由我们的载荷在运行时施加**的，不是改本仓库里的文件：每个未定义符号被

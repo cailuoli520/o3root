@@ -12,7 +12,7 @@
 - **EAEdward/xiaomi9pmroot**（MIT）—— tracepoint 测 slide、PFN 校验回收、三树一次
   三写实验、`selinux_state-7` 非对齐零写等思路来自该项目；本仓库为重新实现，
   逐项对照与快照日期见 `docs/PRIOR-ART.md`。
-- KernelSU / KernelSU-Next / SukiSU-Ultra —— 见下方各 GPL-3.0 段落。
+- KernelSU / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova —— 见下方各 GPL-3.0 段落。
 
 ## KernelSU（GPL-3.0）
 
@@ -22,16 +22,17 @@
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。
   - `app/assets/ksu-manager.apk` —— 同一 release 的 KernelSU 管理器 APK。
-  - 发布 APK（`release/o3root2-v3.3.7.2.apk`；历史版本
+  - 发布 APK（`release/o3root2-v3.3.7.3.apk`；历史版本
     `release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
     `release/test/o3root2-v3.3.5-o1-test.apk`）
     同时内置管理器 APK 与未修改的官方 LKM；载荷在
     加载时生成*运行时副本*（经 `/proc/kallsyms` 重定位符号）再加载；v3 默认不改 init
-    立即数（`O3P_CODEPATCH=1` 可回退旧补丁）。**唯一例外**是 v3.3.7.2 的 O1
-    影子模式：为阻止 LKM 在被 改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`）影子表就绪前注册 `sys_enter` tracepoint，
-    载荷会在运行时副本里把该注册调用（一条 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）；真实
-    `sys_call_table` 与仓库内 LKM 文件均不改。离线 `payload/ksu/relink_ksu.py`
-    做同样的重定位。
+    立即数（`O3P_CODEPATCH=1` 可回退旧补丁）。**唯一例外**是 v3.3.7.2 起的 O1
+    影子模式（v3.3.7.3 保持）：为阻止 LKM 在影子表就绪前注册 `sys_enter`
+    tracepoint、并让载荷之后仍能读 `/proc/kallsyms`，载荷会在运行时副本里改写
+    两处 `CALL26` 调用——tracepoint 注册调用（`.init.text+0x420`）与 late-load
+    `setenforce`（`.init.text+0x148`）——都改成 `mov w0,#0` 并清除该 `CALL26`
+    重定位（`R_AARCH64_NONE`）；真实 `sys_call_table` 与仓库内 LKM 文件均不改。
 - 运行时/离线重定位只改写 ELF 符号值（以及 `.init.text` 的一处 `mov` 立即
   数），不修改 KernelSU 源码。KernelSU 本身并未 vendored 到本仓库 —— 如需源码请从上游获取；按
   GPL-3.0 要求，再分发二进制时应一并满足源码提供义务。
@@ -49,18 +50,33 @@
 ## SukiSU-Ultra（GPL-3.0）
 
 - 项目：SukiSU-Ultra —— https://github.com/SukiSU-Ultra/SukiSU-Ultra
-- 使用版本：v4.2.1-r2（管理器 41068）
+- 使用版本：v4.2.1-r2（管理器 41068；旧管理器，LKM 已冻结保留）
 - 仓库中来自 SukiSU-Ultra 发布产物的文件：
   - `payload/lkm/sukisu-aarch64-android17-6.18.ko` —— GKI `android17-6.18`
     官方预编译 LKM（aarch64，569,752 B）。
 - 生成的副本同样做运行时重定位（旧 `O3P_CODEPATCH=1`：init 立即数补丁）。
+  SukiSU 在 v3.0.0 更名为 SukiSU-Nova，管理器包名与内核 UAPI 都变了，因此
+  **旧 Ultra LKM 只与 `com.sukisu.ultra` 旧管理器配对**；新管理器请用 Nova LKM。
+
+## SukiSU-Nova（GPL-3.0）
+
+- 项目：SukiSU-Nova —— https://github.com/SukiSU-Nova/SukiSU-Nova（由
+  SukiSU-Ultra 更名而来）
+- 使用版本：v3.0.0（2026-11-15 发布；管理器包名 `com.sukisu.nova`，内核 UAPI 6）
+- 仓库中来自 SukiSU-Nova 发布产物的文件：
+  - `payload/lkm/sukisu-nova-aarch64-android17-6.18.ko` —— GKI `android17-6.18`
+    官方预编译 LKM（aarch64，619,984 B，sha256 `823a82a7…`），v3.3.7.3 起内置。
+- 生成的副本同样做运行时重定位（默认不打 init 补丁；旧 `O3P_CODEPATCH=1` 路径
+  会对 SukiSU 系 LKM 的 init 立即数打补丁）。Nova LKM 与旧 Ultra LKM 的 UAPI
+  版本不同（Nova 为 6），**两者互不兼容，必须与对应管理器配对**；`tools/check_lkm_updates.py`
+  只跟踪 SukiSU-Nova 上游，旧 Ultra 有意冻结。
 
 ## Shizuku 客户端库（Apache-2.0）
 
 - 项目：Shizuku — https://github.com/RikkaApps/Shizuku-API
 - 制品：`dev.rikka.shizuku:api`、`:provider`、`:aidl`、`:shared`（13.1.5），由
   `scripts/fetch-toolchain.sh` 从 Maven Central 拉取。
-- 不提交到本仓库；发布 APK（`release/o3root2-v3.3.7.2.apk`；历史版本
+- 不提交到本仓库；发布 APK（`release/o3root2-v3.3.7.3.apk`；历史版本
   `release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
   `release/test/o3root2-v3.3.5-o1-test.apk`）
   中内嵌了由这些 jar 编译出的类。

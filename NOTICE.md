@@ -16,7 +16,7 @@ licenses and redistribution terms.
   unaligned `selinux_state-7` zero are adapted from that project's write-up and
   code (ideas, re-implemented here). See `docs/PRIOR-ART.md` for the itemised
   comparison and the snapshot date.
-- KernelSU / KernelSU-Next / SukiSU-Ultra — see the GPL-3.0 sections below.
+- KernelSU / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova — see the GPL-3.0 sections below.
 
 ## KernelSU (GPL-3.0)
 
@@ -26,15 +26,16 @@ licenses and redistribution terms.
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt LKM
     for GKI `android17-6.18` (release asset, aarch64).
   - `app/assets/ksu-manager.apk` — KernelSU manager APK from the same release.
-  - The release APKs (current `release/o3root2-v3.3.7.2.apk`; earlier
+  - The release APKs (current `release/o3root2-v3.3.7.3.apk`; earlier
     `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` /
     `release/o3root2-v3.3.apk` and the O1 test builds under `release/test/`)
-    embed both the manager APK and the unmodified official LKM; the payload
+    embed the manager APK and the bundled KernelSU-family LKM set; the payload
     generates a *runtime copy* with rebased symbols (via `/proc/kallsyms`);
     v3 applies no init patch by default (legacy `O3P_CODEPATCH=1` restores it),
-    then loads that copy. On O1 in shadow mode the runtime copy additionally has
-    one `CALL26` in `.init.text` rewritten to `mov w0,#0` with its relocation cleared (its
-    `tracepoint_probe_register_prio` call is deferred to the shim); the
+    then loads that copy. On O1 in shadow mode the runtime copy of the tiann LKM
+    additionally has two `CALL26` sites in `.init.text` rewritten to `mov w0,#0`
+    with their relocations cleared — its `tracepoint_probe_register_prio` call
+    (deferred to the shim) and its own late-load `setenforce(true)` call; the
     committed LKM file is still unmodified. The offline `payload/ksu/relink_ksu.py` does the same rebasing.
 - The runtime/offline rebasing only rewrites ELF symbol values (and, only in
   legacy mode, one `mov` immediate in `.init.text`); it does not modify KernelSU source code. KernelSU itself is not
@@ -52,14 +53,31 @@ licenses and redistribution terms.
   one-instruction init patch described above) is applied to a generated copy;
   the file in this repository is unmodified.
 
-## SukiSU-Ultra (GPL-3.0)
+## SukiSU-Ultra (legacy) (GPL-3.0)
 
 - Project: SukiSU-Ultra — https://github.com/SukiSU-Ultra/SukiSU-Ultra
-- Version used: v4.2.1-r2 (manager 41068)
+  (upstream renamed to **SukiSU-Nova**; this legacy generation stays frozen
+  for the old manager)
+- Version used: v4.2.1-r2 (manager 41068, kernel UAPI 5)
 - Files in this repository derived from SukiSU-Ultra release artifacts:
   - `payload/lkm/sukisu-aarch64-android17-6.18.ko` — official prebuilt LKM for
     GKI `android17-6.18` (release asset, aarch64, 569,752 bytes).
 - Same runtime rebasing (legacy `O3P_CODEPATCH=1`: init patch) on the generated copy.
+
+## SukiSU-Nova (GPL-3.0)
+
+- Project: SukiSU-Nova — https://github.com/SukiSU-Nova/SukiSU-Nova
+- Version used: v3.0.0 (released 2026-11-15; manager package
+  `com.sukisu.nova`, manager versionCode 30000; kernel UAPI 6)
+- Files in this repository derived from SukiSU-Nova release artifacts:
+  - `payload/lkm/sukisu-nova-aarch64-android17-6.18.ko` — official prebuilt LKM
+    for GKI `android17-6.18` (release asset, aarch64, 619,984 bytes, sha256
+    `823a82a7…`).
+- The Nova manager only enables full features/module installation when the
+  kernel UAPI version matches its own (6); it is therefore incompatible with
+  the legacy SukiSU-Ultra LKM (UAPI 5), and vice versa. Bundle each LKM with
+  its matching manager generation. Same runtime rebasing is applied to a
+  generated copy; the file in this repository is unmodified.
 
 ## Shizuku client libraries (Apache-2.0)
 
@@ -67,7 +85,7 @@ licenses and redistribution terms.
 - Artifacts: `dev.rikka.shizuku:api`, `:provider`, `:aidl`, `:shared` (13.1.5),
   fetched from Maven Central by `scripts/fetch-toolchain.sh`.
 - Not committed to this repository; compiled classes from these jars are
-  embedded in the release APKs (current `release/o3root2-v3.3.7.2.apk`; earlier
+  embedded in the release APKs (current `release/o3root2-v3.3.7.3.apk`; earlier
   `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` and the O1 test
   builds under `release/test/`).
 
