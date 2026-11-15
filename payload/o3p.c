@@ -1437,11 +1437,35 @@ static int o3_shadow_install(void){
     o3_shadow_report("after-sym-fail"); klog_dump("O3SHADOW_KLOG");
     free(g_sh_buf); g_sh_buf=0; g_sh_ready=0; stage_note("O3SHADOW_SYM_MISSING"); return -1;
   }
+  printf("O3SHADOW_CFG begin len=%zu",g_sh_len); putchar(10); fflush(stdout);
   int cr=o3_shadow_write_cfg(g_sh_buf,g_sh_len,&g_sh_cfg);
-  if(cr){ printf("O3SHADOW_CFG_FAIL rc=%d",cr); putchar(10); fflush(stdout); free(g_sh_buf); g_sh_buf=0; g_sh_ready=0; stage_note("O3SHADOW_CFG_FAIL"); return -1; }
-  int rc=o3_finit_buf(g_sh_buf,g_sh_len,"o3ksu_shadow");
+  printf("O3SHADOW_CFG rc=%d",cr); putchar(10); fflush(stdout);
+  if(cr){ free(g_sh_buf); g_sh_buf=0; g_sh_ready=0; stage_note("O3SHADOW_CFG_FAIL"); return -1; }
+  /* finit_module runs module_init in the calling task: a kernel oops there
+   * would kill the whole payload.  Run it in a child so the parent can still
+   * report and dump the kernel log, and read the shim's init markers. */
+  int pfd[2]; int rc=0, present=-1;
+  if(pipe(pfd)!=0){ printf("O3SHADOW_FINIT pipefail errno=%d",errno); putchar(10); fflush(stdout); return -1; }
+  pid_t cp=fork();
+  if(cp==0){
+    close(pfd[0]);
+    int r=o3_finit_buf(g_sh_buf,g_sh_len,"o3ksu_shadow");
+    int pr=mod_present("o3ksu_shadow");
+    struct { int rc; int present; } st={r,pr};
+    ssize_t wr=write(pfd[1],&st,sizeof st); (void)wr;
+    close(pfd[1]);
+    _exit(0);
+  }
+  close(pfd[1]);
+  int st=0, done=0; struct { int rc; int present; } res={-9999,-1};
+  for(int i=0;i<400;i++){ pid_t r=waitpid(cp,&st,WNOHANG); if(r==cp){done=1;break;} msleep(25); }
+  if(done) { ssize_t rr=read(pfd[0],&res,sizeof res); (void)rr; }
+  else { kill(cp,SIGKILL); waitpid(cp,&st,0); }
+  close(pfd[0]);
+  if(done && WIFEXITED(st)) { rc=res.rc; present=res.present; }
+  else { int sig=WIFSIGNALED(st)?WTERMSIG(st):0; printf("O3SHADOW_FINIT_CRASH sig=%d done=%d status=0x%x",sig,done,st); putchar(10); fflush(stdout); rc=-1000-sig; present=mod_present("o3ksu_shadow"); }
   free(g_sh_buf); g_sh_buf=0; g_sh_ready=0;
-  int present=mod_present("o3ksu_shadow");
+  printf("O3SHADOW_FINIT done=%d status=0x%x rc=%d shim=%d",done,st,rc,present); putchar(10); fflush(stdout);
   printf("O3SHADOW_LOAD rc=%d target_uid=%u shim=%d",rc,g_sh_cfg.target_uid,present); putchar(10); fflush(stdout);
   { char m[128]; snprintf(m,sizeof m,"O3SHADOW_LOAD rc=%d",rc); stage_note(m); }
   if(rc==0&&present==1){ selinux_restore_enforcing(); o3_shadow_report("after-load-ok"); }

@@ -26,7 +26,7 @@ licenses and redistribution terms.
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt LKM
     for GKI `android17-6.18` (release asset, aarch64).
   - `app/assets/ksu-manager.apk` — KernelSU manager APK from the same release.
-  - The release APKs (current `release/o3root2-v3.3.7.apk`; earlier
+  - The release APKs (current `release/o3root2-v3.3.7.1.apk`; earlier
     `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` /
     `release/o3root2-v3.3.apk` and the O1 test builds under `release/test/`)
     embed both the manager APK and the unmodified official LKM; the payload
@@ -67,7 +67,7 @@ licenses and redistribution terms.
 - Artifacts: `dev.rikka.shizuku:api`, `:provider`, `:aidl`, `:shared` (13.1.5),
   fetched from Maven Central by `scripts/fetch-toolchain.sh`.
 - Not committed to this repository; compiled classes from these jars are
-  embedded in the release APKs (current `release/o3root2-v3.3.7.apk`; earlier
+  embedded in the release APKs (current `release/o3root2-v3.3.7.1.apk`; earlier
   `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` and the O1 test
   builds under `release/test/`).
 

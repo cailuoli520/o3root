@@ -2,7 +2,7 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v3.3.7 (2026-11-14); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v3.3.7.1 (2026-11-14); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 ## Read this first
 
@@ -41,7 +41,7 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `3.3.7-o1-test` variant) also ship a hidden root console (long press the
+  `3.3.7.1-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
@@ -64,7 +64,7 @@ the kernel**, so treat it as code, not data:
   OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
-- On O1, v3.3.7 has two runtime shapes:
+- On O1, v3.3.7.1 has two runtime shapes:
   * **shadow mode** — only on the two analysed kernel builds. The payload NOPs
     one `CALL26` in the in-memory copy of the stock tiann v3.3.1 LKM (deferring
     its `tracepoint_probe_register_prio` call), loads that LKM, then loads
@@ -119,7 +119,7 @@ The payload modifies kernel memory only:
    `setenforce(1)` does not break networking. `O3P_CODEPATCH=1` restores the
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
-   no LKM is loaded and root exists only through rootd. In v3.3.7's O1 shadow
+   no LKM is loaded and root exists only through rootd. In v3.3.7.1's O1 shadow
    mode the tiann LKM *is* loaded, but one `CALL26` in its in-memory
    `.init.text` copy is NOPed (deferred `sys_enter` registration) and the shim
    supplies the shadow table — see "O1 KernelSU shadow table" below.
@@ -142,7 +142,7 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### O1 KernelSU shadow table (v3.3.7, static-analysis only)
+### O1 KernelSU shadow table (v3.3.7.1, static-analysis only)
 
 On the two analysed O1 kernels the app loads the tiann KernelSU manager and runs
 the payload with `O3P_O1_SHADOW=1`. The payload first rewrites one `CALL26`

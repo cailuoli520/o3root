@@ -30,7 +30,7 @@ build flavors or branches.
 
 ## Version and channel policy
 
-- **One stable APK** (`v3.3.7`, versionCode 29) carries all four paths; the gate
+- **One stable APK** (`v3.3.7.1`, versionCode 30) carries all four paths; the gate
   decides automatically, so users never pick a profile.
 - O1 status is stated per path in `README.md`, `docs/TESTING_O1.md` and the
   support table in the release post. Do not describe O1 shadow as verified

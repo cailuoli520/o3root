@@ -32,15 +32,15 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 
 | | |
 |---|---|
-| 发布 | **v3.3.7**（`release/o3root2-v3.3.7.apk`，14,255,700 B，sha256 `f026d74c…`，versionCode 29，versionName `3.3.7`，2026-11-14）：O1 **影子 syscall 表**实验支持并入正式版——App 在两代已分析 O1 内核上自动启用影子模式，加载内置 tiann KernelSU LKM 与 `o3ksu_shadow` 垫片：载荷先把该 LKM 的 `sys_enter` tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），再由垫片把 `invoke_syscall` 重定向到模块内的影子表并注册 KSU handler，真实 `sys_call_table` 不被写入；垫片失败时自动卸载 LKM 并回退到 skip-KSU `@o3p_rootd` 路径。v3.3.6 的双代 `selinux_state` 常量与利用逻辑不变。上一正式版 v3.3.6（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28）保留作历史；v3.3.5（`release/o3root2-v3.3.5.apk`，14,243,344 B，sha256 `28dd6652…`，versionCode 25，tag `v3.3.5`）与 v3.3（`release/o3root2-v3.3.apk`，14,243,344 B，sha256 `c98a9ced…`，tag `v3.3`）保留 |
-| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它在载荷里强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**，也不含影子表；测新代内核或验证 v3.3.7 影子模式请用正式版 |
+| 发布 | **v3.3.7.1**（`release/o3root2-v3.3.7.1.apk`，14,255,700 B，sha256 `1d3b609d…`，versionCode 30，versionName `3.3.7.1`，2026-11-14）：O1 **影子 syscall 表**实验支持并入正式版——App 在两代已分析 O1 内核上自动启用影子模式，加载内置 tiann KernelSU LKM 与 `o3ksu_shadow` 垫片：载荷先把该 LKM 的 `sys_enter` tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），再由垫片把 `invoke_syscall` 重定向到模块内的影子表并注册 KSU handler，真实 `sys_call_table` 不被写入；垫片失败时自动卸载 LKM 并回退到 skip-KSU `@o3p_rootd` 路径。v3.3.6 的双代 `selinux_state` 常量与利用逻辑不变。上一正式版 v3.3.6（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28）保留作历史；v3.3.5（`release/o3root2-v3.3.5.apk`，14,243,344 B，sha256 `28dd6652…`，versionCode 25，tag `v3.3.5`）与 v3.3（`release/o3root2-v3.3.apk`，14,243,344 B，sha256 `c98a9ced…`，tag `v3.3`）保留 |
+| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它在载荷里强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**，也不含影子表；测新代内核或验证 v3.3.7.1 影子模式请用正式版 |
 | 上一 O1 测试构建（历史） | **v3.3.4-o1-test**（`release/test/o3root2-v3.3.4-o1-test.apk`，14,247,440 B，sha256 `1a298929…`，versionCode 24）：首个 O1 实机运行构建；它暴露了 EL2 `sys_call_table` 问题，v3.3.5 已修复，保留作历史 |
-| 影子表 staging 构建（未发布） | **v3.3.6-o1-shadow-test**（versionCode 27，tag `o1-shadow-table-test2`）：v3.3.6 上的 O1 影子表试验构建，**从未作为正式版发布**；相关功能已并入 v3.3.7，tag 仅作历史追溯 |
+| 影子表 staging 构建（未发布） | **v3.3.6-o1-shadow-test**（versionCode 27，tag `o1-shadow-table-test2`）：v3.3.6 上的 O1 影子表试验构建，**从未作为正式版发布**；相关功能已并入 v3.3.7.1，tag 仅作历史追溯 |
 | 旧测试构建 | **v3.2.1-console**（`release/beta/o3root2-v3.2.1-console.apk`，14,243,344 B，sha256 `9cba365a…`）：正式版 + 隐藏 root 控制台（长按版本行，三道确认） |
 | O1 设备（旧代） | 小米 O1 SoC 的 `dijun` / `jinghu` / `violin`（OS4.0.0.x）：三台内置**同一颗** 6.18.21 内核（42,936,832 B，`sha256 0d9917ca…`，`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，`selinux_state 0xffffffc082958630`）；`jinghu` 社区实测一次（issue #2，2026-11-07，v3.3.5 时代），`dijun`/`violin` 未测试，维护者未独立复验 |
 | O1 设备（新代） | 同三代号的 **OS4.0.5.0 / 4.0.6.0** OTA：内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（42,940,928 B，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）；2026-11-14 仅做静态分析，**无真机验证**。v3.3.5 在这代 OTA 上会失败（强制旧 `selinux_state` 常量），v3.3.6 已改为按内核 release 选择两代常量 |
 | 自定义 LKM | 可选：任意 KernelSU 系列 .ko（基础兼容性检查；未通过可退回自适应内置模块；选择会保存并在下次启动恢复，长按该行可清除）。O1 上不可用：影子模式只加载内置 tiann LKM，skip-KSU 回退则完全不加载 LKM |
-| 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU）→ rootd；O1 已分析内核上改为加载内置 tiann KernelSU LKM + `o3ksu_shadow` 影子 syscall 表（v3.3.7，实验性），失败或无垫片资产时回退 skip-KSU，root 仅由 `@o3p_rootd` 提供 |
+| 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU）→ rootd；O1 已分析内核上改为加载内置 tiann KernelSU LKM + `o3ksu_shadow` 影子 syscall 表（v3.3.7.1，实验性），失败或无垫片资产时回退 skip-KSU，root 仅由 `@o3p_rootd` 提供 |
 | 持久化 | 无（仅当前 boot） |
 | 已验证设备 | 小米 Pad 9 Pro Max `yingtian`，HyperOS `OS4.0.16.0.XBMCNXM` |
 | 第二设备 | `lhasa`（Xiaomi 18 Fold，`OS4.0.26.0.XPNCNXM`）：其 boot 内核与 yingtian **逐位相同**（`sha256 cde87cd7…`），因此同一载荷适用；未实机测试 |
@@ -72,7 +72,7 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
    三道不可跳过的确认，之后命令经 `rootd` socket 以 root 执行（需本次 boot 内
    先跑过一次载荷）。正式版不包含控制台类。
 
-   v3.3.7 起，两代已分析 O1 内核上改为**影子模式**：载荷在 `insmod` 前把内置
+   v3.3.7.1 起，两代已分析 O1 内核上改为**影子模式**：载荷在 `insmod` 前把内置
    tiann LKM 的 `sys_enter` tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），垫片把 `invoke_syscall`
    重定向到模块内的影子 syscall 表，再以相同的 `INT_MIN` 优先级注册 KSU
    handler；真实 `sys_call_table` 不被写入。垫片失败时载荷卸载该 LKM 并回退
@@ -87,16 +87,16 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 1. 设备上：开启开发者选项 → 无线调试（或 ADB）。安装 **Shizuku** / ShizukuX，
    并以 **shell 模式** 启动：`shizuku_plus_server` 必须是 `uid=2000`、
    `u:r:shell:s0`。
-2. 安装 `release/o3root2-v3.3.7.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
+2. 安装 `release/o3root2-v3.3.7.1.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
 3. 打开 **O3 Root**，授予 Shizuku 权限，点 **Continue to UID 0**。日志会显示
    `★ UIDNOW uid=0`、`★ KSU_MODULE LIVE`，随后 KernelSU 管理器自动打开
    （O1 已分析内核上还会出现 `KSU_TP_NOP`、`O3SHADOW_PREP`、`O3SHADOW_SYM`、
    `O3SHADOW_LOAD rc=0`，见下文；回退路径不加载 KernelSU）。
 
 O1 设备（`dijun` / `jinghu` / `violin`）测试：直接用正式版
-[`release/o3root2-v3.3.7.apk`](release/o3root2-v3.3.7.apk)，并按
+[`release/o3root2-v3.3.7.1.apk`](release/o3root2-v3.3.7.1.apk)，并按
 [docs/TESTING_O1.zh-CN.md](docs/TESTING_O1.zh-CN.md) 操作。O1 有两代内核，
-v3.3.7 都支持：
+v3.3.7.1 都支持：
 
 - **旧代 OS4.0.0.x**（`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
   `sha256 0d9917ca…`，`selinux_state 0xffffffc082958630`）：`jinghu` / OS4.0.0.16
@@ -108,7 +108,7 @@ v3.3.7 都支持：
   OTA 上会失败：它强制使用旧 `selinux_state` 常量，那个地址落在
   `selinux_avc` 内部而不是清 enforcing；v3.3.6 起按内核 release 字符串选择常量。
 
-在两代**已分析**内核上，v3.3.7 App 会自动启用 **O1 影子模式**：需要先安装
+在两代**已分析**内核上，v3.3.7.1 App 会自动启用 **O1 影子模式**：需要先安装
 tiann KernelSU 管理器（缺失时用内置 APK 代装），随后加载内置 tiann LKM 与
 `o3ksu_shadow` 垫片。载荷在 `insmod` 前把该 LKM 的 `sys_enter` tracepoint 注册
 调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）；垫片把 `invoke_syscall` 重定向到模块内的影子 syscall 表，再以
@@ -176,7 +176,7 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   late-load 的 `setenforce(true)` 恢复）；skip-KSU 回退路径则按设计停
   **Permissive**：stage 0 清掉 `enforcing`，没有 KernelSU 去重新开启，
   `policycap` 不变，重启可干净恢复 Enforcing。
-- **O1 与 KernelSU**：v3.3.7 在两代已分析 O1 内核上通过**影子 syscall 表**加载
+- **O1 与 KernelSU**：v3.3.7.1 在两代已分析 O1 内核上通过**影子 syscall 表**加载
   内置 tiann KernelSU LKM（实验性，只有静态分析、**没有真机验证**）；其他 O1
   构建、垫片资产缺失或安装失败时会回退旧的 skip-KSU 路径——该路径不加载 LKM
   （`sys_call_table` 受 EL2 只读保护），root 仅由 `@o3p_rootd` 提供，没有
@@ -184,7 +184,7 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   证据：旧代只有一份社区报告（`jinghu` / OS4.0.0.16，issue #2；维护者未独立
   复验，且只验证了 skip-KSU rootd 路径），新代（4.0.5.0 / 4.0.6.0）只有静态
   分析、**没有真机验证**。v3.3.5 及更早版本在新代 OTA 上会因旧
-  `selinux_state` 常量而失败，请用 v3.3.7。
+  `selinux_state` 常量而失败，请用 v3.3.7.1。
 - **旧 policycap 副作用**：仅 `O3P_SELDIRTY=1` 时存在。该路径仍写旧的脏值，任何
   `setenforce 1` 都会让 Wi-Fi TX 卡住，直到 `setenforce 0` 或重启；v3 默认不碰
   `policycap`、也不再带恢复 UI（v1.8–v2.1 有守护与一键恢复）。

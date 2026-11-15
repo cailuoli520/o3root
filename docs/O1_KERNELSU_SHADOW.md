@@ -1,8 +1,8 @@
-# O1 KernelSU shadow syscall table (v3.3.7)
+# O1 KernelSU shadow syscall table (v3.3.7.1)
 
 > Chinese translation: [`O1_KERNELSU_SHADOW.zh-CN.md`](O1_KERNELSU_SHADOW.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Status:** shipped in **v3.3.7** (`release/o3root2-v3.3.7.apk`, versionCode 29).
+**Status:** shipped in **v3.3.7.1** (`release/o3root2-v3.3.7.1.apk`, versionCode 30).
 It is enabled automatically only on the two analysed O1 kernels; the v3.3.5
 rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The entire
 path is **static analysis + a clean build only — it has never run on O1
@@ -24,7 +24,7 @@ Two properties matter for a fix:
 
 ## Approach: a private table, registered last
 
-v3.3.7 builds a **shadow `sys_call_table`** inside a small GPL-2.0 shim module
+v3.3.7.1 builds a **shadow `sys_call_table`** inside a small GPL-2.0 shim module
 and redirects dispatch to it, then registers KSU's handler only after everything
 else is live:
 
@@ -194,10 +194,10 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 
 ## Artifacts and build
 
-- Shipped APK: `release/o3root2-v3.3.7.apk` (14,255,700 B, `sha256 f026d74c…`);
-  embedded `assets/o3ksu_shadow.ko` 18,712 B,
-  `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`;
-  embedded `lib/arm64-v8a/libo3p.so` 1,507,380 B, `sha256 87c56a58…`.
+- Shipped APK: `release/o3root2-v3.3.7.1.apk` (14,255,700 B, `sha256 1d3b609d…`);
+  embedded `assets/o3ksu_shadow.ko` 19,256 B,
+  `sha256 337e94586933ed91b14438196dc151c84aa6239a1207f16abc97182d530cc992`;
+  embedded `lib/arm64-v8a/libo3p.so` 1,508,628 B, `sha256 7dbef710…`.
 - Build (DDK `android17-6.18` kdir required):
 
   ```bash

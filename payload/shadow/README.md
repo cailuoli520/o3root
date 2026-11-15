@@ -1,4 +1,4 @@
-# o3ksu_shadow (v3.3.7)
+# o3ksu_shadow (v3.3.7.1)
 
 GPL-2.0 shim that makes the tiann KernelSU LKM usable on O1 (XRING), where the
 real `sys_call_table` page cannot be patched. The shim keeps a private
@@ -7,7 +7,7 @@ it with a kprobe, and registers KSU's static `sys_enter` handler **last** — so
 the real table is never written and a failure never opens the `-ENOSYS` window
 (the LKM is unloaded again instead).
 
-Shipped in **v3.3.7**. Enabled automatically only on the two analysed O1
+Shipped in **v3.3.7.1**. Enabled automatically only on the two analysed O1
 kernels; static-analysis only, **never run on O1 hardware**. Full design:
 `docs/O1_KERNELSU_SHADOW.md`.
 
@@ -20,8 +20,8 @@ Needs the DDK `android17-6.18` kdir (a normal app build does not — the built
 make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
      ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang modules
 llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko
-# -> o3ksu_shadow.ko 18,712 B
-#    sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c
+# -> o3ksu_shadow.ko 19,256 B
+#    sha256 337e94586933ed91b14438196dc151c84aa6239a1207f16abc97182d530cc992
 ```
 
 `app/build.sh` copies the shim to `build/assets/o3ksu_shadow.ko` by default

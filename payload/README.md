@@ -98,7 +98,7 @@ unset.
 | `ksu/relink_ksu.py` | offline relinker, reference for the runtime `ksu_patch` |
 | `mk_payload.py` | pack payload + three LKMs + tag table/trailer → `libo3p.so` |
 | `shadow/o3ksu_shadow.c` | O1 shadow syscall-table shim (GPL-2.0): copies the 469-entry `sys_call_table` into module memory, kprobes `invoke_syscall` to swap in the shadow table, and registers KernelSU's `sys_enter` handler after the table is live. |
-| `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (18,712 B); the payload loads it in shadow mode. |
+| `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,256 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
@@ -117,9 +117,9 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary changed in v3.3.7 (`libo3p.so` 1,507,380 B, sha256
-  `87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0`;
-  `o3p.bin` 88,664 B): it carries both O1 `selinux_state` constants (legacy
+- The binary changed in v3.3.7.1 (`libo3p.so` 1,508,628 B, sha256
+  `7dbef710a7e1d1d52874c07a4b1e348c00d9b8b4de22942b0d7108262a8fc16e`;
+  `o3p.bin` 89,912 B): it carries both O1 `selinux_state` constants (legacy
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` ->
   `0xffffffc082958630`, current OS4.0.5.0 / OS4.0.6.0
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k` ->

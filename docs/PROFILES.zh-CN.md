@@ -28,7 +28,7 @@ O3 Root 用一个 APK 同时覆盖两条差异很大的流程。这份文档记�
 
 ## 版本与发布策略
 
-- **只发一个稳定 APK**（`v3.3.7`，versionCode 29），四条路径自动判定，用户不需要选。
+- **只发一个稳定 APK**（`v3.3.7.1`，versionCode 30），四条路径自动判定，用户不需要选。
 - O1 的状态按路径分别写在 `README.md`、`docs/TESTING_O1.md` 和发布帖的支持表里；
   在收到带上述标记的测试者报告之前，不要把 O1 影子模式描述成已验证。
 - 功能分支（`o1-ksu-shadow`、`o1-shadow-integration`）合入 `main` 并打 tag 后删除；

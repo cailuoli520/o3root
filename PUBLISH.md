@@ -10,13 +10,13 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 
 ## Current publication state (2026-11-14)
 
-- `main` head: the v3.3.7 release commit (`git log -1`); tag `v3.3.7` → that
+- `main` head: the v3.3.7.1 release commit (`git log -1`); tag `v3.3.7.1` → that
   commit. Tags `v3.3.6` (previous stable), `v3.3.5`, `v3.3`, `v3.2`,
   `v3.2.1-console`, `v3.3.5-o1-test` and `v3.3.4-o1-test` (experimental O1)
   point at their own commits; earlier tags `v3.1.1` (`93618ac`) and `v3.1`
   (`db24088`) stay where they are.
-- Releases: **v3.3.7** is marked **Latest** with `o3root2-v3.3.7.apk`
-  (14,255,700 B, sha256 `f026d74c…`) and `SHA256SUMS.txt`; it adds the O1
+- Releases: **v3.3.7.1** is marked **Latest** with `o3root2-v3.3.7.1.apk`
+  (14,255,700 B, sha256 `1d3b609d…`) and `SHA256SUMS.txt`; it adds the O1
   KernelSU shadow syscall table (static-analysis only, see below). **v3.3.6**
   (14,243,344 B, sha256 `c53bc16b…`) is the previous stable release (O1 dual
   `selinux_state` constants), with **v3.3.5** (14,243,344 B, sha256
@@ -31,15 +31,15 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   history; `v3.1` (notes only) and `v3.1.1` remain as history.
 - v3.3.5-o1-test is no longer the O1 testers' build: it embeds only the
   **legacy** O1 `selinux_state` constant and fails on OS4.0.5.0 / OS4.0.6.0.
-  O1 testers should run the **v3.3.7 stable APK**, which carries both O1
+  O1 testers should run the **v3.3.7.1 stable APK**, which carries both O1
   constants and the shadow mode for the two analysed kernels. The shadow
   staging build `3.3.6-o1-shadow-test` (versionCode 27) existed only on the
-  unreleased `o1-ksu-shadow` branch; its work was merged into v3.3.7, so it is
+  unreleased `o1-ksu-shadow` branch; its work was merged into v3.3.7.1, so it is
   not a separate publication.
 - The v3.1.1 APK moved out of the tree (it stays in git history at tag
   `v3.1.1`); v3.0 and v2.1 keep their APKs attached to their releases.
-- `scripts/verify.sh` covers the v3.3.7 tree; with `VERIFY_BETA=1` it also
-  builds and checks a test variant (`3.3.7-o1-test`, versionCode 30, not
+- `scripts/verify.sh` covers the v3.3.7.1 tree; with `VERIFY_BETA=1` it also
+  builds and checks a test variant (`3.3.7.1-o1-test`, versionCode 30, not
   published).
 - The O1 shadow path is **static-analysis only** — never claim it is
   hardware-verified. The only O1 hardware evidence is one community report on
@@ -72,7 +72,7 @@ publishing target.
 
 ## 2. Publish the release
 
-The built APKs are committed at `release/o3root2-v3.3.7.apk`,
+The built APKs are committed at `release/o3root2-v3.3.7.1.apk`,
 `release/o3root2-v3.3.6.apk`, `release/o3root2-v3.3.5.apk`,
 `release/o3root2-v3.3.apk`, `release/beta/o3root2-v3.2.1-console.apk` and
 `release/test/o3root2-v3.3.5-o1-test.apk` (the previous
@@ -80,8 +80,8 @@ The built APKs are committed at `release/o3root2-v3.3.7.apk`,
 own `SHA256SUMS.txt`. Tag and push first:
 
 ```bash
-git tag -a v3.3.7 -m "v3.3.7: O1 KernelSU shadow syscall table"
-git push origin main v3.3.7
+git tag -a v3.3.7.1 -m "v3.3.7.1: O1 KernelSU shadow syscall table"
+git push origin main v3.3.7.1
 ```
 
 Earlier tags (`v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
@@ -91,22 +91,22 @@ stay where they are. Create the new release in the web UI, or with `glab`
 and the channel flag marks it Latest/pre-release:
 
 ```bash
-glab release create v3.3.7 --name "O3 Root v3.3.7" --notes-file notes.md \
-  release/o3root2-v3.3.7.apk release/SHA256SUMS.txt
-# GitHub equivalent: gh release create v3.3.7 --title "O3 Root v3.3.7" \
+glab release create v3.3.7.1 --name "O3 Root v3.3.7.1" --notes-file notes.md \
+  release/o3root2-v3.3.7.1.apk release/SHA256SUMS.txt
+# GitHub equivalent: gh release create v3.3.7.1 --title "O3 Root v3.3.7.1" \
 #   --notes-file notes.md --verify-tag --latest \
-#   release/o3root2-v3.3.7.apk release/SHA256SUMS.txt
+#   release/o3root2-v3.3.7.1.apk release/SHA256SUMS.txt
 ```
 
 The historical `v3.3.5-o1-test` pre-release and its files under `release/test/`
 stay as they are; do not re-upload it as Latest, and do not publish the
-verify-only `3.3.7-o1-test` test build.
+verify-only `3.3.7.1-o1-test` test build.
 
 The test APKs have versionCode 18 (console) and 26 (O1 test), and the merged
-shadow staging build had 27; all are **below** the published stable v3.3.7
-(29), so they do not install over a v3.3.7 install as a normal upgrade
+shadow staging build had 27; all are **below** the published stable v3.3.7.1
+(29), so they do not install over a v3.3.7.1 install as a normal upgrade
 (`adb install -r` fails with `INSTALL_FAILED_VERSION_DOWNGRADE`). The
-verify-only `3.3.7-o1-test` variant (code 30) does install over v3.3.7, but
+verify-only `3.3.7.1-o1-test` variant (code 30) does install over v3.3.7.1, but
 uninstall it before returning to the release build. Uninstall the stable build
 first for the older variants, or wait for the next test variant built by
 `VERIFY_BETA=1` (not published). Keeping the committed copies makes
@@ -148,14 +148,14 @@ Use it only on devices you own. The CVE is public; the README and
    历史 GitHub 链接仅作存档，不要当作发布目标。镜像说明见 `docs/MIRRORS.md`。
 2. 在目标平台建**空**仓库 `o3root`（不要初始化 README）：
    `git remote add origin <url>` → `git push -u origin main`。
-3. `git tag v3.3.7 && git push origin v3.3.7`；在 Releases 上传
-   `release/o3root2-v3.3.7.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
-   v3.3.7 新增 O1 KernelSU 影子 syscall 表（仅静态分析，未在 O1 真机验证）；
+3. `git tag v3.3.7.1 && git push origin v3.3.7.1`；在 Releases 上传
+   `release/o3root2-v3.3.7.1.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
+   v3.3.7.1 新增 O1 KernelSU 影子 syscall 表（仅静态分析，未在 O1 真机验证）；
    上一稳定版 v3.3.6 保留为历史发行。历史预发布 `v3.3.5-o1-test` 保持原样：
    它只带旧版 O1 `selinux_state` 常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。
-   不要发布 `3.3.7-o1-test` 验证构建。
+   不要发布 `3.3.7.1-o1-test` 验证构建。
 4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）低于正式版 29，
-   不能直接 `adb install -r` 覆盖升级；验证用 `3.3.7-o1-test`（code 30）可升
+   不能直接 `adb install -r` 覆盖升级；验证用 `3.3.7.1-o1-test`（code 30）可升
    级安装，但回到正式版前需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
 5. 许可证：本项目 MIT；内置 LKM/管理器为 GPL-3.0（`NOTICE.md` 已列上游源码
    链接）；影子表 shim 为原创 GPL-2.0；Shizuku 库 Apache-2.0。

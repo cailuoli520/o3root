@@ -197,6 +197,7 @@ static int __init o3_shadow_init(void)
 	pr_info("O3SHADOW: init table=%#llx disp=%#llx slot=%u uid=%u handler=%#llx\n",
 		o3_cfg.sys_call_table, o3_cfg.dispatcher, slot,
 		o3_cfg.target_uid, o3_cfg.ksu_sys_enter_handler);
+	pr_info("O3SHADOW: S1 cfg ok, slot check next\n");
 	if (!slot || slot >= O3_SHADOW_NR)
 		return -EINVAL;
 
@@ -206,6 +207,7 @@ static int __init o3_shadow_init(void)
 			((const unsigned long *)(uintptr_t)o3_cfg.sys_call_table)[i]);
 	o3_shadow[slot] = o3_cfg.dispatcher;
 	WRITE_ONCE(o3_ready, true);
+	pr_info("O3SHADOW: S2 table copied (slot=%u)\n", slot);
 
 	/* 2. redirect invoke_syscall() to the shadow table. */
 	o3_kp_invoke.pre_handler = o3_invoke_pre;
@@ -216,6 +218,7 @@ static int __init o3_shadow_init(void)
 		goto err;
 	}
 	o3_kp_invoke_ok = true;
+	pr_info("O3SHADOW: S3 invoke kprobe ok\n");
 
 	/* 3. mirror any later KSU table writes into the shadow (optional). */
 	if (o3_cfg.ksu_patch_text) {
@@ -226,6 +229,7 @@ static int __init o3_shadow_init(void)
 			o3_kp_patch_ok = true;
 		else
 			pr_warn("O3SHADOW: ksu_patch_text kprobe failed\n");
+		pr_info("O3SHADOW: S4 patch kprobe %d\n", o3_kp_patch_ok);
 	}
 
 	/* 4. optional legacy manager fd path (native KSU path is preferred). */
@@ -247,9 +251,12 @@ static int __init o3_shadow_init(void)
 	{
 		o3_tp_reg_fn reg = (o3_tp_reg_fn)(uintptr_t)o3_cfg.tp_register;
 
+		pr_info("O3SHADOW: S5 tp register begin tp=%#llx fn=%#llx\n",
+			(u64)o3_cfg.tracepoint_sys_enter, (u64)o3_cfg.ksu_sys_enter_handler);
 		ret = reg((void *)(uintptr_t)o3_cfg.tracepoint_sys_enter,
 			  (void *)(uintptr_t)o3_cfg.ksu_sys_enter_handler,
 			  NULL, INT_MIN);
+		pr_info("O3SHADOW: S5 tp register ret=%d\n", ret);
 		if (ret) {
 			pr_err("O3SHADOW: register sys_enter failed: %d\n", ret);
 			goto err;
@@ -303,4 +310,4 @@ module_exit(o3_shadow_exit);
 
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("o3root O1 shadow syscall table shim for KernelSU");
-MODULE_VERSION("0.3.0");
+MODULE_VERSION("0.3.1");

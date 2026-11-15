@@ -190,7 +190,7 @@ token 放进 intent；`ConsoleActivity` 没有 token 会立刻结束。`ConsoleT
 已经成功跑过载荷，本身不新开提权路径——只是 rootd 的瘦客户端。正式版不含控制台
 类，manifest 里也没有 `ConsoleActivity`。
 
-### v3.3–v3.3.7 —— O1（XRING）内核 profile
+### v3.3–v3.3.7.1 —— O1（XRING）内核 profile
 
 小米 O1 SoC 上的 `dijun`、`jinghu`、`violin` 目前有两代已分析内核：
 
@@ -229,7 +229,7 @@ UI 给出更强警告）；系列外内核仍走原门禁。
 验证状态：旧代已由社区在 Xiaomi Pad 7 Ultra（`jinghu` / OS4.0.0.16）实测成功
 一次（v3.3.5 时代，2 次干净启动内拿到 `uid=0` + `@o3p_rootd`，<10 s；只覆盖
 skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）。新代与 v3.3.6
-的双常量修复、以及 v3.3.7 的影子模式**都只有静态分析/构建验证，尚无真机
+的双常量修复、以及 v3.3.7.1 的影子模式**都只有静态分析/构建验证，尚无真机
 验证**；测试者反馈 v3.3.5 在新代 OTA 上失败，原因是它只带旧常量
 `0xffffffc082958630`，该地址在新内核上落在 `selinux_avc` 内部。主要风险：O1 的
 `posix_cpu_timer_del` 是旧实现（`__rcu_read_lock` + `pid_task` +
@@ -237,15 +237,15 @@ skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）�
 时序；以及 KernelSU LKM 的 `sys_call_table` 页补丁在 EL2 hypervisor 下无法落地
 （该页只读）：O1 镜像具备 LKM 所需的全部 UNDEF 符号、`__versions` 为空且
 `MODULE_SIG_FORCE` 未设置，但普通加载不可用，v3.3.5 / v3.3.6 因此完全跳过 LKM、
-root 只由 `@o3p_rootd` 提供，v3.3.7 则改用下面的影子表。测试指南见
+root 只由 `@o3p_rootd` 提供，v3.3.7.1 则改用下面的影子表。测试指南见
 `docs/TESTING_O1.zh-CN.md`。
 
-### v3.3.7 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
+### v3.3.7.1 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
 
 v3.3.5 / v3.3.6 在 O1 上完全跳过 KernelSU LKM：LKM 的 `stop_machine` 页补丁写不
 进 EL2 保护的 `sys_call_table`，而它的 `sys_enter` tracepoint hook 却会把分发改
 写到仍是 `__arm64_sys_ni_syscall` 的 `ksu_dispatcher_nr` 槽，造成持续 `-ENOSYS`。
-v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
+v3.3.7.1 改用影子表，只有两代精确内核串会走这条路径：
 
 1. App 仅在 `O1_KERNELS` 精确命中且 APK 内置垫片资产时启用影子模式
    （`o1ShadowActive`）；宽松内核、垫片资产缺失、非 tiann 管理器都回退 rootd。
@@ -310,7 +310,7 @@ v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（旧代）与
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（新代），两者都显示
   为“已分析构建”；其他 `6.18.21-android17…-4k` 构建走宽松路径并给出更强警告。
-  v3.3.7 起这两条精确路径打印 `固件门禁通过（O1 影子模式：<代号> / <内核>）`，
+  v3.3.7.1 起这两条精确路径打印 `固件门禁通过（O1 影子模式：<代号> / <内核>）`，
   并启用影子模式（要求 APK 内置 `assets/o3ksu_shadow.ko` 与 tiann KernelSU
   管理器；管理器缺失时 App 用内置 APK 代装，自定义 `.ko` 被禁用）；宽松路径打印
   `固件门禁通过（O1 宽松模式：<代号> / <内核>）` 并回退 skip-KSU rootd。旧代
@@ -343,11 +343,11 @@ v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7 起影子模式）
+### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.1 起影子模式）
 
 两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
 `SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按
-`uname().release` 选择（见上）。v3.3.7 的常量选择逻辑不变，只是在这两代精确
+`uname().release` 选择（见上）。v3.3.7.1 的常量选择逻辑不变，只是在这两代精确
 构建上额外启用影子模式（`O3P_O1_SHADOW=1`），宽松构建仍走 skip-KSU 回退。
 
 | 项 | 旧代（OS4.0.0.x） | 新代（OS4.0.5.0 / OS4.0.6.0） |
@@ -358,14 +358,14 @@ v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
 | `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
 | 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 仅静态分析（2026-11-14），无真机验证 |
-| v3.3.7 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**仅静态验证** | 设计可用，**仅静态验证** |
+| v3.3.7.1 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**仅静态验证** | 设计可用，**仅静态验证** |
 
 `init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
 `INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构
 偏移一致，`do_timer_create+0x68` 探针落在同一条 `cbz` 指令上。`posix_cpu_timer_del`
 的实现不同（见上）。新代 `selinux_state` 的值与 yingtian 常量相同
 （`0xffffffc082959630`），但这是两个不同镜像——不要因为地址相同就跳过
-`-7` 写偏移的相邻对象复核。v3.3.7 的影子模式只对这两代精确构建启用（App 侧
+`-7` 写偏移的相邻对象复核。v3.3.7.1 的影子模式只对这两代精确构建启用（App 侧
 `O1_KERNELS` 精确命中 + 内置垫片资产）；支持新一代 O1 内核时，除了
 `O1_KERNELS` / 载荷 release 串分支 / `selinux_state` 常量，还必须确认垫片所需
 符号（`ksu_syscall_dispatcher`、`ksu_dispatcher_nr`、`ksu_install_fd`、
@@ -385,7 +385,7 @@ v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
    （`INIT_USER_NS_STATIC`、`SELINUX_STATE_STATIC`、stage 0 的 `selinux_state - 7`
    写偏移、各探针偏移）。若目标是 O1（XRING）内核，还要同步对应的
    `SELINUX_STATE_O1_LEGACY_STATIC` 或 `SELINUX_STATE_O1_CURRENT_STATIC`
-   （两个常量都保留，由 release 字符串选择）。若还要启用 v3.3.7 影子模式，必须
+   （两个常量都保留，由 release 字符串选择）。若还要启用 v3.3.7.1 影子模式，必须
    先确认垫片所需的 KSU 符号与 `CALL26` 注册点在新 LKM 上仍存在（见上），否则
    保持 rootd 回退。v3 stage 0 从 `selinux_state - 7`
    起写 8 字节；换镜像前
@@ -409,7 +409,7 @@ v3.3.7 改用影子表，只有两代精确内核串会走这条路径：
    “新增第二个内核”的范例（运行时选基址 + 门禁分支），而不是替换 yingtian。
    v3.3.6 把它扩展成“同一 SoC 的两代内核”：两个 `selinux_state` 常量同时保留，
    由 release 字符串选择，不要把其中一个折叠或覆盖掉；门禁也要同时接受两代
-   构建串。v3.3.7 起门禁还决定是否启用影子模式（精确内核 + APK 内置垫片），
+   构建串。v3.3.7.1 起门禁还决定是否启用影子模式（精确内核 + APK 内置垫片），
    新增内核必须显式加入 `O1_KERNELS` 并逐项验证，否则只会走 rootd 回退。
 
 KASLR 本身不需要按设备适配：slide 是运行时推导的。
