@@ -10,9 +10,9 @@ and leaves a root daemon for the current boot. Read this file first, then
 
 ## State
 
-- Release **v3.3.7.1** (latest stable, 2026-11-15), `release/o3root2-v3.3.7.1.apk`
-  (`14,255,700 B`, `sha256 1d3b609d4c41c8185f9fce67bdc7f72d3759efc375fc3ffc94cfb2f00e641172`,
-  versionCode 30 / `3.3.7.1`). It adds the **O1 KernelSU shadow syscall table**:
+- Release **v3.3.7.2** (latest stable, 2026-11-15), `release/o3root2-v3.3.7.2.apk`
+  (`14,255,700 B`, `sha256 4ec1564431832e0e866e1b2a6a1bd4a64a03027e8624ad3289752612581912a5`,
+  versionCode 31 / `3.3.7.2`). It adds the **O1 KernelSU shadow syscall table**:
   on the two analysed O1 kernels the payload neutralises two CALL26 calls in the stock
   tiann v3.3.1 LKM — its `sys_enter` registration (`.init.text+0x420`) and its own
   late-load `setenforce(true)` (`.init.text+0x148`, so the payload can still read
@@ -25,12 +25,12 @@ and leaves a root daemon for the current boot. Read this file first, then
   (`SELINUX_RESTORE`) once the shim is live. If the shim fails, the payload calls
   `delete_module("kernelsu")` (`O3SHADOW_ROLLBACK`) and falls back to the
   v3.3.6 rootd-only O1 path — no `-ENOSYS` window. The shadow path is
-  **static-analysis only: it has not been run on O1 hardware**. v3.3.7.1 also
+  **static-analysis only: it has not been run on O1 hardware**. v3.3.7.2 also
   carries the v3.3.6 dual O1 `selinux_state` constants and the both-kernel
   gate, the v3.3.5 skip-KSU fallback, the two-step confirmation, and the
   v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload changed
   again: `libo3p.so` 1,508,628 B sha256 `7dbef710…`, `o3p.bin` 89,912 B; the
-  APK bundles `assets/o3ksu_shadow.ko` (19,256 B, sha256 `337e9458…`).
+  APK bundles `assets/o3ksu_shadow.ko` (19,288 B, sha256 `1acab527…`).
   Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, `14,243,344 B`,
   sha256 `c53bc16b…`, versionCode 28; O1 dual constants, no shadow mode)
   remains available; older v3.3.5 (`14,243,344 B`, sha256 `28dd6652…`,
@@ -47,13 +47,13 @@ and leaves a root daemon for the current boot. Read this file first, then
   `selinux_state` constant (`0xffffffc082958630`): on OS4.0.5.0 / OS4.0.6.0
   the stale address lands inside `selinux_avc` instead of clearing `enforcing`,
   so this build **fails on the new OTA generation** and remains useful only on
-  legacy OS4.0.0.x. It is **not** the O1 tester build for v3.3.7.1 (that is the
+  legacy OS4.0.0.x. It is **not** the O1 tester build for v3.3.7.2 (that is the
   stable APK; see `docs/TESTING_O1.md`). The legacy O1 rootd-only path — the
-  v3.3.7.1 fallback when shadow mode does not apply — is **community-tested
+  v3.3.7.2 fallback when shadow mode does not apply — is **community-tested
   once** (GitHub issue #2: `jinghu` / OS4.0.0.16, two clean boots with `uid=0` +
   `@o3p_rootd` in under 10 s); the maintainer has **not** independently
   verified it, and `dijun` / `violin` remain untested. The current O1 generation
-  is static-analysis only, and the v3.3.7.1 shadow path itself has no hardware
+  is static-analysis only, and the v3.3.7.2 shadow path itself has no hardware
   run. Previous O1 test build
   `release/test/o3root2-v3.3.4-o1-test.apk` (`14,247,440 B`, sha256
   `1a298929…`, versionCode 24) remains in the tree as history.
@@ -99,7 +99,7 @@ and leaves a root daemon for the current boot. Read this file first, then
   gate accepts either analysed build string plus any other
   `6.18.21-android17…-4k` build on an O1 codename in relaxed mode; testers
   reported that v3.3.5 failed on the new OTAs because the stale legacy constant
-  lands inside `selinux_avc`. v3.3.7.1 adds the shadow syscall-table mode on the
+  lands inside `selinux_avc`. v3.3.7.2 fixes the kCFI type-id mismatch in the shadow shim's tracepoint prototypes (the first hardware run hit `CFI failure at init_module`, `expected type: 0x5a76993b`; the prototypes now use `struct tracepoint *`, matching the kernel's `0x687e7b47`). v3.3.7.2 adds the shadow syscall-table mode on the
   two analysed kernels (KernelSU LKM loads behind the `o3ksu_shadow.ko` shim;
   the rootd-only `O3P_NOKSU=1` path stays as the fallback). The legacy O1
   rootd-only path has one community report (`jinghu`, issue #2) and the
@@ -129,7 +129,7 @@ NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload
 # O1 shadow shim (needs the DDK android17-6.18 kdir; app/build.sh copies it by default)
 make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
      ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang modules
-# -> payload/shadow/o3ksu_shadow.ko (19,256 B, sha256 337e9458…)
+# -> payload/shadow/o3ksu_shadow.ko (19,288 B, sha256 1acab527…)
 
 # app (needs SDK + Shizuku jars + your keystore; see docs/BUILD.md)
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... \
@@ -138,7 +138,7 @@ KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... bash app/build.sh
 # test build (hidden root console; version/versionCode are overridable)
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... \
 KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... \
-PAYLOAD=... BETA=1 BETA_VERSION=3.3.7.1-o1-test BETA_CODE=31 bash app/build.sh
+PAYLOAD=... BETA=1 BETA_VERSION=3.3.7.2-o1-test BETA_CODE=32 bash app/build.sh
 ```
 
 ## Map
@@ -257,10 +257,10 @@ v3.3.6 adds the current O1 generation (`g284297031c53`, `sha256 1a971c83…`,
 `selinux_state 0xffffffc082959630`): it was statically compared with the
 legacy build on 2026-11-14 (only the `selinux_state` offset differs), so the
 payload and gate know about it, but it has **no hardware verification**.
-v3.3.7.1 adds the O1 shadow syscall-table mode: it changes kernel dispatch
+v3.3.7.2 adds the O1 shadow syscall-table mode: it changes kernel dispatch
 behaviour (the shim redirects `invoke_syscall` and defers KSU's `sys_enter`
 registration), and it too has **not been run on O1 hardware** — it is static
-design + a clean build only. Do not describe v3.3.7.1 O1 KernelSU as verified.
+design + a clean build only. Do not describe v3.3.7.2 O1 KernelSU as verified.
 v3.3.4 was re-checked on yingtian (2026-11-05): a 65-section SukiSU 4.3.0 LKM loads via
 the kallsyms path (`KSU_LOADER kallsyms found=251 missing=0`, `KSU_INSMOD_OUT:
 [rc=0`, `KSU_MODULE LIVE`), and the LogBox keeps the newest line pinned at the
@@ -275,7 +275,7 @@ matching embedded LKM and the matching manager came to the foreground;
 Not verified (independently): **O1 hardware** beyond the single community
 `jinghu` report on the legacy rootd path — the current O1 generation
 (OS4.0.5.0 / OS4.0.6.0) is static-analysis only, the v3.3.6 constant fix has
-not run on a device, and the **v3.3.7.1 shadow mode has never run on O1
+not run on a device, and the **v3.3.7.2 shadow mode has never run on O1
 hardware**. The maintainer has not reproduced issue #2 (see
 `docs/TESTING_O1.md`); `dijun` / `violin` untested; `lhasa` hardware;
 **original Shizuku** (we use the official `dev.rikka.shizuku` API,
@@ -309,7 +309,7 @@ Negative results — don't repeat without a new idea (details in
   `O1_SHADOW=$SHADOWBOOL`, `VERSION=$BETA_VERSION`, default `3.2.1-console`) and
   a generated `build/AndroidManifest.xml` (versionCode `$BETA_CODE`, default 18,
   `ConsoleActivity` entry). The stable build compiles the tracked
-  `BuildInfo.java` (`CONSOLE=false`, `O1_SHADOW=true`, `3.3.7.1`) and excludes
+  `BuildInfo.java` (`CONSOLE=false`, `O1_SHADOW=true`, `3.3.7.2`) and excludes
   `ConsoleActivity.java`/`ConsoleGate.java`; `Main` reaches the gate only
   via `ConsoleEntry` reflection, so never link `ConsoleGate` from stable
   code.
@@ -327,11 +327,11 @@ Negative results — don't repeat without a new idea (details in
 
 1. Shizuku running in shell mode: `ps -A -o UID,LABEL,ARGS | grep shizuku_plus_server`
    → `2000 u:r:shell:s0`.
-2. Install: `adb install -r release/o3root2-v3.3.7.1.apk`; if MIUI says
+2. Install: `adb install -r release/o3root2-v3.3.7.2.apk`; if MIUI says
    `INSTALL_FAILED_USER_RESTRICTED`, allow install-via-USB or, with root,
-   `pm install -r -d`. Version code 30 has no in-place downgrade path without
+   `pm install -r -d`. Version code 31 has no in-place downgrade path without
    uninstalling; `release/o3root2-v3.3.6.apk` (28) is still available. A
-   locally built test variant (`3.3.7.1-o1-test`, code 31) also installs over 30
+   locally built test variant (`3.3.7.2-o1-test`, code 32) also installs over 31
    and must be uninstalled before returning to the release.
 3. Open the app, grant Shizuku permission, press Continue; wait 20–120 s.
 4. Success markers: `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`,
@@ -374,7 +374,7 @@ Negative results — don't repeat without a new idea (details in
    `/system/bin/su`; report the export even when it fails. v3.3.5 and older
    (including `v3.3.5-o1-test`) embed only the legacy constant and **fail on
    OS4.0.5.0 / OS4.0.6.0**; v3.3.6 fixes the constants but has no shadow mode —
-   use v3.3.7.1 for the shadow path. The legacy rootd path has one community
+   use v3.3.7.2 for the shadow path. The legacy rootd path has one community
    report (`jinghu`, issue #2), the current generation is static-analysis only,
    and the shadow path has never run on hardware — never claim maintainer
    verification.
@@ -435,6 +435,6 @@ Enforcing, `ping`/`nc` OK, manager opened). On O1, v3.3.5–v3.3.6 kept a rootd-
 profile (`O3P_NOKSU=1`) because the KernelSU LKM could not patch
 `sys_call_table` under the EL2 hypervisor; v3.3.6 added the current O1 kernel
 generation (both `selinux_state` constants selected from the release string);
-v3.3.7.1 adds the shadow syscall-table mode, which loads the tiann LKM behind
+v3.3.7.2 adds the shadow syscall-table mode, which loads the tiann LKM behind
 `o3ksu_shadow.ko` on the two analysed kernels and keeps the rootd-only path as
 the fallback. See `docs/TESTING_O1.md` and `docs/O1_KERNELSU_SHADOW.md`.

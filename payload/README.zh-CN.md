@@ -49,7 +49,7 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
    248 符号并集 + address+slide。v3 默认加载**未修改**的模块（不打 init 补丁）：`policycap` 干净，KernelSU
    自己的 `setenforce(1)` 无害（`O3P_CODEPATCH=1` 可回退旧补丁）。随后写
    `/data/local/tmp/o3p_ksu.ko`，从 fork 出的 `/system/bin/sh` 执行 `insmod`。
-   v3.3.5 起 O1 profile 曾导出 `O3P_NOKSU=1`；v3.3.7.1 起在已分析的 O1 内核上
+   v3.3.5 起 O1 profile 曾导出 `O3P_NOKSU=1`；v3.3.7.2 起在已分析的 O1 内核上
    默认走影子表模式（`O3P_O1_SHADOW=1`）：载荷先把内置 LKM 的 sys_enter
    tracepoint 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），加载 LKM 后再加载 `o3ksu_shadow.ko`，由垫片
    在影子表就绪后注册 KernelSU handler，因此不需要写只读的 `sys_call_table`；
@@ -96,7 +96,7 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
 | `ksu/relink_ksu.py` | 离线重链接器，运行时 `ksu_patch` 的参考实现 |
 | `mk_payload.py` | 打包载荷 + 三种 LKM + tag 表/trailer → `libo3p.so` |
 | `shadow/o3ksu_shadow.c` | O1 影子 syscall 表垫片（GPL-2.0）：把 469 项 `sys_call_table` 复制进模块内存，kprobe `invoke_syscall` 换表，影子表就绪后再注册 KernelSU 的 `sys_enter` handler。 |
-| `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,256 B），影子模式下由载荷加载。 |
+| `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,288 B），影子模式下由载荷加载。 |
 | `shadow/Makefile`、`shadow/README.md` | 垫片构建方法与集成说明。 |
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
@@ -112,7 +112,7 @@ KernelSU-Next v3.4.2、SukiSU v4.2.1-r2）+ 每项 24 字节的 tag 表 +
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.7.1 中有变化：`libo3p.so` 1,508,628 B，sha256
+- 二进制在 v3.3.7.2 中有变化：`libo3p.so` 1,508,628 B，sha256
   `7dbef710a7e1d1d52874c07a4b1e348c00d9b8b4de22942b0d7108262a8fc16e`；
   `o3p.bin` 89,912 B —— 同时包含 O1 双代 `selinux_state` 常量与影子表集成。
   影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`

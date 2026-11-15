@@ -1,8 +1,8 @@
-# O1 KernelSU shadow syscall table (v3.3.7.1)
+# O1 KernelSU shadow syscall table (v3.3.7.2)
 
 > Chinese translation: [`O1_KERNELSU_SHADOW.zh-CN.md`](O1_KERNELSU_SHADOW.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Status:** shipped in **v3.3.7.1** (`release/o3root2-v3.3.7.1.apk`, versionCode 30).
+**Status:** shipped in **v3.3.7.2** (`release/o3root2-v3.3.7.2.apk`, versionCode 31).
 It is enabled automatically only on the two analysed O1 kernels; the v3.3.5
 rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The entire
 path is **static analysis + a clean build only — it has never run on O1
@@ -24,7 +24,7 @@ Two properties matter for a fix:
 
 ## Approach: a private table, registered last
 
-v3.3.7.1 builds a **shadow `sys_call_table`** inside a small GPL-2.0 shim module
+v3.3.7.2 builds a **shadow `sys_call_table`** inside a small GPL-2.0 shim module
 and redirects dispatch to it, then registers KSU's handler only after everything
 else is live:
 
@@ -194,9 +194,9 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 
 ## Artifacts and build
 
-- Shipped APK: `release/o3root2-v3.3.7.1.apk` (14,255,700 B, `sha256 1d3b609d…`);
-  embedded `assets/o3ksu_shadow.ko` 19,256 B,
-  `sha256 337e94586933ed91b14438196dc151c84aa6239a1207f16abc97182d530cc992`;
+- Shipped APK: `release/o3root2-v3.3.7.2.apk` (14,255,700 B, `sha256 4ec15644…`);
+  embedded `assets/o3ksu_shadow.ko` 19,288 B,
+  `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`;
   embedded `lib/arm64-v8a/libo3p.so` 1,508,628 B, `sha256 7dbef710…`.
 - Build (DDK `android17-6.18` kdir required):
 
@@ -215,6 +215,24 @@ project; it contains **no** third-party binary or source content. It links
 against kernel and KernelSU symbols at runtime (kallsyms), like the LKM loader,
 and is not derived from KernelSU sources. The bundled LKMs and manager APK
 remain unmodified upstream GPL-3.0 (see `NOTICE.md`).
+
+## Known issue fixed in v3.3.7.2: kCFI type ids
+
+The first v3.3.7.x hardware build declared `tracepoint_probe_register_prio` and
+`tracepoint_probe_unregister` with `void *` arguments. kCFI checks the type id of
+every indirect call, and `void *` vs `struct tracepoint *` is a different type, so
+the kernel raised `CFI failure at init_module` (`expected type: 0x5a76993b`) and
+oopsed. The prototypes must be exactly:
+
+```c
+struct tracepoint;
+typedef int (*o3_tp_reg_fn)(struct tracepoint *tp, void *probe, void *data, int prio);
+typedef int (*o3_tp_unreg_fn)(struct tracepoint *tp, void *probe, void *data);
+```
+
+With that, the call-site id is `0x687e7b47`, which equals the kernel's
+`tracepoint_probe_register_prio` entry hash on the analysed O1 builds. Do not
+"simplify" these prototypes back to `void *`.
 
 ## Open items
 

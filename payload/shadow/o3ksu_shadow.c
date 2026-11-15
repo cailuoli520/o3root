@@ -83,8 +83,12 @@ static bool o3_kp_setresuid_ok;
 static struct callback_head o3_install_cb;
 static atomic_t o3_install_queued = ATOMIC_INIT(0);
 
-typedef int (*o3_tp_reg_fn)(void *tp, void *probe, void *data, int prio);
-typedef int (*o3_tp_unreg_fn)(void *tp, void *probe, void *data);
+struct tracepoint;
+
+/* Must match the kernel prototype exactly: kCFI hashes the argument types,
+ * and `void *` vs `struct tracepoint *` is a different type id. */
+typedef int (*o3_tp_reg_fn)(struct tracepoint *tp, void *probe, void *data, int prio);
+typedef int (*o3_tp_unreg_fn)(struct tracepoint *tp, void *probe, void *data);
 
 /* ---------- helpers ---------- */
 
@@ -253,7 +257,7 @@ static int __init o3_shadow_init(void)
 
 		pr_info("O3SHADOW: S5 tp register begin tp=%#llx fn=%#llx\n",
 			(u64)o3_cfg.tracepoint_sys_enter, (u64)o3_cfg.ksu_sys_enter_handler);
-		ret = reg((void *)(uintptr_t)o3_cfg.tracepoint_sys_enter,
+		ret = reg((struct tracepoint *)(uintptr_t)o3_cfg.tracepoint_sys_enter,
 			  (void *)(uintptr_t)o3_cfg.ksu_sys_enter_handler,
 			  NULL, INT_MIN);
 		pr_info("O3SHADOW: S5 tp register ret=%d\n", ret);
@@ -292,7 +296,7 @@ static void __exit o3_shadow_exit(void)
 		o3_tp_unreg_fn unreg =
 			(o3_tp_unreg_fn)(uintptr_t)o3_cfg.tp_unregister;
 
-		unreg((void *)(uintptr_t)o3_cfg.tracepoint_sys_enter,
+		unreg((struct tracepoint *)(uintptr_t)o3_cfg.tracepoint_sys_enter,
 		      (void *)(uintptr_t)o3_cfg.ksu_sys_enter_handler, NULL);
 		o3_tp_registered = false;
 	}

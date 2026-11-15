@@ -22,12 +22,12 @@
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。
   - `app/assets/ksu-manager.apk` —— 同一 release 的 KernelSU 管理器 APK。
-  - 发布 APK（`release/o3root2-v3.3.7.1.apk`；历史版本
+  - 发布 APK（`release/o3root2-v3.3.7.2.apk`；历史版本
     `release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
     `release/test/o3root2-v3.3.5-o1-test.apk`）
     同时内置管理器 APK 与未修改的官方 LKM；载荷在
     加载时生成*运行时副本*（经 `/proc/kallsyms` 重定位符号）再加载；v3 默认不改 init
-    立即数（`O3P_CODEPATCH=1` 可回退旧补丁）。**唯一例外**是 v3.3.7.1 的 O1
+    立即数（`O3P_CODEPATCH=1` 可回退旧补丁）。**唯一例外**是 v3.3.7.2 的 O1
     影子模式：为阻止 LKM 在被 改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`）影子表就绪前注册 `sys_enter` tracepoint，
     载荷会在运行时副本里把该注册调用（一条 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）；真实
     `sys_call_table` 与仓库内 LKM 文件均不改。离线 `payload/ksu/relink_ksu.py`
@@ -60,7 +60,7 @@
 - 项目：Shizuku — https://github.com/RikkaApps/Shizuku-API
 - 制品：`dev.rikka.shizuku:api`、`:provider`、`:aidl`、`:shared`（13.1.5），由
   `scripts/fetch-toolchain.sh` 从 Maven Central 拉取。
-- 不提交到本仓库；发布 APK（`release/o3root2-v3.3.7.1.apk`；历史版本
+- 不提交到本仓库；发布 APK（`release/o3root2-v3.3.7.2.apk`；历史版本
   `release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
   `release/test/o3root2-v3.3.5-o1-test.apk`）
   中内嵌了由这些 jar 编译出的类。

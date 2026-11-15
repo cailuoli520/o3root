@@ -263,14 +263,14 @@ verified it. The current generation has **no hardware run yet**. The main open
 risks are the older `posix_cpu_timer_del` (O1 uses `__rcu_read_lock` +
 `pid_task` + `__lock_task_sighand`, yingtian uses `timer_lock_sighand`), which
 can change UAF timing, and the fact that the KernelSU LKM route could not land
-before v3.3.7.1 (`v3.3.4-o1-test` showed its `sys_call_table` patch cannot land
-under the EL2 hypervisor), so v3.3.5 skipped it (`O3P_NOKSU=1`); v3.3.7.1's
+before v3.3.7.2 (`v3.3.4-o1-test` showed its `sys_call_table` patch cannot land
+under the EL2 hypervisor), so v3.3.5 skipped it (`O3P_NOKSU=1`); v3.3.7.2's
 shadow mode supersedes that on the two analysed kernels while keeping rootd as
 the fallback. `docs/TESTING_O1.md` is the tester guide.
 
-### v3.3.7.1 — O1 KernelSU shadow syscall table
+### v3.3.7.2 — O1 KernelSU shadow syscall table
 
-On the two analysed O1 kernels v3.3.7.1 loads the tiann KernelSU LKM again,
+On the two analysed O1 kernels v3.3.7.2 loads the tiann KernelSU LKM again,
 without ever writing the real `sys_call_table` page. The sequence is built to
 avoid any window in which KSU's host syscall handler is registered while
 `sys_call_table` is still the stock one (the v3.3.5 failure: the dispatcher slot
@@ -342,7 +342,7 @@ alive for the rest of the boot:
   kernel — legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` or
   current `6.18.21-android17-5-g284297031c53-abogki553682993-4k` — or with any
   `6.18.21-android17…-4k` kernel in the series (relaxed mode). The two analysed
-  strings are `O1_KERNELS[]`; on them v3.3.7.1 enables shadow mode (tiann manager
+  strings are `O1_KERNELS[]`; on them v3.3.7.2 enables shadow mode (tiann manager
   required, custom `.ko` disabled). Any other O1 build in the series is accepted
   in relaxed mode but falls back to the rootd-only path. The current O1
   generation and the shadow path are static-analysis only (see below).
@@ -373,7 +373,7 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3 / v3.3.6 / v3.3.7.1, experimental)
+### O1 profile (v3.3 / v3.3.6 / v3.3.7.2, experimental)
 
 The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
 42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the
@@ -433,7 +433,7 @@ differs from yingtian (see above).
    v3.3.6's O1 profile is the reference for adding kernel generations
    (`O1_KERNELS[]` in the gate, a constant pair selected from the release
    string in the payload) instead of replacing the yingtian one. If the new
-   build should also use the v3.3.7.1 shadow mode, add its release string to the
+   build should also use the v3.3.7.2 shadow mode, add its release string to the
    app's shadow opt-in and to the payload's O1 detection, and re-verify the
    tiann-LKM `CALL26` site and the shim cfg symbols against that image first —
    shadow mode is currently limited to the two analysed kernels.

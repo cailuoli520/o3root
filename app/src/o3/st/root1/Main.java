@@ -1001,7 +1001,7 @@ public class Main extends Activity implements PayloadSink {
         String kv = System.getProperty("os.version", "");
         AlertDialog.Builder b = new AlertDialog.Builder(this);
         b.setTitle("O1 影子模式：风险与说明");
-        b.setMessage("这是 O1 影子模式（v3.3.7.1 正式版）：会在 O1 上加载 tiann KernelSU LKM，"
+        b.setMessage("这是 O1 影子模式（v3.3.7.2 正式版）：会在 O1 上加载 tiann KernelSU LKM，"
                 + "并安装 o3ksu_shadow 影子 syscall 表垫片。\n"
                 + "设备：" + dev + "\n" + kv + "\n\n"
                 + "开始前请确认：\n"

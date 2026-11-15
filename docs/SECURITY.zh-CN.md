@@ -2,7 +2,7 @@
 
 > 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
 
-**适用范围：** v3.3.7.1（2026-11-14）；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** v3.3.7.2（2026-11-14）；旧 v1.7–v2.1 行为会单独标注。
 
 ## 先读这一节
 
@@ -27,7 +27,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   恶意模块能做 root 能做的一切，有 bug 的模块可能让设备 panic。
 - 自定义模块被拒绝、不可读或加载失败时，载荷会自动退回自适应内置 LKM；应用在运行前
   也会提供“退回自适应”的选项。
-- O1 影子模式（v3.3.7.1）下自定义 `.ko` 被禁用：影子垫片依赖内置 tiann v3.3.1 LKM
+- O1 影子模式（v3.3.7.2）下自定义 `.ko` 被禁用：影子垫片依赖内置 tiann v3.3.1 LKM
   的符号与行为，换模块会让影子表契约失效，因此 App 直接拒绝并提示
   `O1 影子模式不支持自定义内核模块`。
 - 识别到 O1 机型时，App 会在启动载荷前要求两步风险确认；这只是防止误触的
@@ -38,7 +38,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   （长按版本行）：通过三道不可跳过的
   确认后可经 rootd socket 执行任意命令。它不新增权限（正式版本来也能启动载荷），
   但把 root 命令执行缩短到一次手势；隐藏入口不是安全边界，正式版（含 v3.3.6 /
-  v3.3.7.1）则完全不含控制台代码。
+  v3.3.7.2）则完全不含控制台代码。
 - v3.3 增加实验性 O1（XRING）内核 profile，适用 `dijun` / `jinghu` /
   `violin`；v3.3.6 起支持 O1 的**两代内核**：旧代 OS4.0.0.x
   （`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
@@ -51,7 +51,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `uid=0` + `@o3p_rootd`，只覆盖 skip-KSU rootd 路径），维护者**未**独立复现，
   `dijun`/`violin` 未测试；新代**只有静态分析（2026-11-14），没有真机验证**，
   v3.3.6 的双常量选择本身也未在真机上执行过。O1 的 `posix_cpu_timer_del` 是旧
-  实现，可能影响 UAF 时序。v3.3.7.1 增加**影子 syscall 表模式**：只在上述两个精确
+  实现，可能影响 UAF 时序。v3.3.7.2 增加**影子 syscall 表模式**：只在上述两个精确
   内核构建上启用，载荷先 NOP 内置 tiann v3.3.1 LKM 的 `sys_enter` 注册调用
   （`CALL26`），加载 LKM 后加载 `o3ksu_shadow.ko`，由垫片把 `sys_call_table`
   复制进模块内存、以 kprobe 把 `invoke_syscall` 分发重定向到影子表，最后才让垫片
@@ -66,7 +66,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `selinux_state` 地址；静态地址若移动，可能把内核写落到错误页。**v3.3.5 及更早
   版本在新代 OTA 上会失败**（旧 `selinux_state` 地址落在 `selinux_avc` 内部而不是
   清 enforcing），新代必须用 v3.3.6+；v3.3.6 没有影子模式，要 KernelSU 需
-  v3.3.7.1。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
+  v3.3.7.2。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
   `docs/TESTING_O1.zh-CN.md`。
 
 
@@ -96,7 +96,7 @@ root 并加载 KernelSU。
 3. 加载一个 KernelSU LKM（运行时按当前 KASLR slide 重链接），**默认不打 init
    补丁**；`policycap` 干净，所以 KSU 自己 `setenforce(1)` 不影响网络。
    `O3P_CODEPATCH=1` 才会回退旧补丁（那时才需要下面的旧脏写注意事项）。O1 上有
-   两条路径：v3.3.7.1 影子模式（仅两代精确内核）会在 `insmod` 前把私有内存副本里
+   两条路径：v3.3.7.2 影子模式（仅两代精确内核）会在 `insmod` 前把私有内存副本里
    tiann LKM 的 `sys_enter` 注册调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），加载 LKM 与 `o3ksu_shadow.ko`
    垫片、影子表接管分发后才允许注册 handler（真实 `sys_call_table` 不写，失败
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
@@ -114,7 +114,7 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
-- O1 影子模式专用：`/data/local/tmp/o3ksu_shadow.ko`（垫片，19,256 B）与
+- O1 影子模式专用：`/data/local/tmp/o3ksu_shadow.ko`（垫片，19,288 B）与
   `/data/local/tmp/o3shadow_report.txt`（LOAD 后写的诊断报告，含 `/proc/modules`
   与 enforce/uptime 摘要），
 - App 外部文件目录下的可选日志。
@@ -138,7 +138,7 @@ v1.8–v2.1 会探测并告警、提供一键 `su -c setenforce 0`；v3.0 已移
 v3 默认终态是 Enforcing、MAC 开启。有三种情况会让设备停在 Permissive：旧
 `O3P_SELDIRTY=1` 路径（或手动 `setenforce 0`）下的 yingtian/lhasa；O1 的
 **rootd 回退路径**（stage 0 清掉 enforcing，且没有加载 LKM 去恢复它）；以及 O1
-影子模式失败回退后的同一次运行。v3.3.7.1 影子模式**成功**时，LKM late-load 的
+影子模式失败回退后的同一次运行。v3.3.7.2 影子模式**成功**时，LKM late-load 的
 `setenforce(true)` 会把 SELinux 拉回 **Enforcing**（与 v3.3.6 及更早的 O1 行为
 不同；影子模式本身也从未在真机验证）。MAC 关闭期间：
 
@@ -158,7 +158,7 @@ KernelSU LKM 是上游为 `android17-6.18`
 （`6.18.32-4k-g47cc22554442-dirty`）构建的，却加载在 `6.18.21-…` 上。运行时
 重链接绕过了符号/CRC 命名空间检查；模块处于 tainted 状态（`/proc/modules` 里的
 `(O)`）。请把它当研究环境，而不是生产级 root。O1 的 rootd 回退路径不加载 LKM，
-因此该 taint 不适用；但 **O1 影子模式（v3.3.7.1）会加载同一个重链接的 tiann LKM**
+因此该 taint 不适用；但 **O1 影子模式（v3.3.7.2）会加载同一个重链接的 tiann LKM**
 并加装 `o3ksu_shadow.ko` 垫片（kprobe + 复制的 syscall 表），该 taint 与 ABI
 风险在影子路径上同样存在，且影子模式从未真机验证。
 
