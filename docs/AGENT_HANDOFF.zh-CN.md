@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 发布 | v3.3.7，`release/o3root2-v3.3.7.apk`（14,255,700 B，sha256 `81970fc3…`，versionCode 29；O1 影子 syscall 表实验支持并入正式版——两代已分析 O1 内核上自动加载 tiann KernelSU LKM + `o3ksu_shadow.ko` 垫片，失败回退 skip-KSU `@o3p_rootd`；双代 `selinux_state` 常量、两步确认、LogBox/LKM 修复保留；无控制台）。上一稳定版 v3.3.6（14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与更早的 v3.3（sha256 `c98a9ced…`）、v3.2 保留在 tag |
+| 发布 | v3.3.7，`release/o3root2-v3.3.7.apk`（14,255,700 B，sha256 `f026d74c…`，versionCode 29；O1 影子 syscall 表实验支持并入正式版——两代已分析 O1 内核上自动加载 tiann KernelSU LKM + `o3ksu_shadow.ko` 垫片，失败回退 skip-KSU `@o3p_rootd`；双代 `selinux_state` 常量、两步确认、LogBox/LKM 修复保留；无控制台）。上一稳定版 v3.3.6（14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与更早的 v3.3（sha256 `c98a9ced…`）、v3.2 保留在 tag |
 | 测试构建 | v3.2.1-console，`release/beta/o3root2-v3.2.1-console.apk`（14,243,344 B，sha256 `9cba365a…`；隐藏 root 控制台；历史版本，v3.3.7 没有公开发布的控制台构建） |
 | O1 测试构建 | v3.3.5-o1-test（历史），`release/test/o3root2-v3.3.5-o1-test.apk`（14,247,440 B，sha256 `405158cc…`；v3.3.5 + 隐藏控制台；**只适用于旧代 OS4.0.0.x，在新代 OS4.0.5.0 / 4.0.6.0 上会因旧 `selinux_state` 常量失败**；也没有影子模式；新 OTA 请用正式版 v3.3.7；旧代**社区实测于 `jinghu`，维护者未独立复验**）。上一 O1 测试构建 v3.3.4-o1-test 保留在 `release/test/o3root2-v3.3.4-o1-test.apk`（14,247,440 B，sha256 `1a298929…`）。另有未发布的 O1 影子表 staging 包 `3.3.6-o1-shadow-test`（versionCode 27，`o1-ksu-shadow` 分支，tag `o1-shadow-table-test2`），不是发布件，功能已并入 v3.3.7 |
 | 已验证设备 | 小米 Pad 9 Pro Max `yingtian`，HyperOS `OS4.0.16.0.XBMCNXM`，内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` |
@@ -547,14 +547,14 @@ adb shell 'tail -f /data/data/o3.st.root1/files/run.log'   # 仅 debuggable 构�
   成功后管理器显示 LKM 工作中，SELinux 回到 Enforcing（LKM late-load 的
   `setenforce(true)`）。回退路径仍打印 `SELWRITE target=0x…959629`（旧代
   `…958629`）、`ENFORCE:[0]`、`UIDNOW`、rootd 行，SELinux Permissive。
-- **载荷/资产**：`libo3p.so` 1,505,724 B sha256
-  `90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`；
-  `o3p.bin` 87,008 B sha256
+- **载荷/资产**：`libo3p.so` 1,507,380 B sha256
+  `87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0`；
+  `o3p.bin` 88,664 B sha256
   `c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`；
   APK 内 `assets/o3ksu_shadow.ko` 18,712 B sha256 `d1d295d5…`。v3.3.6 的
   `libo3p.so` 1,496,860 B / `o3p.bin` 78,144 B 作为历史保留。
 - **发布**：正式版 v3.3.7，`release/o3root2-v3.3.7.apk`，14,255,700 B，sha256
-  `81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`，
+  `f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`，
   versionCode 29 / `3.3.7`，日期 2026-11-14。上一正式版 v3.3.6 继续可用；
   `v3.3.5-o1-test` 与未发布的 `3.3.6-o1-shadow-test`（versionCode 27）均为
   历史。

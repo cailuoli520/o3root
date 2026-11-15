@@ -130,7 +130,7 @@ if [ -n "${NDK_CC:-}" ]; then
   log=$(mktemp)
   if bash payload/build-payload.sh >"$log" 2>&1; then
     got=$("$PY" -c "import hashlib;print(hashlib.sha256(open('payload/build/libo3p.so','rb').read()).hexdigest())")
-    want=90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb
+    want=87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0
     if [ "$got" = "$want" ]; then ok "libo3p.so sha256 matches reference"; else bad "libo3p.so sha256 $got != $want"; fi
   else
     bad "payload build failed"; tail -20 "$log" | sed 's/^/        /'

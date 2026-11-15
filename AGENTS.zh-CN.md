@@ -13,7 +13,7 @@
 ## 状态
 
 - 发布 **v3.3.7**（最新稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
-  （`14,255,700 B`，`sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`，
+  （`14,255,700 B`，`sha256 f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`，
   versionCode 29 / `3.3.7`）。它把 O1 **影子 syscall 表**实验支持并入正式版：
   在两代已分析 O1 内核上，App 自动要求 tiann KernelSU 管理器并加载内置 tiann
   v3.3.1 LKM；载荷在 `insmod` 前把该 LKM 的 `sys_enter` tracepoint 注册调用改成
@@ -24,7 +24,7 @@
   垫片失败时载荷 `delete_module("kernelsu")` 并回退 skip-KSU `@o3p_rootd` 路径，
   不会把设备留在 `-ENOSYS` 状态。v3.3.6 的双代 `selinux_state` 常量（新代
   `0xffffffc082959630` / 旧代 `0xffffffc082958630`）与利用逻辑不变。payload/资产
-  有变化：`libo3p.so` 1,505,724 B（sha256 `90ee413d…`）、`o3p.bin` 87,008 B
+  有变化：`libo3p.so` 1,507,380 B（sha256 `87c56a58…`）、`o3p.bin` 88,664 B
   （sha256 `c6a9ff18…`）、APK 内 `assets/o3ksu_shadow.ko` 18,712 B（sha256
   `d1d295d5…`）。上一稳定版 v3.3.6（`release/o3root2-v3.3.6.apk`，`14,243,344 B`，
   sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（`release/o3root2-v3.3.5.apk`，
@@ -112,8 +112,8 @@ bash scripts/fetch-toolchain.sh   # android.jar、build-tools r34、Shizuku jars
 
 # payload（需要 NDK clang）
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# 参考结果（v3.3.7）：payload（o3p.bin）87,008 B；含三种 LKM 的 libo3p.so
-# 1,505,724 B，sha256 90ee413d…40164
+# 参考结果（v3.3.7）：payload（o3p.bin）88,664 B；含三种 LKM 的 libo3p.so
+# 1,507,380 B，sha256 87c56a58…40164
 
 # app（需要 SDK + Shizuku jars + 你自己的 keystore；见 docs/BUILD.md）
 # SHADOW 默认 1：把 payload/shadow/o3ksu_shadow.ko 打进 APK assets（18,712 B），
@@ -157,12 +157,17 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
    Enforcing 后 Wi-Fi 仍正常；日志里 `KSU_CODEPATCH skip` 即正确路径。
    仅用于对比时可用 `O3P_CODEPATCH=1` 回退旧补丁（`.rela.init.text` 动态定位，
    tiann/Next `0x144`、SukiSU `0x178`；文件偏移 `0x22144`/`0x37144`/`0x3e178`）。
-   **绝对不要**改 `+0x148` 的 `bl setenforce`：该槽位带 `CALL26` 重定位，加载器会重写它，
-   结果是 `Undefined instruction`、模块卡在 `coming`（见 `docs/APP_O3_ROOT.md`）。
-   O1 影子流程**确实会改** tiann LKM 的**内存副本**：把它的
-   `tracepoint_probe_register_prio` 注册调用（一条 `CALL26`）改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`），好让垫片
-   在影子表就绪后最后注册 KSU `sys_enter` handler；仓库内 LKM 文件保持不变，
-   且只在 `O3P_O1_SHADOW=1` 时发生。
+   **不要把 `+0x148` 的 `bl setenforce` 直接改成字面 NOP**：该槽位带 `CALL26`
+   重定位，加载器会把它重写成 `0xD4000000`-class BRK，结果是
+   `Undefined instruction`、模块卡在 `coming`（见 `docs/APP_O3_ROOT.md`）。
+   O1 影子流程会用安全写法（`mov w0,#0` + 清 `CALL26` 重定位为
+   `R_AARCH64_NONE`）改 tiann LKM **内存副本**的两处调用：
+   `tracepoint_probe_register_prio`（`.init.text+0x420`），让垫片最后注册
+   KSU `sys_enter` handler；以及 KSU late-load 自己的 `setenforce(true)`
+   （`.init.text+0x148`）——否则 KSU 会先恢复 Enforcing，payload 之后再也
+   读不到 /proc/kallsyms 里的模块符号。垫片就绪后 payload 自己写
+   `/sys/fs/selinux/enforce` 恢复 Enforcing（日志 `SELINUX_RESTORE`）。仓库内
+   LKM 文件保持不变，且只在 `O3P_O1_SHADOW=1` 时发生。
 3. **写原语只能写 `0` 或“受控页指针”。** 它写入 `[forged_node]` 并解引用
    `parent = value & ~3`，所以 `0x100` 会被当作地址解引用。不要“干脆写
    0x0100”。

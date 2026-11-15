@@ -65,14 +65,14 @@ PAYLOAD=.../payload/build/libo3p.so           # default is this
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      87,008 B (payload)
-# build/libo3p.so    1,505,724 B (payload + three LKMs, blob v2 trailer)
+# build/o3p.bin      88,664 B (payload)
+# build/libo3p.so    1,507,380 B (payload + three LKMs, blob v2 trailer)
 ```
 
 `build-payload.sh` only needs `NDK_CC`. The KernelSU LKM is in
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`; the default output matches
 the reference build in `release/o3root2-v3.3.7.apk`
-(`libo3p.so` 1,505,724 B, `sha256 90ee413d…`) and `o3p.bin` 87,008 B
+(`libo3p.so` 1,507,380 B, `sha256 87c56a58…`) and `o3p.bin` 88,664 B
 (`sha256 c6a9ff18…`). The v3.3.7 payload adds the O1 shadow-shim loader
 (`O3P_O1_SHADOW`, deferred `sys_enter` registration) on top of the v3.3.6
 dual-generation `selinux_state` constants; the previous stable v3.3.6 payload
@@ -223,10 +223,10 @@ The app's LogBox shows every payload stage; use **Export log** to write
 Reference build (v3.3.7, `release/o3root2-v3.3.7.apk`):
 
 - APK `14,255,700` bytes
-- `sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`
-- payload `libo3p.so` `1,505,724` bytes (with the stock LKM),
-  `sha256 90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`;
-  `o3p.bin` `87,008` bytes, `sha256
+- `sha256 f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`
+- payload `libo3p.so` `1,507,380` bytes (with the stock LKM),
+  `sha256 87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0`;
+  `o3p.bin` `88,664` bytes, `sha256
   c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`.
 - shadow shim `assets/o3ksu_shadow.ko` (also `payload/shadow/o3ksu_shadow.ko`)
   `18,712` bytes,

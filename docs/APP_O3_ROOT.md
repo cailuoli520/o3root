@@ -9,7 +9,7 @@
 
 > 当前发布件是 **v3.3.7**（稳定版，2026-11-14）：`release/o3root2-v3.3.7.apk`
 > （14,255,700 B，sha256
-> `81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`，
+> `f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`，
 > versionCode 29）；上一稳定版 **v3.3.6**：`release/o3root2-v3.3.6.apk`
 > （14,243,344 B，sha256
 > `c53bc16bf52f874aa5392463d91c7a263dc25884141dc85bdc1fc53ca550bf1d`，
@@ -906,10 +906,10 @@ after the first `D3ADDR`; it stays behind `O3P_D3V3` for analysis only.
   回退路径仍打印 `SELWRITE target=0x…959629`（旧代 `…958629`）、
   `ENFORCE:[0]`、`UIDNOW`、rootd 行，终态 Permissive。
 - 产物：正式版 `release/o3root2-v3.3.7.apk` 14,255,700 B，sha256
-  `81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`，
-  versionCode 29 / versionName 3.3.7；载荷 `libo3p.so` 1,505,724 B sha256
-  `90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`，容器内
-  `o3p.bin` 87,008 B sha256
+  `f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`，
+  versionCode 29 / versionName 3.3.7；载荷 `libo3p.so` 1,507,380 B sha256
+  `87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0`，容器内
+  `o3p.bin` 88,664 B sha256
   `c6a9ff18e1c000fa6c9096bff8bfb6b9b562f7a5d5d0cad04881ccd522593966`；APK 资产
   `assets/o3ksu_shadow.ko` 18,712 B sha256
   `d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`。

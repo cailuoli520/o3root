@@ -1282,8 +1282,12 @@ public class Main extends Activity implements PayloadSink {
         best = Math.max(best, vSlide);
         String tip = null;
         if (best < 0) {
-            if (s.indexOf("KSU_INSMOD_OUT rc=0") < 0 && s.indexOf("KSU_INSMOD_OUT") >= 0) {
+            if (s.indexOf("KSU_INSMOD_OUT:[rc=0") < 0 && s.indexOf("KSU_INSMOD_OUT") >= 0) {
                 tip = "KSU 模块加载失败（insmod 返回非 0）——检查内核版本或已有其它 root 方案";
+            } else if (s.indexOf("O3SHADOW_SYM got=0") >= 0) {
+                tip = "影子表解析 KernelSU 模块符号失败（kallsyms 受限/SELinux 强制）——看 SELINUX_RESTORE 与 O3SHADOW_KLOG";
+            } else if (s.indexOf("SELINUX_RESTORE rc=-") >= 0) {
+                tip = "恢复 SELinux Enforcing 失败——系统仍为 Permissive，请回传日志";
             } else if (s.indexOf("KSU_PATCH symtabs=") >= 0 && s.indexOf("missing=0") < 0) {
                 tip = "KSU 符号缺失——内核与内置模块版本不匹配";
             } else if (!rootOk) {

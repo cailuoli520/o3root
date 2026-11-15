@@ -78,8 +78,8 @@ Check yours on the device with `uname -r`.
 - **Unchanged:** the v3.3.6 gate (both analysed kernels exact; other
   `6.18.21-android17…-4k` builds accepted in relaxed mode), the dual
   `selinux_state` selection, the exploit logic and the rootd protocol.
-- The payload changed in v3.3.7: `libo3p.so` 1,505,724 B (`sha256 90ee413d…`),
-  `o3p.bin` 87,008 B; the APK also embeds `assets/o3ksu_shadow.ko`
+- The payload changed in v3.3.7: `libo3p.so` 1,507,380 B (`sha256 87c56a58…`),
+  `o3p.bin` 88,664 B; the APK also embeds `assets/o3ksu_shadow.ko`
   (18,712 B, `sha256 d1d295d5…`).
 
 ## Why the LKM used to be skipped
@@ -101,7 +101,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
 - The v3.3.7 stable APK: `release/o3root2-v3.3.7.apk`, 14,255,700 B,
-  `sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`,
+  `sha256 f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`,
   versionCode 29.
 - Android 17 note: Shizuku 13.5.4 crashes on Android 17
   (`AbstractMethodError: IProcessObserver.onProcessStarted`). O1 testers need a
@@ -122,7 +122,7 @@ table is live, so a failure rolls back cleanly to the rootd path.
    adb install -r release/o3root2-v3.3.7.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
    # versionCode=29  versionName=3.3.7
-   sha256sum release/o3root2-v3.3.7.apk   # 81970fc3…b09b
+   sha256sum release/o3root2-v3.3.7.apk   # f026d74c…b09b
    ```
 
    Older build? v3.3.5 is code 25 and v3.3.6 is code 28 (both lower than 29, so
@@ -167,10 +167,12 @@ SELINUX_PROFILE kernel=6.18.21-android17-5-g284297031c53-abogki553682993-4k base
 SELWRITE target=0xffffffc082959629 want=0x0 val=0x0 SEL_OK state=0x0
 ENFORCE:[0]
 KSU_TP_NOP n=1 off=0x420
+KSU_SE_NOP n=1 off=0x148
 KSU_MODULE LIVE
 O3SHADOW_PREP got=6 uid=<manager uid> table=... inv=... suid=... tp=... treg=... tunreg=...
 O3SHADOW_SYM got=5 disp=... nr=... fd=... patch=... handler=...
 O3SHADOW_LOAD rc=0 target_uid=<manager uid>
+SELINUX_RESTORE rc=0 enforce=1
 ★ UIDNOW uid=0 euid=0 gid=0
 ROOTD start / ROOTD sock ready
 FULLROOT armed=1

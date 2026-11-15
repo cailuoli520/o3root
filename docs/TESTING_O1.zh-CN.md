@@ -94,9 +94,9 @@ v3.3.6 让 payload 同时携带两代常量，按内核 release 字符串选择�
   里仍带 “staging” 字样，属滞后措辞，v3.3.7 已是正式版）；成功后按钮为
   **打开 KernelSU** 并自动拉起管理器，而不是 **再次运行**。影子模式成功时终端
   SELinux 回到 **Enforcing**；回退路径仍以 Permissive 结束。
-- **载荷/垫片有变化**：v3.3.7 的 `libo3p.so` 1,505,724 B，sha256
-  `90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`；
-  `o3p.bin` 87,008 B。APK 内 `assets/o3ksu_shadow.ko` 18,712 B，sha256
+- **载荷/垫片有变化**：v3.3.7 的 `libo3p.so` 1,507,380 B，sha256
+  `87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0`；
+  `o3p.bin` 88,664 B。APK 内 `assets/o3ksu_shadow.ko` 18,712 B，sha256
   `d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`。
 - **正式版没有隐藏 root 控制台**：root 请通过日志里的 `ROOTD_OUT` 行、KernelSU
   管理器或 `adb` 验证。历史测试构建 `v3.3.5-o1-test`（含控制台）只适用旧代，且在
@@ -137,7 +137,7 @@ adb install -r release/o3root2-v3.3.7.apk
 ```
 
 先核对产物：14,255,700 B，sha256
-`81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`
+`f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`
 （versionCode 29 / versionName `3.3.7`）。versionCode 29 高于历史测试构建
 （26）；从 `v3.3.5-o1-test` 换回正式版可直接覆盖安装，反过来需要先卸载或用
 `adb install -r -d`。
@@ -154,8 +154,8 @@ adb install -r release/o3root2-v3.3.7.apk
 4. 按提示授予 Shizuku 权限；若缺少 tiann KernelSU 管理器，按提示用它内置的
    管理器 APK 安装（或自行安装 tiann 分支）。载荷会在确认后启动，等待 20–120 s。
 5. 影子模式成功标记（顺序见下一节）：`KSU_TP_NOP n=1 off=0x…` →
-   `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` →
-   `O3SHADOW_LOAD rc=0`；随后 App 自动打开 KernelSU 管理器，管理器显示
+   `KSU_SE_NOP n=1 off=0x148` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
+   `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → `SELINUX_RESTORE rc=0 enforce=1`；随后 App 自动打开 KernelSU 管理器，管理器显示
    **LKM 工作中 / 已授权**，SELinux 回到 **Enforcing**。
 6. 若出现 `O3SHADOW_ROLLBACK` 或 `O3SHADOW_LOAD rc≠0`：垫片安装失败，KernelSU
    已被自动卸载，本次按 **rootd 回退**成功标准判定（见下），并务必把日志和
@@ -237,7 +237,7 @@ KernelSU——按回退标准记录，并反馈失败原因。
 
 开 issue（GitLab 主仓库；历史 GitHub issue #2 / #3 仅作记录），附上：
 
-- **APK 文件名及其 sha256**（`o3root2-v3.3.7.apk` 对应 `81970fc3…`）—— 用于锁定
+- **APK 文件名及其 sha256**（`o3root2-v3.3.7.apk` 对应 `f026d74c…`）—— 用于锁定
   确切产物；
 - 设备代号、完整 `Build.FINGERPRINT`、`uname -r` / 内核行，以及 OS4 构建号
   （`OS4.0.0.x` 还是 `OS4.0.5.0` / `4.0.6.0`）；

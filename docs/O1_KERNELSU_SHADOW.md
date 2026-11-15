@@ -45,7 +45,12 @@ else is live:
    `__tracepoint_sys_enter`) would make the following `cbnz w0` take the error
    path and fail `insmod`. `mov w0,#0` reports success and the shim registers
    the real handler later. The committed `payload/lkm/` file stays
-   byte-identical. Then it loads the LKM.
+   byte-identical. The same safe rewrite is applied to KSU's own
+   `setenforce(true)` call at `.init.text+0x148`: KSU's late-load path would
+   otherwise restore SELinux Enforcing before step 3 can read the module
+   symbols through `/proc/kallsyms`. Once the shim is live the payload writes
+   `1` to `/sys/fs/selinux/enforce` (`SELINUX_RESTORE`) so the device still
+   ends in Enforcing. Then it loads the LKM.
 3. **Install the shim.** `o3_shadow_install()` resolves the KSU symbols
    (`ksu_syscall_dispatcher`, `ksu_dispatcher_nr`, `ksu_install_fd`,
    `ksu_patch_text`, `ksu_sys_enter_handler`), writes the cfg and
@@ -189,10 +194,10 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 
 ## Artifacts and build
 
-- Shipped APK: `release/o3root2-v3.3.7.apk` (14,255,700 B, `sha256 81970fc3…`);
+- Shipped APK: `release/o3root2-v3.3.7.apk` (14,255,700 B, `sha256 f026d74c…`);
   embedded `assets/o3ksu_shadow.ko` 18,712 B,
   `sha256 d1d295d5f3ddfdcdb7939d72b3b570e088ec5d3287f09888632c9966a8c8976c`;
-  embedded `lib/arm64-v8a/libo3p.so` 1,505,724 B, `sha256 90ee413d…`.
+  embedded `lib/arm64-v8a/libo3p.so` 1,507,380 B, `sha256 87c56a58…`.
 - Build (DDK `android17-6.18` kdir required):
 
   ```bash

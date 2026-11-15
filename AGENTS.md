@@ -11,22 +11,25 @@ and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v3.3.7** (latest stable, 2026-11-14), `release/o3root2-v3.3.7.apk`
-  (`14,255,700 B`, `sha256 81970fc3bfa60cc4d18abfba59e158a8d2f72f31004fe046e6db84d4c9ec0c8a`,
+  (`14,255,700 B`, `sha256 f026d74ca161e40fbb7231c750583de5b15343fadc5fe06df968d3aa1d5e9fb4`,
   versionCode 29 / `3.3.7`). It adds the **O1 KernelSU shadow syscall table**:
-  on the two analysed O1 kernels the payload neutralises the stock tiann v3.3.1 LKM's
-  `sys_enter` registration (the `CALL26` at `.init.text+0x420`), loads the LKM,
+  on the two analysed O1 kernels the payload neutralises two CALL26 calls in the stock
+  tiann v3.3.1 LKM — its `sys_enter` registration (`.init.text+0x420`) and its own
+  late-load `setenforce(true)` (`.init.text+0x148`, so the payload can still read
+  `/proc/kallsyms`) — loads the LKM,
   then loads `o3ksu_shadow.ko`, which copies the 469-entry `sys_call_table` into
   module memory, puts KSU's dispatcher in the `ksu_dispatcher_nr` slot,
   redirects `invoke_syscall` through a kprobe, and only then registers KSU's
   static `sys_enter` handler via `tracepoint_probe_register_prio(…, INT_MIN)`;
-  the real table page is never written. If the shim fails, the payload calls
+  the real table page is never written and the payload restores Enforcing itself
+  (`SELINUX_RESTORE`) once the shim is live. If the shim fails, the payload calls
   `delete_module("kernelsu")` (`O3SHADOW_ROLLBACK`) and falls back to the
   v3.3.6 rootd-only O1 path — no `-ENOSYS` window. The shadow path is
   **static-analysis only: it has not been run on O1 hardware**. v3.3.7 also
   carries the v3.3.6 dual O1 `selinux_state` constants and the both-kernel
   gate, the v3.3.5 skip-KSU fallback, the two-step confirmation, and the
   v3.3.4 LogBox + custom-LKM loader fixes; no console. The payload changed
-  again: `libo3p.so` 1,505,724 B sha256 `90ee413d…`, `o3p.bin` 87,008 B; the
+  again: `libo3p.so` 1,507,380 B sha256 `87c56a58…`, `o3p.bin` 88,664 B; the
   APK bundles `assets/o3ksu_shadow.ko` (18,712 B, sha256 `d1d295d5…`).
   Previous stable v3.3.6 (`release/o3root2-v3.3.6.apk`, `14,243,344 B`,
   sha256 `c53bc16b…`, versionCode 28; O1 dual constants, no shadow mode)
@@ -121,7 +124,7 @@ bash scripts/fetch-toolchain.sh   # android.jar, build-tools r34, Shizuku jars, 
 
 # payload  (needs an NDK clang)
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# reference result: 87,008 B payload (o3p.bin); libo3p.so 1,505,724 B, sha256 90ee413d…0164
+# reference result: 88,664 B payload (o3p.bin); libo3p.so 1,507,380 B, sha256 87c56a58…0164
 
 # O1 shadow shim (needs the DDK android17-6.18 kdir; app/build.sh copies it by default)
 make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
@@ -172,14 +175,19 @@ PAYLOAD=... BETA=1 BETA_VERSION=3.3.7-o1-test BETA_CODE=30 bash app/build.sh
    Wi-Fi path stays healthy. `KSU_CODEPATCH skip` is the expected line.
    `O3P_CODEPATCH=1` restores the legacy patch (dynamic `.rela.init.text`
    rewrite, offsets `0x144` tiann / KernelSU-Next, `0x178` SukiSU) for
-   comparison only. Do **not** patch the `bl setenforce` itself:
-   that slot carries a `CALL26` relocation, the loader rewrites it, and the
-   result is `Undefined instruction` with the module stuck in `coming` (see
-   `docs/APP_O3_ROOT.md`). The O1 shadow flow does patch one CALL26 in the
-   **in-memory copy** of the tiann LKM (its `tracepoint_probe_register_prio`
-   call is rewritten to `mov w0,#0` and its `CALL26` relocation is cleared, so both the loader and the `cbnz w0` check stay safe) so the shim can register KSU's `sys_enter` handler last;
-   the committed LKM file stays unmodified and this applies only with
-   `O3P_O1_SHADOW=1`.
+   comparison only. Do **not** patch the `bl setenforce` slot with a literal
+   NOP: that slot carries a `CALL26` relocation, the loader rewrites it, and
+   the result is `Undefined instruction` with the module stuck in `coming` (see
+   `docs/APP_O3_ROOT.md`). The O1 shadow flow patches two CALL26 sites in the
+   **in-memory copy** of the tiann LKM with the safe rewrite (`mov w0,#0` plus
+   an `R_AARCH64_NONE` relocation): its `tracepoint_probe_register_prio` call
+   (`.init.text+0x420`), so the shim can register KSU's `sys_enter` handler
+   last; and KSU's own late-load `setenforce(true)` (`.init.text+0x148`) —
+   otherwise KSU restores Enforcing before the payload can resolve the module
+   symbols through `/proc/kallsyms`. Once the shadow table is live the payload
+   writes `1` to `/sys/fs/selinux/enforce` itself (`SELINUX_RESTORE`), so the
+   device still ends in Enforcing. The committed LKM file stays unmodified and
+   this applies only with `O3P_O1_SHADOW=1`.
 3. **The write primitive can only write `0` or a controlled-page pointer.**
    It writes `[forged_node]` and dereferences `parent = value & ~3`, so `0x100`
    would be dereferenced. Don't "just write 0x0100".

@@ -117,9 +117,9 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary changed in v3.3.7 (`libo3p.so` 1,505,724 B, sha256
-  `90ee413de09aeef4618fdeac5c513644ab63b0b8b5833e47dd889943b79048cb`;
-  `o3p.bin` 87,008 B): it carries both O1 `selinux_state` constants (legacy
+- The binary changed in v3.3.7 (`libo3p.so` 1,507,380 B, sha256
+  `87c56a58c3324505fecbe8318b8857e79cfe54b8741a76a1c28c7d071a55d5c0`;
+  `o3p.bin` 88,664 B): it carries both O1 `selinux_state` constants (legacy
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` ->
   `0xffffffc082958630`, current OS4.0.5.0 / OS4.0.6.0
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k` ->
