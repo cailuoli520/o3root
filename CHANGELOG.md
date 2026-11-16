@@ -2,6 +2,14 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## 从 v3.3.7.2 升级到 4.0.0.0（累计变更）
+
+- 管理：新增 SukiSU Nova 支持（com.sukisu.nova，UAPI 6，tag 4 LKM）；保留 KernelSU / KernelSU-Next / 旧 SukiSU Ultra。
+- 内核链：回收阶段 v2（多轮回收 + 8 KiB pipe + BAD_OFFSET_REPAIR + SAFE_ABORT 安全中止）；trace probe 修复。
+- 界面与品牌：Oxygen Root 改名、液氧配色与新图标、设备/适配/内核信息行、日志三档过滤、日志导出分享、自动滚动修复。
+- 实测：yingtian / OS4.0.21 10 次冷启动 8 次成功、0 次 panic；成功率冻结在 8/10。
+- 适配：yingtian / lhasa（未真机）；O1：jinghu / dijun / violin（影子模式仅两代已分析内核）。
+
 ## v4.0.0.0 — 2026-11-17（Oxygen Root 正式版）
 
 - **更名**：O3 Root → **Oxygen Root**；`versionName 4.0.0.0` / `versionCode 40000`，包名仍为 `o3.st.root1`，可直接覆盖升级。
