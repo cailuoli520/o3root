@@ -178,8 +178,8 @@ adb install -r release/o3root2-v4.0.0.0.apk
 # 如果 MIUI 拒绝：先在开发者选项里允许“USB 安装”
 ```
 
-先核对产物：14,358,100 B，sha256
-`df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`
+先核对产物：14,362,196 B，sha256
+`b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`
 （versionCode 40000 / versionName `4.0.0.0`）。versionCode 40000 高于历史测试
 构建（26）与旧正式版 v3.3.7.4（33）、v3.3.6（28）；从 `v3.3.5-o1-test` 换回正式版
 可直接覆盖安装，反过来需要先卸载或用 `adb install -r -d`。v3.3.7.4 与 v3.3.7.3
@@ -300,7 +300,7 @@ adb install -r release/o3root2-v4.0.0.0.apk
 
 开 issue（GitLab 主仓库；历史 GitHub issue #2 / #3 仅作记录），附上：
 
-- **APK 文件名及其 sha256**（`o3root2-v4.0.0.0.apk` 对应 `df515b97…c40983`）—— 用于锁定
+- **APK 文件名及其 sha256**（`o3root2-v4.0.0.0.apk` 对应 `b48fe2e4…c7b4ce1f`）—— 用于锁定
   确切产物；
 - 设备代号、完整 `Build.FINGERPRINT`、`uname -r` / 内核行，以及 OS4 构建号
   （`OS4.0.0.x` 还是 `OS4.0.5.0` / `4.0.6.0`）；

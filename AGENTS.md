@@ -11,8 +11,8 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v4.0.0.0** (latest stable, 2026-11-17),
-  `release/o3root2-v4.0.0.0.apk` (`14,358,100 B`, sha256
-  `df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`,
+  `release/o3root2-v4.0.0.0.apk` (`14,362,196 B`, sha256
+  `b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`,
   versionCode 40000 / `4.0.0.0`, display name **Oxygen Root**; the package id
   stays `o3.st.root1`, so it upgrades in place). This is a **packaging/identity
   release**: the payload is **byte-identical** to v3.3.7.4 (`libo3p.so`
@@ -423,7 +423,7 @@ kernel or exploit code**: the payload is byte-identical to v3.3.7.4
 (`libo3p.so`/`o3p.bin` sha256 match) and the app-side gates are unchanged, so
 the v3.3.7.4 maintainer measurements carry over verbatim and the
 supported-device matrix / risk profile do not change. `scripts/verify.sh`
-checks the v4.0.0.0 packaging: APK sha256 `df515b97…0983`, versionName
+checks the v4.0.0.0 packaging: APK sha256 `b48fe2e4…c7b4ce1f`, versionName
 `4.0.0.0`, versionCode 40000, no console activity, the payload hashes and the
 shim hash. The icon and the frozen success rate are app/packaging changes, not
 kernel verification. O1 status is unchanged — `community-tested once` on

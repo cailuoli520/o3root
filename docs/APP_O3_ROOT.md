@@ -1108,8 +1108,8 @@ App / UI：
 - 其他设备（如 OS3 / 6.6 内核）被固件门禁拒绝。
 
 产物与发布：
-- `release/o3root2-v4.0.0.0.apk`：14,358,100 B，sha256
-  `df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`，
+- `release/o3root2-v4.0.0.0.apk`：14,362,196 B，sha256
+  `b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`，
   versionCode 40000 / versionName `4.0.0.0`（2026-11-17）。
 - payload 与 v3.3.7.4 **逐字节相同**：`libo3p.so` 2,132,836 B，sha256
   `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；

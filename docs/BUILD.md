@@ -254,7 +254,7 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 Reference build (v4.0.0.0, `release/o3root2-v4.0.0.0.apk`):
 
 - APK `14358100` bytes
-- `sha256 df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`
+- `sha256 b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`
 - versionCode 40000 / versionName `4.0.0.0`; the payload and shim below are
   byte-identical to v3.3.7.4 — v4.0.0.0 only re-packages the APK (new launcher
   icon, major version identity) and freezes the success-rate optimisation

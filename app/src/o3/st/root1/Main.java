@@ -169,6 +169,9 @@ public class Main extends Activity implements PayloadSink {
         return m == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    private TextView supView;
+    private final ArrayList<TextView> mutedLabels = new ArrayList<>();
+
     private void applyPalette() {
         if (isNight()) {
             /* liquid-oxygen (LOX) palette: deep navy surfaces, ice-blue accents */
@@ -180,7 +183,7 @@ public class Main extends Activity implements PayloadSink {
         } else {
             /* liquid-oxygen (LOX) palette, light variant */
             BG = 0xFFF2FAFF; CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFD3E7F4;
-            TEXT = 0xFF0A1B26; MUTED = 0xFF5C7C8F; DEV = 0xFF7E9AAA;
+            TEXT = 0xFF0A1B26; MUTED = 0xFF47616F; DEV = 0xFF54707F;
             ACCENT = 0xFF0B7FC4; WARN = 0xFFB45309;
             LOG = 0xFF22394A; LOG_BG = 0xFFF6FBFE; LOG_EDGE = 0xFFD3E7F4;
             BTN_TEXT = 0xFFFFFFFF; OK = 0xFF0C86A8; BAD = 0xFFC0392B;
@@ -209,6 +212,15 @@ public class Main extends Activity implements PayloadSink {
         logTitleView.setTextColor(MUTED);
         logScroll.setBackground(roundStroked(LOG_BG, 12, LOG_EDGE));
         logView.setTextColor(LOG);
+        if (supView != null) {
+            supView.setTextColor(MUTED);
+        }
+        for (TextView ml : mutedLabels) {
+            ml.setTextColor(MUTED);
+        }
+        if (logView != null && !logLines.isEmpty()) {
+            rebuildLogView();
+        }
         btn.setBackground(round(ACCENT, 14));
         btn.setTextColor(BTN_TEXT);
         if (koView != null) {
@@ -216,6 +228,9 @@ public class Main extends Activity implements PayloadSink {
         }
         tvShizuku.setTextColor(binderAlive ? OK : BAD);
         if (binderAlive) {
+            tvSelinux.setTextColor(MUTED);
+            tvKsu.setTextColor(MUTED);
+        } else {
             tvSelinux.setTextColor(MUTED);
             tvKsu.setTextColor(MUTED);
         }
@@ -272,6 +287,7 @@ public class Main extends Activity implements PayloadSink {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, dp(6), 0, dp(6));
         TextView l = text(label, 13, MUTED, false);
+        mutedLabels.add(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         row.addView(l, lp);
@@ -308,8 +324,9 @@ public class Main extends Activity implements PayloadSink {
         root.addView(devv);
 
         String supTxt = DeviceNames.supported()
-                + "\n内核 " + System.getProperty("os.version");
-        TextView sup = text(supTxt, 10, MUTED, false);
+                + "\n内核：" + System.getProperty("os.version");
+        TextView sup = text(supTxt, 11, MUTED, false);
+        supView = sup;
         sup.setPadding(0, dp(3), 0, 0);
         root.addView(sup);
 

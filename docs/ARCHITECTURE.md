@@ -462,8 +462,8 @@ not change.
   "loose" profile (no KernelSU, SELinux may stay Permissive, best-effort
   offsets) — documented risk, not a v4 regression. Any other device (OS3 /
   `6.6` kernels) is rejected by the firmware gate.
-- Artifacts: `release/o3root2-v4.0.0.0.apk` 14,358,100 B, sha256
-  `df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`,
+- Artifacts: `release/o3root2-v4.0.0.0.apk` 14,362,196 B, sha256
+  `b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`,
   versionCode 40000, tag `v4.0.0.0`; payload `libo3p.so` 2,132,836 B sha256
   `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`; O1 shim 19,288 B sha256
   `1acab527…` (all unchanged from v3.3.7.4). The v3.3.7.4 APK was withdrawn from

@@ -18,7 +18,7 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
   `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
 - Releases: **v4.0.0.0** (**Oxygen Root**) is marked **Latest** with
-  `o3root2-v4.0.0.0.apk` (14,358,100 B, sha256 `df515b97…c40983`) and
+  `o3root2-v4.0.0.0.apk` (14,362,196 B, sha256 `b48fe2e4…c7b4ce1f`) and
   `SHA256SUMS.txt`. It is a **packaging/identity release**: the payload is
   **byte-identical** to v3.3.7.4 (`libo3p.so` 2,132,836 B sha256 `9f174f12…`,
   `o3p.bin` 94,112 B sha256 `fb296b0c…`, shadow shim 19,288 B sha256
