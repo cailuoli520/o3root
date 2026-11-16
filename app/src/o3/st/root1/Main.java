@@ -38,6 +38,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.util.ArrayList;
 
 import rikka.shizuku.Shizuku;
 
@@ -65,6 +66,9 @@ public class Main extends Activity implements PayloadSink {
     private boolean autoFollowLog = true;
     private boolean userTouchingLog;
     private boolean programmaticScroll;
+    private final ArrayList<String> logLines = new ArrayList<>();
+    private int logFilter;
+    private TextView logFilterView;
     private String payloadPath;
     private TextView koView;
     private TextView koPickView;
@@ -118,7 +122,7 @@ public class Main extends Activity implements PayloadSink {
         lastNight = isNight();
         setContentView(buildUi());
         applyWindowTheme();
-        append("O3 Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
+        append("Oxygen Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
         append("payload=" + payloadPath);
         if (BuildInfo.O1_SHADOW) {
             shadowKoBytes = loadAsset("o3ksu_shadow.ko");
@@ -272,7 +276,7 @@ public class Main extends Activity implements PayloadSink {
         root.setBackgroundColor(BG);
         root.setPadding(dp(18), dp(26), dp(18), dp(16));
 
-        TextView title = text("O3 Root", 30, TEXT, true);
+        TextView title = text("Oxygen Root", 30, TEXT, true);
         titleView = title;
         root.addView(title);
 
@@ -284,11 +288,17 @@ public class Main extends Activity implements PayloadSink {
         }
         root.addView(sub);
 
-        String dev = Build.MODEL + " · " + System.getProperty("os.version");
+        String dev = DeviceNames.line();
         TextView devv = text(dev, 11, DEV, false);
         devView = devv;
         devv.setPadding(0, dp(10), 0, 0);
         root.addView(devv);
+
+        String supTxt = DeviceNames.supported()
+                + "\n内核 " + System.getProperty("os.version");
+        TextView sup = text(supTxt, 10, MUTED, false);
+        sup.setPadding(0, dp(3), 0, 0);
+        root.addView(sup);
 
         LinearLayout card = new LinearLayout(this);
         cardView = card;
@@ -345,6 +355,10 @@ public class Main extends Activity implements PayloadSink {
         lh.setGravity(Gravity.CENTER_VERTICAL);
         lh.setPadding(0, dp(16), 0, dp(6));
         lh.addView(lt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        logFilterView = text("日志: 全部", 11, ACCENT, false);
+        logFilterView.setPadding(0, 0, dp(14), 0);
+        logFilterView.setOnClickListener(new ClickLogFilter(this));
+        lh.addView(logFilterView);
         TextView cp = text("复制", 11, ACCENT, false);
         cp.setPadding(0, 0, dp(14), 0);
         cp.setOnClickListener(new ClickCopyLog(this));
@@ -382,12 +396,25 @@ public class Main extends Activity implements PayloadSink {
         if (logBuf.length() > 200000) {
             logBuf.delete(0, 80000);
         }
-        boolean follow = autoFollowLog && !userTouchingLog;
         logBuf.append(line).append('\n');
-        /* Append into the TextView's own editable buffer instead of calling
-           setText() for every line.  setText() on a selectable TextView can
-           reset the selection/cursor and make the surrounding ScrollView
-           jump back to the top; appending keeps the caret and scroll stable. */
+        logLines.add(line);
+        while (logLines.size() > 4000) {
+            logLines.remove(0);
+        }
+        boolean follow = autoFollowLog && !userTouchingLog;
+        if (logLevel(line) >= logFilter) {
+            appendToView(line);
+            if (follow) {
+                logView.post(new ScrollBottom(this));
+                logView.postDelayed(new ScrollBottom(this), 80);
+            }
+        }
+    }
+
+    /** Appends one decorated line into the TextView's own editable buffer.
+     *  setText() on a selectable TextView resets the selection and can make
+     *  the surrounding ScrollView jump to the top, so keep appending. */
+    private void appendToView(String line) {
         android.text.Editable ed = logView.getEditableText();
         if (ed != null) {
             ed.append(decor(line));
@@ -399,9 +426,91 @@ public class Main extends Activity implements PayloadSink {
             logView.append(decor(line));
             logView.append("\n");
         }
-        if (follow) {
+    }
+
+    /** Verbosity of one raw log line: 0 = detail, 1 = important, 2 = key. */
+    static int logLevel(String line) {
+        if (line == null || line.isEmpty()) {
+            return 0;
+        }
+        if (line.startsWith("\u2714") || line.startsWith("\u2718")
+                || line.startsWith("UIDNOW uid=0") || line.startsWith("KSU_MODULE LIVE")
+                || line.startsWith("\u5168\u90e8\u5b8c\u6210")
+                || line.startsWith("\u56fa\u4ef6\u95e8\u7981\u901a\u8fc7")
+                || line.startsWith("\u56fa\u4ef6\u95e8\u7981\u672a\u901a\u8fc7")
+                || line.startsWith("\u56fa\u4ef6\u4e0d\u53d7\u652f\u6301")
+                || line.startsWith("\u672a\u83b7\u5f97 UID 0")
+                || line.startsWith("\u8bca\u65ad:")
+                || line.startsWith("payload exit=") || line.startsWith("Kernel panic")) {
+            return 2;
+        }
+        if (line.startsWith("\u2605") || line.startsWith("\u26a0")
+                || line.startsWith("\u56fa\u4ef6\u95e8\u7981")
+                || line.startsWith("=== running payload")
+                || line.startsWith("binder ") || line.startsWith("KSU_")
+                || line.startsWith("O3SHADOW_") || line.startsWith("CUSTOM_KO")
+                || line.startsWith("custom ko") || line.startsWith("SELINUX_RESTORE")
+                || line.startsWith("ROOTD") || line.startsWith("SEL_OK")
+                || line.startsWith("PTR_OK") || line.startsWith("FULLROOT")
+                || line.startsWith("ROOT PROOF") || line.startsWith("VERDICT")
+                || line.startsWith("installer ") || line.startsWith("probe ")
+                || line.startsWith("manager ") || line.startsWith("log -> ")
+                || line.startsWith("log share") || line.startsWith("O3P_")
+                || line.startsWith("SELWRITE") || line.startsWith("CREDPTR")
+                || line.startsWith("KALLSYMS_PATCH")
+                || line.startsWith("Oxygen Root v") || line.startsWith("O3 Root v")) {
+            return 1;
+        }
+        return 0;
+    }
+
+    private static String filterName(int f) {
+        return f == 0 ? "\u5168\u90e8" : f == 1 ? "\u91cd\u8981" : "\u5173\u952e";
+    }
+
+    void cycleLogFilter() {
+        logFilter = (logFilter + 1) % 3;
+        logFilterView.setText("\u65e5\u5fd7: " + filterName(logFilter));
+        rebuildLogView();
+        Toast.makeText(this, "\u65e5\u5fd7\u663e\u793a: " + filterName(logFilter),
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void rebuildLogView() {
+        android.text.Editable ed = logView.getEditableText();
+        if (ed == null) {
+            return;
+        }
+        programmaticScroll = true;
+        ed.clear();
+        for (String line : logLines) {
+            if (logLevel(line) >= logFilter) {
+                ed.append(decor(line));
+                ed.append("\n");
+            }
+        }
+        programmaticScroll = false;
+        if (autoFollowLog && !userTouchingLog) {
             logView.post(new ScrollBottom(this));
             logView.postDelayed(new ScrollBottom(this), 80);
+        }
+    }
+
+    private void shareLog(File f) {
+        try {
+            Uri uri = LogShareProvider.uriFor(f);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, "Oxygen Root log");
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(send, "\u5206\u4eab\u65e5\u5fd7");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(chooser);
+            append("log share -> \u7cfb\u7edf\u5206\u4eab\u9762\u677f");
+        } catch (Throwable t) {
+            append("\u5206\u4eab\u5931\u8d25: " + t);
         }
     }
 
@@ -447,7 +556,7 @@ public class Main extends Activity implements PayloadSink {
         } else if (line.startsWith("CUSTOM_KO")) {
             color = (line.indexOf("reject") >= 0 || line.indexOf("fallback") >= 0) ? WARN : ACCENT;
             pre = "· ";
-        } else if (line.startsWith("O3 Root v")) {
+        } else if (line.startsWith("Oxygen Root v") || line.startsWith("O3 Root v")) {
             color = ACCENT; bold = true;
         } else if (line.startsWith("checkSelfPermission=") || line.startsWith("requesting permission")
                 || line.startsWith("permission result=") || line.startsWith("theme ->")) {
@@ -1274,7 +1383,7 @@ public class Main extends Activity implements PayloadSink {
                 append("复制失败: 剪贴板不可用");
                 return;
             }
-            cm.setPrimaryClip(ClipData.newPlainText("O3 Root log", logBuf.toString()));
+            cm.setPrimaryClip(ClipData.newPlainText("Oxygen Root log", logBuf.toString()));
             Toast.makeText(this, "日志已复制", Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
             append("复制失败: " + t);
@@ -1293,6 +1402,7 @@ public class Main extends Activity implements PayloadSink {
             w.write(logBuf.toString());
             w.close();
             append("log -> " + f.getAbsolutePath());
+            shareLog(f);
         } catch (Throwable t) {
             append("导出失败: " + t);
         }

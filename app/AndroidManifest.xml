@@ -14,7 +14,7 @@
     </queries>
 
     <application
-        android:label="O3 Root"
+        android:label="Oxygen Root"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
        
@@ -44,5 +44,11 @@
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />
+
+        <provider
+            android:name=".LogShareProvider"
+            android:authorities="o3.st.root1.logs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
