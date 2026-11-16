@@ -267,3 +267,58 @@ Next steps: measure abort rate with the harness, then either
 early, or (b) turn `SAFE_ABORT` into an explicit, documented "reboot required"
 flow (already partly wired in the app). Tree hardening (G) remains the only path
 that would make failure non-fatal.
+
+## Measured results: 10-cold-boot harness (2026-11-16 23:07-23:23)
+
+Run by a delegated subagent (`work/yingtian_verify/sr/`), one bare `o3p.bin`
+(94,112 B, defaults `skb / rounds=32 / roundms=80 / churn_round=1500`) per cold
+boot, payload args `10000 14000 300 1 6 1 8000 800`.
+
+| # | boot_id (prefix) | attempts | hit (round / pages) | result |
+|---|---|---|---|---|
+| 1 | a173d6c1 | 3 | r4 / 70000 | SUCCESS |
+| 2 | b0ad3e86 | 2 | r6 / 98000 | SUCCESS |
+| 3 | 3105625c | 2 | r2 / 42000 | SUCCESS |
+| 4 | 0fe065f7 | 2 | r19 / 280000 | SUCCESS |
+| 5 | dd8b0e42 | 2 | r0 / 14000 | SUCCESS |
+| 6 | 13708989 | 2 | r0 / 14000 | SUCCESS |
+| 7 | 8e2ab70a | 1 | 32 rounds / 448000 miss | SAFE_ABORT (NO_RECLAIM) |
+| 8 | 62ccbfed | 2 | r6 / 98000 | SUCCESS |
+| 9 | a108f583 | 1 | 32 rounds / 65536 miss (`BAD_OFFSET_REPAIR x1`) | SAFE_ABORT (NO_RECLAIM) |
+| 10 | bd382f6b | 2 | r2 / 42000 | SUCCESS |
+
+- Success **8/10 (80%)**, abort **2/10 (20%)**, timeout 0, panic 0 in these runs.
+- All ten boot_ids differed and matched each run log's `BOOTID`.
+- Attempts: 1.9 overall, 2.12 on successful runs; slowest whole cycle 81 s
+  (55 s fixed boot wait + <=13 s payload).
+- Both aborts are the "victim page never returned to buddy" family:
+  `W1FS fs=0 victim=0` / `FREESLAB nfs=1 victim_fs=0` / 32 rounds all miss.
+
+## Measured results: app end-to-end (2026-11-16 23:24-23:30)
+
+v3.3.7.4 / code 33 app, `adb install -r` over the previous build, `pm clear`,
+then one tap on "CONTINUE TO UID 0":
+
+1. First boot: `SAFE_ABORT reason=NO_RECLAIM zombie=1 pid=13341` after ~18 s;
+   app switched its button to "重启设备后重试" (expected new UX); `/data/local/tmp/o3p_safe_abort`
+   was written; the following `adb reboot` was clean (AP_S_COLDBOOT, no new
+   kernel-exception record).
+2. Second boot: KernelSU listed **within 6 s**, SELinux Enforcing, app opened
+   the SukiSU Nova manager, which showed `LKM / 自定义 / 越狱模式`,
+   `v3.0.0 (30000-6)`, kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`,
+   full version `v3.0.0-c60f21b9@release`, hook `Tracepoint Syscall Redirect`,
+   SELinux enforcing. End-to-end (exploit -> LKM -> manager) confirmed.
+
+Abort-panic status: the rescue `LocalKernelRebootRecord.txt` still contains only
+the two historical panics (02:21:17 and 22:22:35); the two harness aborts and
+the two app reboots added **no new panic**. The 22:22 case was a *manual*
+reboot that killed the holding payload; the later reboots were `adb reboot`.
+So "abort then reboot" has been safe in these runs, but it is not proven to be
+panic-free in every teardown order -- the app keeps asking for a reboot, and
+the payload keeps holding the zombie until then.
+
+Remaining gap to the target (2-cold-boot >=90% success): currently 80% at 1
+payload run per boot; the abort cases are page-retention, not spray capacity.
+A variant comparison with much longer reclaim windows (96 rounds x 200 ms for
+skb, 48 x 150 ms for pipe) is running to see whether waiting longer converts
+those into hits.

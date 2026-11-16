@@ -198,6 +198,9 @@ research-grade improvements.
    shell mode, both as provider and permission flows.
 4. **Cold-boot success-rate harness** (medium): script N reboots + taps; record
    attempts-to-success, `VERDICT` failure distribution, time-to-root, network
+   *Status 2026-11-16*: executed with the reclaim-v2 payload (10 cold boots,
+   8/10 success, 2 `SAFE_ABORT`, 0 panic; app E2E success on the second boot).
+   Details in `docs/research/SUCCESS-RATE.md` 'Measured results'.
    health. Useful to tune `g_att`, spray sizing and `g_mode`.
 5. **Kernel profile JSON** (medium): move constants/offsets out of `o3p.c` into
    a generated header keyed by `(kernel release, fingerprint)`, and generate
