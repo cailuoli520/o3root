@@ -206,7 +206,7 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志**（v3.3.7.4 起
 
 参考构建（v4.0.0.0，`release/o3root2-v4.0.0.0.apk`）：
 
-- APK `14358100` 字节
+- APK `14,358,100` 字节
 - `sha256 df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`
 - versionCode 40000 / versionName `4.0.0.0`（2026-11-17；显示名 **Oxygen Root**，
   包名仍 `o3.st.root1`，可覆盖升级；新图标与 UI：液氧配色（深海军蓝圆角底 `#062235`→`#020A14` 渐变 +
