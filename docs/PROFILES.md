@@ -2,7 +2,7 @@
 
 > 中文版：[`PROFILES.zh-CN.md`](PROFILES.zh-CN.md).
 
-O3 Root ships one APK for two very different flows. This note records where
+Oxygen Root ships one APK for two very different flows. This note records where
 they diverge, which one is verified, and when (not) to split them into separate
 build flavors or branches.
 
@@ -15,12 +15,16 @@ build flavors or branches.
 | KernelSU | stock tiann LKM loads directly; manager opens | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM |
 | Custom `.ko` | supported | disabled in shadow mode |
 | Expected end state | `uid=0`, `KSU_MODULE LIVE`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing; fallback: rootd only, Permissive |
-| Hardware status | verified on `yingtian` (v3.0–v3.2.1, re-checked on v3.3.4) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); legacy rootd: one community report (issue #2) |
-| Code | mostly unchanged since v3.3 | payload `o3_shadow_*()`, `payload/shadow/`, app O1 gate + shadow UI |
+| Hardware status | verified on `yingtian` (v3.0–v3.2.1, re-checked on v3.3.4); v3.3.7.4 reclaim v2 was measured by the maintainer on `yingtian` / OS4.0.21 (10 cold boots: 8/10 root, 2 `SAFE_ABORT`, 0 panic) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); legacy rootd: one community report (issue #2) |
+| Code | mostly unchanged since v3.3; v3.3.7.4 changes the reclaim stage and the app UI | payload `o3_shadow_*()`, `payload/shadow/`, app O1 gate + shadow UI |
 
 ## Paths and their markers
 
 1. **O3 stable** — gate passes, normal payload → `KSU_MODULE LIVE` → manager.
+   Since v3.3.7.4 the reclaim stage may also print `BAD_OFFSET_REPAIR … ->
+   pipe coverage` (automatic switch to the pipe engine) or `SAFE_ABORT
+   reason=… zombie=1 reboot_required=1` (documented safety stop: the app
+   demands a reboot and blocks runs until `boot_id` changes).
 2. **O1 shadow** — analysed kernel: `KSU_TP_NOP n=1` → `KSU_MODULE LIVE` →
    `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → manager.
 3. **O1 fallback (rootd)** — loose 6.18.21 O1 kernel, missing shim asset or
@@ -30,9 +34,12 @@ build flavors or branches.
 
 ## Version and channel policy
 
-- **One stable APK** (`v3.3.7.3`, versionCode 32) carries all four paths; the gate
-  decides automatically, so users never pick a profile. v3.3.7.3 adds a fourth
-  bundled LKM (SukiSU-Nova) for the O3 flow; the O1 paths are unchanged.
+- **One stable APK** (`v3.3.7.4`, versionCode 33) carries all four paths; the gate
+  decides automatically, so users never pick a profile. v3.3.7.4 adds the
+  reclaim-v2 payload stage (multi-round engine + pipe coverage + `SAFE_ABORT`
+  zombie hold) and the **Oxygen Root** UI; the O1 paths are unchanged.
+  v3.3.7.3 had added the fourth bundled LKM (SukiSU-Nova) for the O3 flow, so
+  the same four-fork set still ships.
 - O1 status is stated per path in `README.md`, `docs/TESTING_O1.md` and the
   support table in the release post. The tester report with the markers above is
   in (one community run on `jinghu` / OS4.0.5.0, 2026-11-15), but do not

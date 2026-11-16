@@ -42,6 +42,31 @@ Trigger:
    `cleanup_timerqueue` → `timerqueue_del` → `rb_erase`) performs the second
    `timerqueue_del` on a node inside the reclaimed page.
 
+### Reclaim v2 and SAFE_ABORT (v3.3.7.4)
+
+Through v3.3.7.3 the reclaim was a single spray/settle pass and an unverified
+reap could hit the broken timer tree and panic. v3.3.7.4 changes both halves:
+
+- **Multi-round engine:** `O3P_ROUNDS` (default 32) rounds × `O3P_ROUNDMS`
+  (default 80 ms) with `O3P_CHURN_ROUND` (default 1500) per round; the default
+  engine remains the socket-pair skb spray and the zombie is held throughout.
+- **Pipe engine:** `O3P_RECLAIM=1` (with `O3P_PIPES=1024`, two pages per pipe per
+  round) covers whole 8 KiB pages. When the forged node lies outside the skb
+  window the payload prints `BAD_OFFSET_REPAIR ... -> pipe coverage` and
+  switches that attempt to the pipe engine instead of aborting.
+- **SAFE_ABORT:** the payload only reaps a task whose timer tree it can prove it
+  owns. Otherwise it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`,
+  writes `/data/local/tmp/o3p_safe_abort`, and leaves the zombie in place until
+  reboot (never `release_task()` on an unowned tree). `O3P_LEGACY_REAP=1`
+  restores the old unsafe behaviour for debugging; `QUEUE_EMPTY` race variants
+  are retried safely (benign reap). The app treats the marker as a
+  reboot-required stop: button `重启设备后重试`, runs blocked until the
+  `boot_id` changes.
+- This is a safety barrier, not a failure-free guarantee: if the holding
+  payload is killed before the controlled reboot, init's `wait4` can still hit
+  the broken timer tree and panic. The trace-probe lifetime was fixed so
+  `free_slab` statistics are accurate.
+
 ## Write primitive
 
 `rb_erase()` case "left child exists, right child does not":
@@ -353,10 +378,50 @@ own manager generation.
 - Nova LKM compatibility was checked **statically only**: 259 undefined symbols
   all resolve in the three `6.18.21` kernel symbol tables (`missing=0`); vermagic
   flags match `6.18.32`; not loaded on hardware.
-- Artifacts: `release/o3root2-v3.3.7.3.apk` 14,407,252 B, sha256
-  `069c6d9f…`, versionCode 32; payload `libo3p.so` 2,128,828 B sha256
-  `ef581602…`, `o3p.bin` 90,104 B sha256 `7cd3bb5c…`; the O1 shadow shim is
-  unchanged. O1 behaviour is unchanged (shadow mode tiann-only, rootd fallback).
+- Artifacts (previous release; superseded by v3.3.7.4): `release/o3root2-v3.3.7.3.apk`
+  14,407,252 B, sha256 `069c6d9f…`, versionCode 32; payload `libo3p.so`
+  2,128,828 B sha256 `ef581602…`, `o3p.bin` 90,104 B sha256 `7cd3bb5c…`; the
+  O1 shadow shim is unchanged. O1 behaviour is unchanged (shadow mode
+  tiann-only, rootd fallback). The APK was withdrawn from `release/` when
+  v3.3.7.4 shipped and stays in git history at tag `v3.3.7.3`.
+
+### v3.3.7.4 — reclaim v2 + Oxygen Root packaging
+
+v3.3.7.4 replaces the reclaim/teardown stage (see "Reclaim v2 and SAFE_ABORT"
+above) and renames the app to **Oxygen Root**; the exploit writes, KASLR slide,
+KernelSU loader, O1 shadow flow and rootd protocol are unchanged.
+
+- Payload: `libo3p.so` 2,132,836 B sha256 `9f174f12…`; `o3p.bin` 94,112 B
+  sha256 `fb296b0c…`; the O1 shim is unchanged (19,288 B, sha256 `1acab527…`).
+- App packaging: `android:label="Oxygen Root"` (display name / launcher / title
+  / log header / clipboard label), the log header gains the marketing name +
+  codename + Android version line, the support line
+  (`适配：Pad 9 Pro Max / 18 Fold · O1（dijun / jinghu / violin）`) and the
+  kernel line. LogBox gains a display-only three-level filter
+  (`日志: 全部 / 重要 / 关键`, tap cycles; 复制/导出 keep the full log) and
+  `导出日志` opens the system share sheet through the read-only provider
+  `o3.st.root1.logs` (`exported=false`, `grantUriPermissions=true`). The
+  LogBox auto-scroll pin fix (43e26dc) is included.
+- SAFE_ABORT UX: the app sets the button to `重启设备后重试`, warns that the
+  reboot may show one abnormal system reboot, and blocks runs until the
+  `boot_id` changes; after the reboot it logs `重启后已清除安全中止状态`.
+- Artifacts: `release/o3root2-v3.3.7.4.apk` 14,415,444 B, sha256
+  `6d36561d3c271838315a4019d7feaf6cb2383791215327a4331c40b0b68e31d0`, versionCode
+  33; the previous v3.3.7.3 APK is withdrawn from `release/` (tag `v3.3.7.3`);
+  `release/SHA256SUMS.txt` lists v3.3.7.4, v3.3.6, v3.3.5 and v3.3.
+- Measured by the maintainer on `yingtian` / OS4.0.21 / kernel
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`: 10 cold boots, 8/10
+  root, 2 `SAFE_ABORT` (both `NO_RECLAIM`), 0 panic, 1.9 attempts on average
+  (2.12 on success), slowest cycle 81 s including the 55 s boot wait; app
+  end-to-end: first boot `SAFE_ABORT` → reboot → KernelSU within 6 s,
+  Enforcing, SukiSU Nova manager `LKM / 自定义 / 越狱模式`. The 80 % vs ≥ 90 %
+  target gap is open: the victim page never returns to the buddy allocator
+  (retention, not spray capacity), and a variant comparison was running.
+- O1: behaviourally unchanged (shadow mode tiann-only on the two analysed
+  kernels, rootd fallback otherwise); the shared reclaim stage is new, so O1 can
+  also produce `SAFE_ABORT` / `BAD_OFFSET_REPAIR` — the 8/10 numbers are
+  yingtian-only. Evidence status is unchanged: O1 shadow has one community run
+  (`jinghu` / OS4.0.5.0, 2026-11-15), maintainer not verified.
 
 ## rootd
 
@@ -380,6 +445,17 @@ alive for the rest of the boot:
   `/data/local/tmp/o3p_<millis>.bin`, and executes it.
 - Status probing: `grep -c kernelsu /proc/modules; getenforce; pm path
   me.weishu.kernelsu`.
+- Header/log (v3.3.7.4): the device line is
+  `<marketing> · <codename> · Android <release>` (e.g.
+  `Xiaomi Pad 9 Pro Max · yingtian · Android 17`), followed by the supported
+  range and `内核 <os.version>`; the manifest version is 3.3.7.4 / versionCode
+  33 and the display name is `Oxygen Root` (package `o3.st.root1` unchanged).
+- LogBox (v3.3.7.4): the three-level filter is display-only — 复制 copies the
+  complete log, and 导出日志 writes the full log then shares it via a read-only
+  `ContentProvider` (`o3.st.root1.logs`, `exported=false`).
+- SAFE_ABORT (v3.3.7.4): on `SAFE_ABORT reason=…` the app shows
+  `重启设备后重试`, disables runs until `boot_id` changes, and re-enables after
+  the reboot; it does not hide the safety stop.
 - v3 has no Enforcing guard: the chain normally ends Enforcing with a clean
   `selinux_state`, so the app only shows status (v1.8–v2.1 had a warning plus
   a one-click `su -c setenforce 0`).
@@ -422,7 +498,7 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3, experimental)
+### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3 / v3.3.7.4, experimental)
 
 The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
 42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the
@@ -443,7 +519,9 @@ and `INIT_USER_NS_STATIC` stay valid. The payload only swaps the
 probe lands on the same `cbz` instruction. On O1 the plain KernelSU LKM route is
 unusable (v3.3.4-o1-test showed its `sys_call_table` patch cannot land), so
 v3.3.5–v3.3.6 set `O3P_NOKSU=1`; v3.3.7.2+ uses the shadow path on the two
-analysed kernels and keeps the rootd path as the fallback. `posix_cpu_timer_del`
+analysed kernels and keeps the rootd path as the fallback. v3.3.7.4 does not
+change the O1 profile or the shadow flow; only the shared reclaim stage follows
+the new reclaim-v2/SAFE_ABORT contract. `posix_cpu_timer_del`
 differs from yingtian (see above).
 
 ### Porting to another kernel

@@ -2,7 +2,7 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v3.3.7.3 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 ## Read this first
 
@@ -41,14 +41,15 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `3.3.7.3-o1-test` variant) also ship a hidden root console (long press the
+  `3.3.7.4-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
   away; the hidden entry is not a security boundary, and the stable build
   contains no console code at all.
-- v3.3.7.3 adds a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
-  manager-based selection in the regular yingtian/lhasa flow. It is checked
+- v3.3.7.3 added a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
+  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4 ships the
+  same four-fork set. It is checked
   statically only: 259 undefined symbols all resolve in the three `6.18.21`
   kernel symbol tables (`missing=0`), vermagic flags match `6.18.32`, and it
   has **not** been loaded on hardware. The legacy SukiSU-Ultra LKM (UAPI 5) and
@@ -72,7 +73,7 @@ the kernel**, so treat it as code, not data:
   those OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
-- On O1, v3.3.7.3 has two runtime shapes:
+- On O1, v3.3.7.4 has the same two runtime shapes as v3.3.7.3:
   * **shadow mode** — only on the two analysed kernel builds. The payload
     neutralises two `CALL26` calls in the in-memory copy of the stock tiann
     v3.3.1 LKM — its `tracepoint_probe_register_prio` call (deferred to the
@@ -132,12 +133,19 @@ The payload modifies kernel memory only:
    `setenforce(1)` does not break networking. `O3P_CODEPATCH=1` restores the
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
-   no LKM is loaded and root exists only through rootd. In v3.3.7.3's O1 shadow
-   mode (introduced in v3.3.7.2) the tiann LKM *is* loaded, but two `CALL26`
+   no LKM is loaded and root exists only through rootd. In the O1 shadow
+   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4) the tiann LKM *is*
+   loaded, but two `CALL26`
    sites in its in-memory `.init.text` copy are rewritten (`mov w0,#0` with the
    relocation cleared) — deferred `sys_enter` registration and its own
    late-load `setenforce(true)` — and the shim supplies the shadow table — see
    "O1 KernelSU shadow table" below.
+4. The reclaim stage (v3.3.7.4) is a multi-round engine with a pipe engine for
+   whole-8-KiB coverage. If it cannot prove it owns the timer tree it is about to
+   reap, it takes the **SAFE_ABORT** path instead: `SAFE_ABORT reason=…
+   zombie=1 reboot_required=1`, writes `/data/local/tmp/o3p_safe_abort`, and
+   holds the zombie until reboot. `O3P_LEGACY_REAP=1` restores the old unsafe
+   debug behaviour only.
 
 Nothing is written to disk except:
 - `/data/local/tmp/o3p_<millis>.bin` (the app's copy of the payload, mode 0755)
@@ -152,10 +160,28 @@ Nothing is written to disk except:
 - `/data/local/tmp/o3p_rootd.log` (mode 0600) and the proof file
   `/data/local/tmp/o3p_proof.txt` (written through `sh` redirection, so mode
   0666 before umask), plus `/data/local/tmp/o3p_stage.txt` (mode 0644),
+- `/data/local/tmp/o3p_safe_abort` (status file written by a SAFE_ABORT; the
+  held zombie itself is kernel state, not a file),
 - diagnostics on demand: `/data/local/tmp/o3p_insmod.out`,
   `/data/local/tmp/canary_t34` (mode 0666, stage-0 probe), and optionally
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
+
+### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4)
+
+The v3.3.7.4 SAFE_ABORT contract exists because reaping a task whose timer tree
+references a page the payload does not own is exactly the operation that can
+panic the kernel. On abort the payload does **not** `release_task()`; it keeps
+the zombie and asks for a reboot. Two consequences:
+
+- The app treats it as a hard stop: it shows `重启设备后重试`, disables further
+  runs until the reboot changes `boot_id`, and warns that one abnormal system
+  reboot may appear (expected — the held zombie is torn down by the reboot).
+- The guarantee is conditional. If the holding payload is killed before a
+  controlled reboot (manual `reboot`, OOM killer, force-stop that kills the
+  process tree), init's `wait4` can still hit the broken timer tree and panic.
+  Do not treat `SAFE_ABORT` as "the failure path is always safe": follow the
+  reboot-required flow and do not kill the payload while it holds the zombie.
 
 ### O1 KernelSU shadow table (v3.3.7.2+; first hardware run 2026-11-15)
 
@@ -249,7 +275,7 @@ because it affects exploitability.
 ## Recovery / cleanup checklist
 
 1. `setenforce 0` if the network is broken (or reboot).
-2. Remove test artifacts: `rm -f /data/local/tmp/o3p* /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt`
+2. Remove test artifacts: `rm -f /data/local/tmp/o3p* /data/local/tmp/o3p_safe_abort /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt`
    (root), and uninstall the APK and, if installed by the app, the KernelSU
    manager.
 3. Reboot: SELinux returns to Enforcing, `selinux_state` is intact, no root.

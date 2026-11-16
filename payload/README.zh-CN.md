@@ -11,8 +11,8 @@ Shizuku 拉起的 shell 域进程里运行。
 ```bash
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
-# -> build/o3p.bin      （载荷可执行文件）
-# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer）
+# -> build/o3p.bin      （载荷可执行文件；94,112 B，sha256 fb296b0c…）
+# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；2,132,836 B）
 ```
 
 `mk_payload.py` 现在写 v2 容器：载荷 + 四种 LKM（KernelSU v3.3.1、
@@ -20,7 +20,7 @@ KernelSU-Next v3.4.2、旧 SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0）+ 每�
 24 字节的 tag 表 + `O3KSKM02`/count trailer。载荷从 `/proc/self/exe` 读
 trailer，识别已装管理器（或 `O3P_KSU_FORK` 覆盖），切出对应 LKM 再加载；
 同一个文件仍可直接执行（`./libo3p.so`）。旧的单 LKM `O3KSKO01` 布局仍可读；
-v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）。
+v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 容器不变。
 
 ## 载荷做什么
 
@@ -34,6 +34,11 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
    POSIX timer，让 `execve` 经 `de_thread`/`exit_itimers` 竞态，保留僵尸
    （waitid WNOWAIT），再用带伪造 `k_itimer` RB 节点的 kmalloc-8k
    （`send(...,7872)`）喷页回收已释放的 order-1 `posix_timers_cache` slab 页。
+   v3.3.7.4 起回收改为多轮 **reclaim v2**：默认 32 轮（`O3P_ROUNDS`）、轮间
+   80 ms（`O3P_ROUNDMS`）、每轮 churn 1500 次（`O3P_CHURN_ROUND`），默认引擎
+   仍是 socketpair skb spray；pipe 引擎由 `O3P_RECLAIM=1` 启用
+   （`O3P_PIPES=1024`，每 pipe 每轮 2 页），伪造节点落在 skb 窗口外时打印
+   `BAD_OFFSET_REPAIR … -> pipe coverage` 并自动切换。
 4. **写原语**：回收（`release_task` → `posix_cpu_timers_exit` →
    `cleanup_timerqueue` → `timerqueue_del` → `rb_erase`）会把伪造节点的
    `__rb_parent_color` 写进任意目标地址。载荷用它清
@@ -67,6 +72,12 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
    监听抽象 unix socket `@o3p_rootd`，只接受 uid 0 或 2000 的对端
    （SO_PEERCRED）。客户端：`--shell "<cmd>"`。
 
+v3.3.7.4 的安全中止：仍无法确认受害页归属时，载荷**绝不** `release_task()` 一个其
+timer 树引用未拥有页面的任务，而是打印
+`SAFE_ABORT reason=… zombie=1 reboot_required=1`、写
+`/data/local/tmp/o3p_safe_abort` 并抱着僵尸直到设备重启。`O3P_LEGACY_REAP=1`
+仅用于调试、恢复旧的（不安全）行为。App 侧会因此禁止重启前重跑。
+
 ## 环境开关
 
 全部可选；生产使用（APK 或 `--shell`）应保持不设置。
@@ -86,6 +97,15 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
 | `O3P_CUSTOM_KO` | 路径 | 加载用户自选的 `.ko`（v3.1），替代内置 blob。载荷先做基础校验（ELF64 AArch64 `ET_REL`、`.modinfo` 的 `name=kernelsu`、同一内核系列）；文件不可读、被拒绝或 `insmod` 失败时自动退回内置自适应 LKM。 |
 | `O3P_D3` | `1` | 三 timerqueue 单次回收实验（D）；不加载 KernelSU，仅 shell 域。 |
 | `O3P_D3V3` | `1` | **危险**：单次回收 cred+enforcing+空写实验（v3a–v3c），本内核会 panic。 |
+| `O3P_RECLAIM` | `1` | v3.3.7.4 起启用 pipe 引擎覆盖整 8 KiB 页（配合 `O3P_PIPES`）；默认仍走 socketpair skb spray。 |
+| `O3P_PIPES` | 数量 | pipe 引擎的 pipe 数，默认 `1024`（每 pipe 每轮 2 页）。 |
+| `O3P_ROUNDS` | 轮数 | reclaim 轮数，默认 `32`。 |
+| `O3P_ROUNDMS` | 毫秒 | 轮间等待，默认 `80`。 |
+| `O3P_CHURN_ROUND` | 次数 | 每轮 churn 次数，默认 `1500`。 |
+| `O3P_LEGACY_REAP` | `1` | **危险/仅调试**：恢复旧的直接 `release_task()` 行为，禁用 `SAFE_ABORT` 保护。 |
+| `O3P_TRACE_RECLAIM` | `1` | 打印 reclaim 追踪（trace probe 生命周期已修复，`free_slab` 统计不再失真）。 |
+| `O3P_NO_ROTATE` | `1` | 关闭 reclaim 轮转（诊断用）。 |
+
 | `O3P_SDLOG` | `1` | 进度镜像到 `/sdcard/o3p_sd.log`（调试；panic 时 FUSE 写可能丢）。 |
 | `O3P_SIDFORGE` | `1` | **已废弃**：伪造 `cred_security_struct.sid=1`；得到 `unlabeled` 且 KernelSU `hook_file_open` oops。 |
 
@@ -104,7 +124,7 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
 | `lkm/sukisu-aarch64-…ko` | `android17-6.18` 的官方 SukiSU-Ultra v4.2.1-r2 LKM（GPL-3.0，旧管理器专用、已冻结） |
-| `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置，仅静态验证） |
+| `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置、v3.3.7.4 保持，仅静态验证） |
 | `legacy/t32.c`、`legacy/t34.c`、`legacy/mk_o3p.py` | 早期利用版本；`mk_o3p.py` 展示 `o3p.c` 如何从 `t34.c` 派生 |
 
 ## 注意
@@ -116,13 +136,16 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.7.3 中有变化：`libo3p.so` 2,128,828 B，sha256
-  `ef58160220b194c49c2edaa858fb4a3d6b213d1a7bfb8fb8ae0a57d4663c3944`；
-  `o3p.bin` 90,104 B，sha256 `7cd3bb5c…` —— 同时包含 O1 双代 `selinux_state`
-  常量、影子表集成与四种 LKM（新增 SukiSU-Nova tag 4）。v3.3.7.2 的 1,508,628 B
-  / `7dbef710…`（`o3p.bin` 89,912 B）仅作历史参考；SukiSU-Nova LKM 只有静态
-  兼容性检查（259 个未定义符号 `missing=0`），未在真机上加载过，旧 Ultra LKM
-  留在容器里供旧管理器使用。
+- 二进制在 v3.3.7.4 中有变化：`libo3p.so` 2,132,836 B，sha256
+   `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；
+   `o3p.bin` 94,112 B，sha256
+   `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1` —— 同时
+   包含普通路径的 reclaim v2（多轮回收 + pipe 引擎 + `SAFE_ABORT`）、O1 双代
+   `selinux_state` 常量与四种 LKM。v3.3.7.3 的 2,128,828 B / `ef581602…`
+   （`o3p.bin` 90,104 B）与 v3.3.7.2 的 1,508,628 B / `7dbef710…`
+   （`o3p.bin` 89,912 B）仅作历史参考；SukiSU-Nova LKM 只有静态兼容性检查
+   （259 个未定义符号 `missing=0`），未在真机上加载过，旧 Ultra LKM 留在容器里
+   供旧管理器使用。
   影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
   调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe

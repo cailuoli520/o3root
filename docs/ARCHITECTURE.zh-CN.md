@@ -67,6 +67,31 @@ ldr  x9, [x8, #0x10] ; 解引用 parent->rb_left
   `[N+0x10] = S` 让第二次删除落在假节点上，只产生可容忍的 `WARN`（要求
   `panic_on_warn=0`）。
 
+## 页回收（v3.3.7.4 起的 reclaim v2）
+
+UAF 触发后需要把已释放的 `posix_timers_cache` order-1 slab 页重新拿回来。v3.3.7.4
+把它重做成多轮 reclaim，并保留原有的 socketpair skb spray 作为默认引擎：
+
+- 轮次与节奏：`O3P_ROUNDS`（默认 32 轮）、`O3P_ROUNDMS`（默认 80 ms，轮间等待）、
+  每轮 churn 次数 `O3P_CHURN_ROUND`（默认 1500）。
+- pipe 引擎：`O3P_RECLAIM=1` 启用、`O3P_PIPES=1024` 个 pipe，每个 pipe 每轮覆盖
+  2 页（整 8 KiB 页可写）。当伪造节点落在 skb 窗口之外的已知偏移时，载荷打印
+  `BAD_OFFSET_REPAIR off=0x… k=… -> pipe coverage` 并自动切到 pipe 覆盖继续，
+  而不是直接 abort。
+- **SAFE_ABORT**：仍无法确认受害页归属时**绝不** `release_task()` 一个其 timer 树
+  引用未拥有页面的任务——打印 `SAFE_ABORT reason=… zombie=1 reboot_required=1`、
+  写 `/data/local/tmp/o3p_safe_abort`，并抱着僵尸直到设备重启。
+  `O3P_LEGACY_REAP=1` 仅用于调试、恢复旧的（不安全）释放行为；`QUEUE_EMPTY`
+  变体改为 benign 重试。
+- 诊断：`O3P_TRACE_RECLAIM`、`O3P_NO_ROTATE` 控制 trace 与轮转行为；trace probe
+  生命周期已修复，`free_slab` 统计不再失真。
+- 实测（维护者在 `yingtian` / OS4.0.21 上）：10 次冷启动 8/10 成功、2 次
+  `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；完整数据见
+  `docs/research/SUCCESS-RATE.md`。
+
+`SAFE_ABORT` 只把风险延后：若持有僵尸的载荷被杀（手动重启 / OOM / force-stop），
+僵尸被 reparent 给 init，init 的 `wait4` 仍可能命中损坏的 timer 树而 panic。
+
 ## 两个阶段
 
 载荷每个阶段都完整重跑一遍 UAF/回收周期（`g_ntg = 2`）：
@@ -107,7 +132,7 @@ LKM。
 ## KernelSU 加载
 
 1. 预编译 LKM 以 v2 容器追加在载荷之后（每项 24 字节条目表 + `O3KSKM02`/count
-trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**：
+trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v3.3.7.4 不变）：
 KernelSU v3.3.1（tag 1，375,328 B）、KernelSU-Next v3.4.2（tag 2，473,552 B）、
 旧 SukiSU-Ultra v4.2.1-r2（tag 3，569,752 B，旧管理器专用、冻结）、
 **SukiSU-Nova v3.0.0**（tag 4，619,984 B，sha256 `823a82a7…`，新管理器专用）。
@@ -144,7 +169,7 @@ KernelSU-Next v3.4.2 / 仅 SukiSU v4.2.1-r2）：每次冷启动应用都识别�
 容器切出对应 LKM（写入 `/data/local/tmp/o3p_ksu.ko` 的大小分别为 375,328 /
 473,552 / 569,752 B），模块 `Live`、SELinux 仍 Permissive（v2.x 时代）、Wi‑Fi
 正常，且对应管理器被拉到前台。
-v3.3.7.3 新增的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
+v3.3.7.3 新增、v3.3.7.4 保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
 兼容性检查（259 个未定义符号在三个 6.18.21 内核符号表中全部存在、`missing=0`；
 vermagic flags 与 6.18.32 一致），**未在真机上加载过**；旧 Ultra LKM 的镜像
 验证也只覆盖旧 `com.sukisu.ultra` 管理器。
@@ -200,7 +225,7 @@ token 放进 intent；`ConsoleActivity` 没有 token 会立刻结束。`ConsoleT
 已经成功跑过载荷，本身不新开提权路径——只是 rootd 的瘦客户端。正式版不含控制台
 类，manifest 里也没有 `ConsoleActivity`。
 
-### v3.3–v3.3.7.3 —— O1（XRING）内核 profile
+### v3.3–v3.3.7.4 —— O1（XRING）内核 profile
 
 小米 O1 SoC 上的 `dijun`、`jinghu`、`violin` 目前有两代已分析内核：
 
@@ -253,7 +278,7 @@ skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）�
 root 只由 `@o3p_rootd` 提供，v3.3.7.2 则改用下面的影子表。测试指南见
 `docs/TESTING_O1.zh-CN.md`。
 
-### v3.3.7.2–v3.3.7.3 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
+### v3.3.7.2–v3.3.7.4 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
 
 v3.3.5 / v3.3.6 在 O1 上完全跳过 KernelSU LKM：LKM 的 `stop_machine` 页补丁写不
 进 EL2 保护的 `sys_call_table`，而它的 `sys_enter` tracepoint hook 却会把分发改
@@ -359,7 +384,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v3.3.7.3 保持）
+### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v3.3.7.4 保持）
 
 两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
 `SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按
@@ -374,7 +399,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
 | `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
 | 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功（`jinghu` / OS4.0.5.0），维护者未独立复验 |
-| v3.3.7.2 / v3.3.7.3 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测） |
+| v3.3.7.2–v3.3.7.4 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测） |
 
 `init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
 `INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构

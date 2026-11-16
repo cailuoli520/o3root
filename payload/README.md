@@ -12,8 +12,8 @@ shell-domain process.
 ```bash
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
-# -> build/o3p.bin      (payload executable)
-# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer)
+# -> build/o3p.bin      (payload executable, 94,112 B)
+# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,132,836 B)
 ```
 
 `mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.1
@@ -40,16 +40,34 @@ the matching LKM and loads it; the same file can still be executed directly
    non-leader thread, races `execve` through `de_thread`/`exit_itimers`, keeps
    the zombie (waitid WNOWAIT), then reclaims the freed order-1
    `posix_timers_cache` slab page with a kmalloc-8k (`send(...,7872)`) spray
-   containing a forged `k_itimer` RB-tree node.
+   containing a forged `k_itimer` RB-tree node. Since v3.3.7.4 the reclaim
+   stage is a bounded **multi-round** loop (`O3P_ROUNDS`, default 32;
+   `O3P_ROUNDMS`, default 80; per-round release churn `O3P_CHURN_ROUND`,
+   default 1500) whose default engine is still the socket-pair skb spray. A
+   second **pipe engine** covers whole 8-KiB pages (`O3P_RECLAIM=1`,
+   `O3P_PIPES=1024`: two pages per pipe per round); when the forged node lies
+   outside the skb window the payload prints
+   `BAD_OFFSET_REPAIR off=0x… k=… -> pipe coverage` and switches that attempt
+   to the pipe engine instead of aborting (a `BAD_OFFSET` beyond the repair
+   window still takes the SAFE_ABORT path).
 4. **Write primitive**: the reap (`release_task` → `posix_cpu_timers_exit` →
    `cleanup_timerqueue` → `timerqueue_del` → `rb_erase`) writes the forged
    node's `__rb_parent_color` into an arbitrary target address. The payload
    uses it to clear `selinux_state.enforcing` (stage 0, an unaligned zero at
    `selinux_state-7`) and to rewrite `task_struct.cred` (stage 1).
-5. **Fake cred** (`stage 1`): a perf ring page (kernel VA leaked via kretprobe)
+5. **SAFE_ABORT (v3.3.7.4)**: the payload never `release_task()`s a task whose
+   timer tree references a page it does not own. If it cannot prove ownership
+   it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes the
+   status file `/data/local/tmp/o3p_safe_abort` (mode 0600), and holds the
+   zombie until reboot. `O3P_LEGACY_REAP=1` restores the pre-v3.3.7.4 unsafe
+   reap for debugging only. This is a safety barrier, not a
+   "failure is always safe" guarantee: if the holding payload is killed
+   (manual reboot, OOM), init's `wait4` can still hit the broken timer tree and
+   panic — which is why the app requires the reboot.
+6. **Fake cred** (`stage 1`): a perf ring page (kernel VA leaked via kretprobe)
    holds a fake `struct cred` with uid/euid/fsuid=0, full caps, and the
    original SELinux blob pointer.
-6. **KernelSU LKM (adaptive)**: before loading, the payload scans `/data/app`
+7. **KernelSU LKM (adaptive)**: before loading, the payload scans `/data/app`
    for the installed manager — `me.weishu.kernelsu` (KernelSU, tag 1),
    `com.rifsxd.ksunext` (KernelSU-Next, tag 2), `com.sukisu.nova`
    (SukiSU-Nova, tag 4) or `com.sukisu.ultra` (legacy SukiSU-Ultra, tag 3) —
@@ -68,7 +86,7 @@ the matching LKM and loads it; the same file can still be executed directly
    loads the shadow shim, which redirects `invoke_syscall` through a private
    copy of the syscall table and registers KernelSU's handler when that table
    is live — see `docs/O1_KERNELSU_SHADOW.md`.
-7. **rootd**: forks a detached root daemon; the parent execs the payload with
+8. **rootd**: forks a detached root daemon; the parent execs the payload with
    `--rootd`, which listens on the abstract unix socket `@o3p_rootd` and only
    accepts peers with uid 0 or 2000 (SO_PEERCRED). Clients: `--shell "<cmd>"`.
 
@@ -82,6 +100,14 @@ unset.
 | `O3P_SELDIRTY` | `1` | legacy stage-0 write: 8 bytes at `selinux_state` (dirties `policycap[]`, ends Permissive, network breaks once Enforcing returns). v3 default is the clean unaligned zero at `selinux_state-7`. |
 | `O3P_CODEPATCH` | `1` | legacy KernelSU init patch (`mov w0,#1` → `#0`); v3 default loads the LKM unmodified. |
 | `O3P_NOSEL` | `1` | skip stage 0 (SELinux) entirely — debugging only. |
+| `O3P_RECLAIM` | `1` | select the **pipe engine** for reclaim instead of the default socket-pair skb spray (whole-8-KiB page coverage). Set automatically for an attempt after `BAD_OFFSET_REPAIR`; `0`/`skb` forces the skb spray. |
+| `O3P_PIPES` | number | pipe-engine pipes per round (default `1024`; each pipe covers two 8-KiB pages per round). |
+| `O3P_ROUNDS` | number | multi-round reclaim rounds (default `32`, clamped to 1–64). |
+| `O3P_ROUNDMS` | ms | delay between reclaim rounds (default `80`). |
+| `O3P_CHURN_ROUND` | number | per-round release churn (default `1500`, clamped to 0–6000). |
+| `O3P_LEGACY_REAP` | `1` | **unsafe, debugging only**: disable the SAFE_ABORT zombie hold and restore the pre-v3.3.7.4 reap behaviour (can panic the kernel). |
+| `O3P_TRACE_RECLAIM` | `1` | trace `free_slab`/reclaim counters over the churn and reclaim rounds (diagnostic; the v3.3.7.4 trace-probe lifecycle fix keeps `free_slab` statistics accurate). |
+| `O3P_NO_ROTATE` | `1` | keep reclaim allocations on one CPU instead of rotating them across CPUs (comparison/debug runs). |
 | `O3P_NOKSU` | `1` | skip the KernelSU blob load. The legacy O1 fallback sets it for loose kernels or when the shadow shim asset is missing; in that mode root comes only from `@o3p_rootd`. |
 | `O3P_SELINUX_PROFILE` | `o1` | request the O1 profile explicitly (the payload also auto-detects O1 kernels from `uname`). It no longer forces one address: the payload picks the legacy or current O1 `selinux_state` constant from the kernel release string. |
 | `O3P_O1_SHADOW` | `1` | O1 shadow mode (the app enables it automatically on analyzed O1 kernels): before `insmod` the payload NOPs the stock tiann LKM's `sys_enter` tracepoint registration, loads the LKM, then loads the shadow shim, which registers KernelSU's handler only after the shadow syscall table is live. The real `sys_call_table` is never written. |
@@ -125,10 +151,16 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary changed in v3.3.7.3 (`libo3p.so` 2,128,828 B, sha256
-  `ef58160220b194c49c2edaa858fb4a3d6b213d1a7bfb8fb8ae0a57d4663c3944`;
-  `o3p.bin` 90,104 B, sha256 `7cd3bb5c…`): it adds the fourth LKM
-  (SukiSU-Nova, tag 4) and the `com.sukisu.nova` detection/selection order.
+- The binary changed in v3.3.7.4 (`libo3p.so` 2,132,836 B, sha256
+  `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`;
+  `o3p.bin` 94,112 B, sha256
+  `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1`): it adds
+  the reclaim-v2 stage (multi-round engine, pipe coverage, `BAD_OFFSET_REPAIR`
+  auto-switch, SAFE_ABORT zombie hold, accurate `free_slab` tracing). The
+  v3.3.7.3 payload was `libo3p.so` 2,128,828 B (sha256
+  `ef58160220b194c49c2edaa858fb4a3d6b213d1a7bfb8fb8ae0a57d4663c3944`);
+  `o3p.bin` 90,104 B, sha256 `7cd3bb5c…`) and added the fourth LKM
+  (SukiSU-Nova, tag 4) plus the `com.sukisu.nova` detection/selection order.
   The v3.3.7.2 payload was `libo3p.so` 1,508,628 B (`sha256 7dbef710…`) /
   `o3p.bin` 89,912 B and introduced the O1 shadow-shim integration. The
   payload still carries both O1 `selinux_state` constants (legacy

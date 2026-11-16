@@ -984,3 +984,71 @@ Ultra LKM（UAPI 5）与新 Nova 管理器互不兼容，反之亦然。为了�
 
 验证缺口：SukiSU-Nova LKM 未真机加载；v3.3.7.3 没有新的 O1 真机验证（O1 代码
 未改）；管理器授权、`su`、模块安装与重启后复测仍未覆盖。
+
+## v3.3.7.4（2026-11-16）—— Oxygen Root 显示名 + 载荷 reclaim v2
+
+> 注：本文档开头的“当前发布件”说明停留在 v3.3.7.3，本节补记其后发布的 v3.3.7.4。
+
+背景：v3.3.7.3 把内置 LKM 扩到四种后，这一版把重点放回成功率与使用体验：App 把
+显示名改成 **Oxygen Root**（包名仍是 `o3.st.root1`，可直接覆盖升级），载荷把页
+回收重做成多轮 reclaim v2，并在无法安全确认页归属时改为 `SAFE_ABORT` 而不是直接
+释放任务。O1 影子模式、两代 `selinux_state` 常量、LKM 四种容器均未改。
+
+App / UI：
+- 显示名 / 启动器 label 改为 **Oxygen Root**（窗口标题、日志头、剪贴板 label、
+  `AndroidManifest.xml` 的 `android:label`）；包名不变。
+- 设备信息行改为“友好机型名 · 代号 · Android 版本”（如
+  `Xiaomi Pad 9 Pro Max · yingtian · Android 17`），下面增加适配范围行
+  `适配：Pad 9 Pro Max / 18 Fold · O1（dijun / jinghu / violin）` 与内核行。
+- LogBox 增加多档过滤：`日志: 全部 / 重要 / 关键`（点按循环）。过滤只影响显示，
+  复制 / 导出仍是完整日志；`导出日志` 改为拉起系统分享面板（通过只读
+  ContentProvider 分享日志文件）。
+- LogBox 自动滚动回顶的问题已修复（commit 43e26dc，已包含在此版本）。
+- **SAFE_ABORT UX**：载荷因未验证的内核页安全中止时，按钮变成“重启设备后重试”；
+  在设备重启前禁止再次运行（用 `boot_id` 判断），并提示重启期间可能出现一次系统
+  异常重启（保护机制的预期表现）。
+
+载荷 reclaim v2（`payload/o3p.c`）：
+- 多轮 reclaim：`O3P_ROUNDS`（默认 32）、`O3P_ROUNDMS`（默认 80）、每轮 churn
+  `O3P_CHURN_ROUND`（默认 1500）；默认引擎仍是 socketpair skb spray。
+- 新增 pipe 引擎以覆盖整 8 KiB 页：`O3P_RECLAIM=1`、`O3P_PIPES=1024`（每轮每
+  pipe 2 页）。伪造节点落在 skb 窗口之外时，载荷打印
+  `BAD_OFFSET_REPAIR ... -> pipe coverage` 并自动切到 pipe 引擎，而不是直接 abort。
+- **SAFE_ABORT 语义**：绝不 `release_task()` 一个其 timer 树引用未拥有页面的任务；
+  打印 `SAFE_ABORT reason=... zombie=1 reboot_required=1`、写
+  `/data/local/tmp/o3p_safe_abort`、抱着僵尸直到重启。`O3P_LEGACY_REAP=1` 仅用于
+  调试、恢复旧的（不安全）行为；`QUEUE_EMPTY` 变体走安全重试（benign reap）。
+- 修复 trace probe 生命周期，`free_slab` 统计不再失真；环境开关新增
+  `O3P_RECLAIM`、`O3P_ROUNDS`、`O3P_PIPES`、`O3P_ROUNDMS`、
+  `O3P_LEGACY_REAP`、`O3P_TRACE_RECLAIM`、`O3P_NO_ROTATE`、`O3P_CHURN_ROUND`。
+
+实测（维护者在 `yingtian` / OS4.0.21 /
+`6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 上执行）：
+- v2 载荷 10 次冷启动：**8/10 成功**，2 次 `SAFE_ABORT`（均为 `NO_RECLAIM`），
+  未见 panic；attempts 平均 1.9（成功轮 2.12），最慢整轮 81 s（含固定 55 s 启动
+  等待）。完整数据见 `docs/research/SUCCESS-RATE.md`。
+- App 端到端：第 1 次冷启动 `SAFE_ABORT`（App 正确提示重启），第 2 次冷启动
+  6 秒内 KernelSU 加载、SELinux Enforcing、SukiSU Nova 管理器显示
+  `LKM / 自定义 / 越狱模式`、钩子 `Tracepoint Syscall Redirect`。
+
+产物与发布：
+- `release/o3root2-v3.3.7.4.apk`：14,415,444 B，sha256
+  `6d36561d3c271838315a4019d7feaf6cb2383791215327a4331c40b0b68e31d0`，
+  versionCode 33 / versionName `3.3.7.4`（2026-11-16）。
+- payload `libo3p.so` 2,132,836 B，sha256
+  `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；
+  容器内 `o3p.bin` 94,112 B，sha256
+  `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1`；
+  影子垫片 `assets/o3ksu_shadow.ko` 不变（19,288 B，sha256
+  `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`）。
+- 发布状态：v3.3.7.3 的 APK 已从 `release/` 移除，仅保留历史记录；v3.3.7.2 /
+  v3.3.6 / v3.3.5 / v3.3 继续作为历史版本。
+- O1 行为未变：影子模式仍只在两代精确内核上启用、只支持 tiann LKM，回退路径
+  仍是 `O3P_NOKSU=1` + `@o3p_rootd`；本次没有新的 O1 真机验证。
+
+未达标缺口与已知边界：
+- 冷启动成功率 80%（8/10）仍低于 ≥90% 的目标；失败主因是“受害页从未归还
+  buddy”，不是 spray 容量不足。变体对比测试仍在跑，若调整默认值只需再扫一遍数字。
+- `SAFE_ABORT` **不等于**“失败永远安全”：若持有僵尸的载荷被杀（手动重启 / OOM），
+  init 的 `wait4` 仍可能命中损坏的 timer 树而 panic。App 的“重启设备后重试”
+  只是缓解，不能宣称失败无风险。

@@ -2,7 +2,7 @@
 
 > 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
 
-**适用范围：** v3.3.7.3（2026-11-16）；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** v3.3.7.4（2026-11-16）；旧 v1.7–v2.1 行为会单独标注。
 
 ## 先读这一节
 
@@ -27,7 +27,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   恶意模块能做 root 能做的一切，有 bug 的模块可能让设备 panic。
 - 自定义模块被拒绝、不可读或加载失败时，载荷会自动退回自适应内置 LKM；应用在运行前
   也会提供“退回自适应”的选项。
-- O1 影子模式（v3.3.7.2 起，v3.3.7.3 保持）下自定义 `.ko` 被禁用：影子垫片依赖内置 tiann v3.3.1 LKM
+- O1 影子模式（v3.3.7.2 起，v3.3.7.4 保持）下自定义 `.ko` 被禁用：影子垫片依赖内置 tiann v3.3.1 LKM
   的符号与行为，换模块会让影子表契约失效，因此 App 直接拒绝并提示
   `O1 影子模式不支持自定义内核模块`。
 - 识别到 O1 机型时，App 会在启动载荷前要求两步风险确认；这只是防止误触的
@@ -38,7 +38,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   （长按版本行）：通过三道不可跳过的
   确认后可经 rootd socket 执行任意命令。它不新增权限（正式版本来也能启动载荷），
   但把 root 命令执行缩短到一次手势；隐藏入口不是安全边界，正式版（含 v3.3.6 /
-  v3.3.7.2 / v3.3.7.3）则完全不含控制台代码。
+  v3.3.7.2 / v3.3.7.3 / v3.3.7.4）则完全不含控制台代码。
 - v3.3 增加实验性 O1（XRING）内核 profile，适用 `dijun` / `jinghu` /
   `violin`；v3.3.6 起支持 O1 的**两代内核**：旧代 OS4.0.0.x
   （`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
@@ -53,7 +53,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `jinghu` / OS4.0.5.0 上**影子模式实测一次成功**（SELinux 最终 Enforcing、
   管理器显示 LKM 工作中；维护者未独立复验），v3.3.6 的双常量选择随这次运行首次
   在真机上执行。O1 的 `posix_cpu_timer_del` 是旧
-  实现，可能影响 UAF 时序。v3.3.7.2 起（v3.3.7.3 保持）增加**影子 syscall 表模式**：只在上述两个精确
+  实现，可能影响 UAF 时序。v3.3.7.2 起（v3.3.7.4 保持）增加**影子 syscall 表模式**：只在上述两个精确
   内核构建上启用，载荷先 NOP 内置 tiann v3.3.1 LKM 的 `sys_enter` 注册调用
   （`CALL26`），加载 LKM 后加载 `o3ksu_shadow.ko`，由垫片把 `sys_call_table`
   复制进模块内存、以 kprobe 把 `invoke_syscall` 分发重定向到影子表，最后才让垫片
@@ -71,7 +71,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `selinux_state` 地址；静态地址若移动，可能把内核写落到错误页。**v3.3.5 及更早
   版本在新代 OTA 上会失败**（旧 `selinux_state` 地址落在 `selinux_avc` 内部而不是
   清 enforcing），新代必须用 v3.3.6+；v3.3.6 没有影子模式，要 KernelSU 需
-  v3.3.7.2 起（当前 v3.3.7.3）。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
+  v3.3.7.2 起（当前 v3.3.7.4）。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
   `docs/TESTING_O1.zh-CN.md`。
 
 ## 威胁模型
@@ -115,6 +115,8 @@ root 并加载 KernelSU。
 - `/data/local/tmp/o3p_rootd.log`（模式 0600）与 proof 文件
   `/data/local/tmp/o3p_proof.txt`（经 `sh` 重定向写入，模式 0666 再受 umask），
   以及 `/data/local/tmp/o3p_stage.txt`（模式 0644），
+- 中止标记 `/data/local/tmp/o3p_safe_abort`（`SAFE_ABORT` 时写入，重启后仍在，
+  可手动删除），
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
@@ -142,7 +144,7 @@ v1.8–v2.1 会探测并告警、提供一键 `su -c setenforce 0`；v3.0 已移
 v3 默认终态是 Enforcing、MAC 开启。有三种情况会让设备停在 Permissive：旧
 `O3P_SELDIRTY=1` 路径（或手动 `setenforce 0`）下的 yingtian/lhasa；O1 的
 **rootd 回退路径**（stage 0 清掉 enforcing，且没有加载 LKM 去恢复它）；以及 O1
-影子模式失败回退后的同一次运行。v3.3.7.2 起（v3.3.7.3 保持）影子模式**成功**时，由载荷在垫片生效后
+影子模式失败回退后的同一次运行。v3.3.7.2 起（v3.3.7.4 保持）影子模式**成功**时，由载荷在垫片生效后
 自己写回 `/sys/fs/selinux/enforce`（`SELINUX_RESTORE rc=0 enforce=1`），把 SELinux
 拉回 **Enforcing**（与 v3.3.6 及更早的 O1 行为不同；该能力已有 2026-11-15
 `jinghu` / OS4.0.5.0 一次社区实测，维护者未独立复验）。MAC 关闭期间：
@@ -166,10 +168,28 @@ KernelSU LKM 是上游为 `android17-6.18`
 因此该 taint 不适用；但 **O1 影子模式（v3.3.7.2 起）会加载同一个重链接的 tiann LKM**
 并加装 `o3ksu_shadow.ko` 垫片（kprobe + 复制的 syscall 表），该 taint 与 ABI
 风险在影子路径上同样存在；影子模式只被社区在 `jinghu` / OS4.0.5.0 上实测过一次
-（维护者未独立复验），长期稳定性未知。v3.3.7.3 起普通路径另外内置 SukiSU-Nova
-LKM（tag 4，619,984 B），它同样经运行时重链接加载、只有静态符号检查
+（维护者未独立复验），长期稳定性未知。v3.3.7.3 起普通路径另外内置 SukiSU-Nova LKM（tag 4，619,984 B；v3.3.7.4 保持），它同样经运行时重链接加载、只有静态符号检查
 （259 个未定义符号 `missing=0`），**没有在真机上加载过**；其 ABI/taint 风险与
 tiann/Next/Ultra 相同。
+
+### reclaim v2 的失败安全边界（v3.3.7.4）
+
+v3.3.7.4 把页回收改成多轮 reclaim（默认 socketpair skb spray，新增 pipe 引擎），
+并把“确认不了受害页归属”的结局从直接 `release_task()` 改为 **`SAFE_ABORT`**：
+
+- 载荷打印 `SAFE_ABORT reason=… zombie=1 reboot_required=1`、写
+  `/data/local/tmp/o3p_safe_abort`，并**抱着僵尸进程直到设备重启**。App 随即把
+  按钮改成“重启设备后重试”，并用 `boot_id` 判断：设备重启前禁止再次运行；同时
+  提示重启期间可能出现一次系统异常重启（保护机制的预期表现）。
+- 这**不是**“失败永远安全”。若持有僵尸的载荷被杀（手动重启、OOM、force-stop），
+  僵尸被 reparent 给 init，init 的 `wait4` 仍可能命中损坏的 timer 树而 panic
+  （2026-11-16 22:22 的 `PID 1 Comm: init`、`rb_next` panic 即此类）。中止后请按
+  App 提示重启，不要连续重跑。
+- `O3P_LEGACY_REAP=1` 仅用于调试、恢复旧的（不安全）直接释放行为，**不要**在
+  生产路径使用；`QUEUE_EMPTY` 变体改为 benign 重试。
+- 实测（维护者在 `yingtian` / OS4.0.21）：10 次冷启动 8/10 成功、2 次
+  `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；冷启动 80% 未达 ≥90% 目标，失败
+  主因是受害页从未归还 buddy，完整数据见 `docs/research/SUCCESS-RATE.md`。
 
 ### 残留文件与标签
 
@@ -199,6 +219,8 @@ rootd **没有 seccomp 过滤**；`system_server`、`systemui` 与普通 App 是
    /data/local/tmp/o3shadow_report.txt`（需 root），卸载 APK；若 App 装过
    KernelSU 管理器，也一并卸载。
 3. 重启：SELinux 回到 Enforcing、`selinux_state` 完好、没有 root。
+   若上次以 `SAFE_ABORT` 结束：必须先重启（App 会在重启前禁止重跑），重启后
+   确认 `getenforce` 与网络正常，再 `rm -f /data/local/tmp/o3p_safe_abort`。
 4. 如果你给某些 App 授予过 KSU 超级用户，`ksud`/管理器允许列表在 `/data/adb`
    下且能跨重启保留 —— 用管理器移除，或在你安装过的情况下执行
    `rm -rf /data/adb/ksu /data/adb/modules`。

@@ -1,13 +1,16 @@
-# Testing the O1 (XRING) profile (v3.3.7.3)
+# Testing the O1 (XRING) profile (v3.3.7.4)
 
 > Chinese translation: [`TESTING_O1.zh-CN.md`](TESTING_O1.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-The v3.3.7.3 **stable** APK includes the O1 profile for Xiaomi `dijun` / `jinghu` /
-`violin` (XRING O1 SoC) and is the tester build for O1. O1 devices now have two
-analysed kernel generations. On the two analysed kernels the app enables the
-**KernelSU shadow syscall-table mode** (it loads the tiann KernelSU LKM behind
-`o3ksu_shadow.ko`); on any other O1 build, or if the shim fails, it falls back
-to the v3.3.5 rootd-only path (`O3P_NOKSU=1`, root from `@o3p_rootd`).
+The v3.3.7.4 **stable** APK (display name **Oxygen Root**) includes the O1
+profile for Xiaomi `dijun` / `jinghu` / `violin` (XRING O1 SoC) and is the
+tester build for O1. O1 devices have two analysed kernel generations. On the
+two analysed kernels the app enables the **KernelSU shadow syscall-table mode**
+(it loads the tiann KernelSU LKM behind `o3ksu_shadow.ko`); on any other O1
+build, or if the shim fails, it falls back to the v3.3.5 rootd-only path
+(`O3P_NOKSU=1`, root from `@o3p_rootd`). The O1 shadow flow and rootd fallback
+are behaviourally unchanged from v3.3.7.3; v3.3.7.4 moves the shared reclaim
+stage (see "What v3.3.7.4 changes on O1" below).
 
 > **Read this first:** the shadow path has **one community run** — on
 > `jinghu` / OS4.0.5.0 (2026-11-15, v3.3.7.2): SELinux Enforcing and the
@@ -26,6 +29,7 @@ to the v3.3.5 rootd-only path (`O3P_NOKSU=1`, root from `@o3p_rootd`).
 | **Shadow mode** (KernelSU LKM + `o3ksu_shadow.ko`) | the two analysed kernels only | **community-tested once** (`jinghu` / OS4.0.5.0, 2026-11-15, v3.3.7.2: Enforcing, manager shows the LKM working); maintainer has not repeated it; legacy generation untested — see `evidence/o1-shadow-success-2026-11-15/` |
 | **Rootd-only fallback** (`O3P_NOKSU=1`, `@o3p_rootd`) | any accepted O1 build | legacy generation: community-tested **once** (`jinghu` / OS4.0.0.16, two clean boots, `uid=0` + `@o3p_rootd` in under 10 s); current generation: **no hardware run** |
 | v3.3.6 (both O1 `selinux_state` constants, no shadow) | both | static analysis only; not run as its own build — its fix is carried by v3.3.7.2 and later releases, and was exercised by the 2026-11-15 run |
+| v3.3.7.4 (reclaim v2 + Oxygen Root UI) | both | O1 flow unchanged; the new reclaim stage (`SAFE_ABORT` / `BAD_OFFSET_REPAIR`) has **no O1 hardware run**; the 8/10 cold-boot measurement is yingtian-only |
 | v3.3.5 and older (incl. `v3.3.5-o1-test`) | — | **fail on OS4.0.5.0 / OS4.0.6.0** (legacy constant only) |
 
 The maintainer has **not** independently verified any O1 result, `dijun` /
@@ -54,9 +58,9 @@ v3.3.5 and `v3.3.5-o1-test` embed only the **legacy** O1 `selinux_state`
 constant (`0xffffffc082958630`). Testers reported that on OS4.0.5.0 / OS4.0.6.0
 the 8-byte stage-0 write at that address lands inside `selinux_avc` instead of
 clearing `enforcing`, so the run fails. v3.3.6 fixed the constants (it carries
-both and selects one from the kernel release string); v3.3.7.3 keeps that fix and
-adds shadow mode. Use **v3.3.7.3** for both generations; do not test with
-v3.3.5-o1-test on the new OTAs.
+both and selects one from the kernel release string); v3.3.7.3 kept that fix and
+added shadow mode, and v3.3.7.4 ships the same O1 behaviour. Use **v3.3.7.4**
+for both generations; do not test with v3.3.5-o1-test on the new OTAs.
 
 ## Two O1 kernel generations
 
@@ -70,7 +74,11 @@ Both are `6.18.21-android17` images; `init_user_ns` is identical
 in the single community report; the current build is the new OTA generation.
 Check yours on the device with `uname -r`.
 
-## What v3.3.7.3 changes on O1
+## What v3.3.7.4 changes on O1
+
+The O1 shadow flow and the rootd fallback are the **same as v3.3.7.3**; only the
+shared reclaim stage and the app UI moved. The shadow flow (analysed kernels)
+is unchanged:
 
 - **Shadow mode** (analysed kernels): the app requires the tiann KernelSU
   manager (it installs the bundled manager APK if it is missing), disables the
@@ -98,14 +106,32 @@ Check yours on the device with `uname -r`.
 - **Unchanged:** the v3.3.6 gate (both analysed kernels exact; other
   `6.18.21-android17…-4k` builds accepted in relaxed mode), the dual
   `selinux_state` selection, the exploit logic and the rootd protocol.
-- **Unchanged by v3.3.7.3:** the fourth bundled LKM (SukiSU-Nova) and its
-  manager-package selection apply to the regular yingtian/lhasa flow only; on O1
-  the shadow path remains tiann-v3.3.1-only and the fallback loads no LKM.
-- The payload changed in v3.3.7.3: `libo3p.so` 2,128,828 B
-  (`sha256 ef581602…`), `o3p.bin` 90,104 B (`sha256 7cd3bb5c…`); the previous
-  v3.3.7.2 payload was `libo3p.so` 1,508,628 B (`sha256 7dbef710…`),
-  `o3p.bin` 89,912 B. The APK also embeds `assets/o3ksu_shadow.ko`
-  (19,288 B, `sha256 1acab527…`, unchanged since v3.3.7.2).
+- **New in v3.3.7.4 — reclaim v2 (shared exploit stage):** the reclaim phase is
+  a multi-round engine (`O3P_ROUNDS`, `O3P_ROUNDMS`, `O3P_CHURN_ROUND`) with
+  the pipe engine behind `BAD_OFFSET_REPAIR`, and an unverified reap now ends
+  in **`SAFE_ABORT`** instead of a possible panic. On O1 this changes the
+  timing/reclaim behaviour of the shared stage (O1's older
+  `posix_cpu_timer_del` may still make the race behave differently), so expect
+  the two documented non-failure outcomes:
+  `BAD_OFFSET_REPAIR … -> pipe coverage` (attempt switched to the pipe engine)
+  and `SAFE_ABORT reason=… zombie=1 reboot_required=1` (zombie held until
+  reboot; the app shows `重启设备后重试` and blocks runs until `boot_id`
+  changes — one abnormal reboot may appear, expected). A held zombie is **not**
+  failure-free if the payload is killed manually (init's `wait4` can panic), so
+  let the reboot sequence complete.
+- **Unchanged (four-fork container):** the fourth bundled LKM (SukiSU-Nova) and
+  its manager-package selection apply to the regular yingtian/lhasa flow only;
+  on O1 the shadow path remains tiann-v3.3.1-only and the fallback loads no LKM.
+- **Payload changed in v3.3.7.4:** `libo3p.so` 2,132,836 B
+  (`sha256 9f174f12…`), `o3p.bin` 94,112 B (`sha256 fb296b0c…`); the previous
+  v3.3.7.3 payload was `libo3p.so` 2,128,828 B (`sha256 ef581602…`),
+  `o3p.bin` 90,104 B (`sha256 7cd3bb5c…`). The APK also embeds
+  `assets/o3ksu_shadow.ko` (19,288 B, `sha256 1acab527…`, unchanged).
+- **App:** the display name is **Oxygen Root**; the header shows marketing name
+  + codename + Android version, the support line and the kernel line, the
+  LogBox has the display-only filter `日志: 全部 / 重要 / 关键`, `导出日志`
+  opens the system share sheet, and a `SAFE_ABORT` sets the button to
+  `重启设备后重试`. These are display changes and add no O1 risk.
 
 ## Why the LKM used to be skipped
 
@@ -114,8 +140,9 @@ EL2 hypervisor, so KernelSU's table patch cannot land; the dispatcher slot stays
 `__arm64_sys_ni_syscall`, KSU's `sys_enter` host handler then returns `-ENOSYS`
 for everything, and the device is effectively unusable until reboot. The first
 O1 run (`v3.3.4-o1-test`) showed this, so v3.3.5 skipped the LKM entirely on
-O1. v3.3.7.3 avoids the window: KSU's handler is not registered until the shadow
-table is live, so a failure rolls back cleanly to the rootd path.
+O1. v3.3.7.2+ avoids the window (v3.3.7.4 keeps the same flow): KSU's handler is
+not registered until the shadow table is live, so a failure rolls back cleanly to
+the rootd path.
 
 ## Requirements
 
@@ -125,10 +152,10 @@ table is live, so a failure rolls back cleanly to the rootd path.
 - **Shizuku in shell mode** (`uid=2000`, `u:r:shell:s0`); for the shadow path
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
-- The v3.3.7.3 stable APK: `release/o3root2-v3.3.7.3.apk`, 14,407,252 B,
-  `sha256 069c6d9ff95122fc2202c7983c0bc2950156aa672912d744fa2430fa14e19a51`,
-  versionCode 32.
-- **Manager/fork note (v3.3.7.3):** the APK now bundles four KernelSU-family
+- The v3.3.7.4 stable APK: `release/o3root2-v3.3.7.4.apk`, 14,415,444 B,
+  `sha256 6d36561d3c271838315a4019d7feaf6cb2383791215327a4331c40b0b68e31d0`,
+  versionCode 33.
+- **Manager/fork note (v3.3.7.4):** the APK bundles four KernelSU-family
   LKMs (tiann, KernelSU-Next, legacy SukiSU-Ultra, SukiSU-Nova) for the regular
   yingtian/lhasa flow, selected by the installed manager package. That set does
   **not** apply to O1: the shadow path is tiann-v3.3.1-only (this guide), and
@@ -152,16 +179,16 @@ table is live, so a failure rolls back cleanly to the rootd path.
 2. Install and verify the APK:
 
    ```sh
-   adb install -r release/o3root2-v3.3.7.3.apk
+   adb install -r release/o3root2-v3.3.7.4.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
-   # versionCode=32  versionName=3.3.7.3
-   sha256sum release/o3root2-v3.3.7.3.apk   # 069c6d9f…9a51
+   # versionCode=33  versionName=3.3.7.4
+   sha256sum release/o3root2-v3.3.7.4.apk   # 6d36561d…31d0
    ```
 
-   Older build? v3.3.5 is code 25, v3.3.6 is code 28 and v3.3.7.2 is code 31
-   (all lower than 32, so `adb install -r` over them is a normal upgrade); a
-   locally built `3.3.7.3-o1-test` (code 33) installs over 32 but must be
-   uninstalled before installing the release APK again.
+   Older build? v3.3.5 is code 25, v3.3.6 is code 28, v3.3.7.2 is code 31 and
+   v3.3.7.3 is code 32 (all lower than 33, so `adb install -r` over them is a
+   normal upgrade); a locally built `3.3.7.4-o1-test` (code 34) installs over
+   33 but must be uninstalled before installing the release APK again.
    `release/o3root2-v3.3.5.apk` remains available if you need to reproduce the
    old failure on purpose.
 
@@ -172,7 +199,12 @@ table is live, so a failure rolls back cleanly to the rootd path.
    statically analysed.
 4. Press **开始提权 / Continue** and wait 20–120 s. `VERDICT NO_RECLAIM` may
    repeat early on — the race is probabilistic; press again (1–6 attempts is
-   typical), reboot only if it stops progressing.
+   typical), reboot only if it stops progressing. If the run stops with
+   `SAFE_ABORT reason=… zombie=1 reboot_required=1`, do **not** press again:
+   reboot the device (the app switches the button to `重启设备后重试` and blocks
+   runs until `boot_id` changes; one abnormal reboot may appear while
+   rebooting, expected). `BAD_OFFSET_REPAIR … -> pipe coverage` is an automatic
+   engine switch within the same attempt, not a failure.
 5. Watch the gate and path in the app log:
    - analysed kernel → `固件门禁通过（O1 影子模式：<dev> / <kernel>)`;
    - any other `6.18.21-android17…-4k` build → `固件门禁通过（O1 宽松模式：…)`
@@ -258,13 +290,15 @@ no `-ENOSYS` window and the run continues on rootd.
 |---|---|
 | `固件门禁未通过` | kernel/fingerprint not accepted by this build — check `uname -r` and the device codename, or update the app/profile |
 | `VERDICT NO_RECLAIM` repeated | race is probabilistic; retry (1–6 attempts typical), reboot if stuck |
+| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 safety stop in the shared reclaim stage: the payload refused to reap a task whose timer tree references a page it does not own. The zombie is held until reboot and the app blocks runs (`重启设备后重试`) until `boot_id` changes. Reboot, then retry — one abnormal reboot may appear, expected; do not kill the holding payload |
+| `BAD_OFFSET_REPAIR … -> pipe coverage` | the forged node landed outside the skb window; that attempt switched to the pipe engine automatically. Not a failure |
 | `O3SHADOW_PREP_FAIL` | shim cfg symbols were not found (unexpected LKM/hardening) — the run falls back to rootd; export the log |
 | `O3SHADOW_SYM_MISSING` | KSU symbol mismatch (manager/LKM not the stock tiann v3.3.1) — install the tiann manager, do not use another fork in shadow mode |
 | `KSU_TP_NOP pattern_not_found` | the in-memory `CALL26` site moved — shadow mode must not be forced; report the image hash |
 | `O3SHADOW_LOAD rc!=0` (check `dmesg` for the shim's own error) | `finit_module` rejected; the payload rolls back and continues on rootd |
-| `CFI failure at init_module` / `Oops - CFI` | stale shim (old 19,256 B build) — install v3.3.7.3 (shim 19,288 B, type id `0x687e7b47`); the prototype must use `struct tracepoint *` |
+| `CFI failure at init_module` / `Oops - CFI` | stale shim (old 19,256 B build) — install v3.3.7.4 (shim 19,288 B, type id `0x687e7b47`); the prototype must use `struct tracepoint *` |
 | `O3SHADOW_ROLLBACK` | designed fallback after a shim failure; KernelSU unloaded, no `-ENOSYS` window; report the preceding `O3SHADOW_*` line |
-| device returns `-ENOSYS` for everything | should not happen on v3.3.7.3 (handler is registered last and rollback unloads the LKM); reboot immediately and report |
+| device returns `-ENOSYS` for everything | should not happen on v3.3.7.4 (handler is registered last and rollback unloads the LKM); reboot immediately and report |
 | manager not opening in shadow mode | the app needs `me.weishu.kernelsu`; it installs the bundled manager APK if missing — accept the installer prompt |
 | Shizuku restarted in root mode (`u:r:ksu:s0`) after a KSU grant | its bounded domain refuses to exec the payload — restart the Shizuku server in shell mode (or reboot) before retrying |
 | network dead after the run | not expected on O1 (stage 0 keeps `policycap` clean); the fallback leaves SELinux Permissive, which is what this path has always done |
@@ -275,15 +309,16 @@ no `-ENOSYS` window and the run continues on rootd.
 - Device codename (`dijun` / `jinghu` / `violin`), OTA build fingerprint, and
   `uname -r`; the O1 generation from the table above. If you have the image,
   its `sha256` (`tools/` can extract it from the OTA).
-- APK `sha256` (or at least versionCode 32), manager package/version
+- APK `sha256` (or at least versionCode 33), manager package/version
   (`me.weishu.kernelsu`), and Shizuku version.
 - The full app log — **Export log** writes
-  `Android/data/o3.st.root1/files/o3root-log-*.log`; also
+  `Android/data/o3.st.root1/files/o3root-log-*.log` (v3.3.7.4 can also share it
+  through the system share sheet); also
   `/data/local/tmp/o3shadow_report.txt` on a shadow attempt, `dmesg` around the
   insmod, `/proc/modules`, `getenforce`, `id`, and the rootd `--shell` output.
 - Which shape the run took (shadow success / `O3SHADOW_ROLLBACK` fallback /
-  relaxed-gate fallback) and the end SELinux state; whether the next reboot was
-  clean.
+  relaxed-gate fallback / `SAFE_ABORT`) and the end SELinux state; whether the
+  next reboot was clean.
 - Do **not** include device serials, account names or other personal data.
 
 ## Rollback
@@ -292,8 +327,8 @@ A reboot removes root, KernelSU and the shim (nothing persists, no partition is
 touched). Optional cleanup:
 
 ```sh
-adb shell 'su -c "rm -f /data/local/tmp/o3p* /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt"' 2>/dev/null \
-  || adb shell 'rm -f /data/local/tmp/o3p* /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt'
+adb shell 'su -c "rm -f /data/local/tmp/o3p* /data/local/tmp/o3p_safe_abort /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt"' 2>/dev/null \
+  || adb shell 'rm -f /data/local/tmp/o3p* /data/local/tmp/o3p_safe_abort /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt'
 adb uninstall o3.st.root1
 ```
 
@@ -320,10 +355,16 @@ Permissive, reboot to restore Enforcing.
   the rollback).
 - **UAF timing:** O1's `posix_cpu_timer_del` is the older implementation, so
   the reclaim race may behave differently from yingtian; expect more
-  `VERDICT NO_RECLAIM` retries.
+  `VERDICT NO_RECLAIM` retries. The v3.3.7.4 multi-round/pipe engine and
+  `SAFE_ABORT` apply to this shared stage, and the v3.3.7.4 8/10 cold-boot
+  measurement is **yingtian-only** — it says nothing about O1 reclaim rates.
+- **`SAFE_ABORT` is a barrier, not failure-free:** if the holding payload is
+  killed manually (reboot command/OOM) init's `wait4` can hit the broken timer
+  tree and panic. Let the app's reboot-required flow finish; do not claim the
+  failure path is always safe.
 - **No console in the stable build:** use the rootd `--shell` client shown
   above; do not expect the test-build console.
 - The single legacy community report covered the **rootd path only** and the
   maintainer has not reproduced it; the current generation and the shadow path
-  have one community run (2026-11-15). Never call O1 KernelSU or shadow mode
-  verified.
+  have one community run (2026-11-15). v3.3.7.4 does not change that status —
+  never call O1 KernelSU or shadow mode verified.
