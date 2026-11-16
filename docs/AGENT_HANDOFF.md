@@ -235,6 +235,14 @@ research-grade improvements.
     the kernel build string; the tester is
     non-technical, so a maintainer run with full logs is the main remaining gap.
 
+11. **Success-rate root cause and reclaim research (design reserve)**: see
+    `docs/research/SUCCESS-RATE.md`. Attempt-level statistics from an exported
+    log (UAF race ~94%, reclaim hit ~24%), the failure taxonomy that turns an
+    unverified reap into a kernel panic, and the ranked reserve plan
+    (skip-stage-0, SAFE_ABORT, shorter pre-spray window, pipe-buffer
+    cross-cache reclaim, multi-round reclaim, cold-boot harness, tree-shape
+    hardening). Not implemented; no behaviour change and no release impact.
+
 ## Reproduction workflow (dev loop)
 
 ```bash

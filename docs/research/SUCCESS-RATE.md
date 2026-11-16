@@ -1,0 +1,232 @@
+# Success-rate root cause: reclaim determinism and safe failure
+
+Status: **design reserve** — not implemented, not part of any release. Written
+2026-11-16 after the 4.0.21 success-rate regression and the 2026-11-16 02:21
+panic. Treat this as a research note, not a promise of behaviour.
+
+## TL;DR
+
+- One exported log (v3.3.7.2, yingtian OS4.0.21, custom LKM, 3 payload runs ×
+  6 attempts) shows the split: **UAF race 17/18 (94%), reclaim hit only 4/17
+  (24%)**, `NO_RECLAIM` 10/18 (56%), `BAD_OFFSET` 3/18 (17%), final success on
+  the 3rd run. Reclaim — not the race — is the bottleneck.
+- The kernel is byte-identical across OS4.0.16/4.0.19/4.0.21
+  (`sha256 cde87cd7…`), so the 4.0.21 "regression" is userspace/allocator
+  environment, not a kernel change.
+- The panic is not a race failure per se: it is the **unconditional reap of an
+  unverified page**. `benign_cleanup()` reaps whenever it has a zombie, even
+  when reclaim failed and the tree is already corrupt; the kernel then walks a
+  garbage parent pointer (`rb_next` ← `posix_cpu_timers_exit`).
+- The reserve plan: (A) skip stage 0 when SELinux is already permissive;
+  (B) never reap an unverified page — hold the zombie and emit `SAFE_ABORT`
+  instead; (C) shorten the pre-spray window; (D) pipe-buffer cross-cache
+  reclaim with full 8 KiB coverage; (E) multi-round reclaim while the zombie is
+  held; (F) a cold-boot measurement harness; (G) tree-shape hardening from
+  `AGENT_HANDOFF.md` open work #1.
+
+## 1. Observed attempt distribution
+
+Source: one exported `o3root-log-*.log` from the device (34,565 B), parsed per
+attempt. This is a single session and is not statistically representative; it
+is used only to locate the dominant failure class.
+
+| stage | count | note |
+|---|---|---|
+| attempts total | 18 | 3 payload runs × 6 attempts |
+| race produced A/TASK/PTASK | 17/18 | 94% |
+| `FAKE_TREE_ARMED` (reclaim + verify) | 4/17 | 24% of race hits |
+| stage 0 write OK (`SEL_OK`) | 3 | |
+| stage 1 write OK (`PTR_OK`, final success) | 1 | 3rd run |
+| `NO_RECLAIM` | 10/18 | page freed but not ours at spray time |
+| `BAD_OFFSET` | 3/18 | target node in the last 0x110 bytes of the page |
+| `NO_UAF_TRIGGER` | 1/18 | |
+
+Observed pattern: `W1FS … victim=0` in almost every attempt and
+`FREESLAB … victim_fs=0` in the trace window; `ALLOCSTAT … victim_match=1`
+only appeared in the successful runs. The dominant failure is "our spray did
+not get the victim page", not "the race did not happen".
+
+## 2. Failure taxonomy and crash surface
+
+Safe failures (reap can normally be done, tree is consistent):
+
+- `NO_UAF_TRIGGER` (no child/A/TASK/PTASK found) — the race simply did not hit.
+- `NO_FAKEPAGE` / `NO_SLIDE` / `BAD_OFFSET` before any page-free event.
+
+Dangerous failures (a freed page holds a dangling timer node; a later
+`release_task` walks it):
+
+- `NO_RECLAIM` after a free event: the page is in buddy/PCP or reused by the
+  kernel, not by our spray. Reaping here is the panic path.
+- `NO_STALE_LINK` / a hit that later fails verification: the tree may already
+  have been rewritten by the first deletion.
+- Any attempt where `free_slab` for the victim page was observed but the page
+  is not ours at reap time.
+
+Kernel evidence (2026-11-16 02:21:17, `XR_AP_PANIC`, dgt
+`4f1e11fec9b925f3214e106e1c308597`):
+
+```
+Unable to handle kernel paging request at virtual address 8da6a4168ae0e147
+Internal error: Oops: 0000000096000004 [#1] SMP
+CPU: 0 UID: 2000 PID: 12477 Comm: yt2-parent
+Call trace: rb_next+0x40/0x58 (P)
+        posix_cpu_timers_exit+0x60/0x80
+        release_task+0xd4/0x53c
+        wait_consider_task …
+Kernel panic - not syncing: Oops: Fatal exception
+```
+
+A WARN 5 s earlier in the child (`yt-execq`) already shows the timer tree
+inconsistent:
+
+```
+WARNING: CPU: 0 PID: 12482 at kernel/time/posix-cpu-timers.c:564
+timer_lock_sighand+0x68/0x9c
+  posix_cpu_timer_del+0x30/0xb4 ← posix_timer_delete ← exit_itimers ← do_exit
+```
+
+The first deletion (child `exit_itimers`) leaves the fake node/queue in a
+partially erased state; the second deletion (parent reap) then performs the
+write, but when reclaim lost the page it dereferences whatever the allocator
+put there instead of our pattern.
+
+## 3. Root causes from the payload's point of view
+
+`payload/o3p.c` (current as of `912be52`) after the child becomes a zombie:
+
+1. read up to 48 MiB of trace and parse it (`read_trace`/`dump_matches`);
+2. leak the parent cred and KASLR slide via kprobe reads (`read_addrs`);
+3. count victim frees (`W1FS`), create+delete `g_churn=8000` POSIX timers and
+   `msleep(g_chwait=800)`;
+4. read another trace chunk for `free_slab`;
+5. only then `spray_cpus()` 14k × 7,872-byte skbs and `detect_hit()`.
+
+That is a 0.5–1.5 s window between the page becoming free and our first 8 KiB
+allocation; kernel activity (system_server, apps, modules) can steal the page.
+The 8,000-timer churn can itself consume the page through
+`posix_timers_cache` before it ever reaches kmalloc-8k.
+
+Other structural causes:
+
+- **Spray cap**: skb data is capped at 7,872 bytes (8 KiB minus
+  `skb_shared_info`), so the fake node in the tail 0x110 bytes of the page can
+  never be covered → `BAD_OFFSET` (17%) is structural, not bad luck.
+- **Stage accounting**: `g_stage` starts at 0 on every payload invocation.
+  Once stage 0 succeeded (SELinux permissive), the next app retry still starts
+  with stage 0, and the log shows stage 0 succeeding three times across runs
+  while only the last run had attempts left for stage 1.
+- **Environment**: OS4.0.21 userspace adds modules/services/allocator churn;
+  with the kernel unchanged, the same exploit behaves worse.
+
+## 4. Proposed changes (ranked by value / effort)
+
+### P0 — small payload/App changes, no new reclaim resource
+
+**A. Skip stage 0 when SELinux is already permissive.**
+At payload start read `/sys/fs/selinux/enforce`; if it is `0`, start at
+`g_stage = 1` (and print `STAGE_FROM=permissive`). Optionally persist a
+`stage=1` marker in `/data/local/tmp/o3p_stage` so subsequent payload runs skip
+stage 0 even if the file write raced. App shows "SELinux 已关闭，继续运行以完成
+root" while the device is in the permissive state. Expected: subsequent retries
+get a full 6 stage-1 attempts instead of re-doing stage 0.
+
+**B. Never reap unverified pages — `SAFE_ABORT`.**
+Today `benign_cleanup()` reaps whenever `zombie == 1`, including the
+`NO_RECLAIM`/`NO_STALE_LINK` paths. New rule: only reap if the fake page was
+verified ours (marker + node fields + link) at that moment. Otherwise:
+
+1. keep the zombie alive (payload process stays, or a subreaper holder keeps
+   it after the worker exits);
+2. print `SAFE_ABORT reason=NO_RECLAIM reboot_required=1` and write a status
+   file;
+3. App stops treating it as a normal failure, shows "需要重启设备（避免内核
+   崩溃）", and does not kill the payload process until the user reboots.
+
+This converts unpredictable kernel panics into a predictable user reboot. It
+is the single most important reliability change.
+
+**C. Shorten the pre-spray critical path.**
+Fire the 8 KiB spray as soon as the zombie is observed; move trace parsing and
+the cred/slide leak after (or in parallel). Reduce the enabled kprobe set to
+the minimum needed for A/TASK/PTASK; drop or move the 8,000-timer churn after
+the first spray round; reduce `g_chwait`. Expected: the page is usually still in
+buddy/PCP at the first spray.
+
+### P1 — reclaim resource change, needs device iteration
+
+**D. Pipe-buffer cross-cache reclaim (full 8 KiB coverage).**
+After computing `PAGE`/`off`, prepare an 8,192-byte buffer containing the fake
+node at `off` and `write(pipe, buf, 8192)`. Pipe pages are plain buddy pages
+(no `skb_shared_info`), so the whole 8 KiB block can be covered; both halves
+are verified with markers (`read_addrs(PAGE+0x800)` and
+`read_addrs(PAGE+0x1800)`). If both markers are ours, reap; otherwise close the
+pipe, free the pages and retry. This removes the structural `BAD_OFFSET` class
+and avoids kmalloc-8k cache effects.
+
+**E. Multi-round reclaim while the zombie is held.**
+Because the zombie does not have to be reaped immediately, loop:
+churn/large allocation burst → stop → verify → if miss, release and retry
+(with backoff). Reap only after verification; after a bounded number of rounds
+emit `SAFE_ABORT`. This turns "one shot at the page" into "keep trying until
+the page cycles back".
+
+**F. Measurement harness.**
+Cold-boot N times, tap once per boot, parse the exported log for: attempt
+count, race-hit rate, `victim_fs`, `ALLOCSTAT victim_match`, armed/`SEL_OK`/
+`PTR_OK`, time-to-root, panic vs `SAFE_ABORT`. Tune `g_att` (6 → 12),
+`g_churn`, `g_delay`, NFILL, and compare with extra modules (susfs, Scene,
+uperf) disabled. Acceptance targets (suggested): 0 panics in 40 attempts;
+`SAFE_ABORT` rate below 20%; success within 2 runs in ≥90% of cold boots;
+attempt-level reclaim hit ≥60%.
+
+### P2 — hard but worth keeping on the list
+
+**G. Tree-shape hardening (AGENT_HANDOFF open work #1).**
+Make the first erase terminal so the second `timerqueue_del` never walks a
+corrupted tree (candidate invariants: `[N]=0`, `[V]=0`, leaving the queue
+empty), reducing the crash surface to zero and allowing `panic_on_warn=1`
+scenarios. This is the only option that removes the second-deletion risk
+structurally; it is also the hardest to get right.
+
+## 5. Verification plan
+
+1. Baseline: current build, 20 cold boots, harness stats.
+2. Add A+B+C in a local build (no release), repeat 20 cold boots.
+3. Add D/E (pipe reclaim + multi-round), repeat 20 cold boots; compare hit
+   rates and `SAFE_ABORT` counts.
+4. Only after the numbers are stable, consider a release. Keep
+   `panic_on_warn=0` for all tests; never test on a device without a recovery
+   path.
+5. Check data integrity after SAFE_ABORT/reboot passes (batterystats, package
+   manager) and confirm no corrupted state persists.
+
+## 6. Open questions
+
+- Why is `victim_fs` usually 0 in the trace window? Is the page retained as an
+  empty `posix_timers_cache` slab, is `kfree_rcu` still pending, or did the
+  free happen outside the traced window?
+- How often do two consecutive pipe pages come from the same freed order-1
+  block? (Determines D's success rate.)
+- What is the exact SLA for `SAFE_ABORT` holding a zombie — does the payload
+  survive app/Shizuku teardown, and should a subreaper holder be added?
+- Does skipping stage 0 (A) change the stage-1 success probability?
+- Can the fake-node/`rb_erase` tree shape be made terminal (G) without losing
+  the write primitive?
+
+## 7. References
+
+- `docs/ARCHITECTURE.md` — write primitive and exploit flow.
+- `docs/AGENT_HANDOFF.md` — open work #1 (second `timerqueue_del`) and #4
+  (cold-boot harness).
+- `payload/o3p.c` — `do_attempt()` (L430), `benign_cleanup()` (L306),
+  `detect_hit()` (L281), `reap_calib()` (L1506), `main()` argv (L1584).
+- Local forensic archive (not in repo): `work/yingtian_verify/rescue/ke_last_kmsg.txt`
+  and the 2026-11-16 bugreport; the exported attempt log is
+  `o3root-log-1794768593648.log`.
+
+## 8. Non-goals
+
+- Replacing the UAF/RCU race with a different CVE primitive.
+- Supporting kernels other than the analysed 6.18.21 builds.
+- Shipping any of this before the harness numbers are in.
