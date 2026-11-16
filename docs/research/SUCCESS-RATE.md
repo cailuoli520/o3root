@@ -383,6 +383,11 @@ Two 12-cycle interleaved cold-boot experiments on the same device (yingtian, OS4
 |---|---|---|---|
 | old (3.3.7.4 payload) | `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1` | 94,112 B | 4/6 (2 SAFE_ABORT) |
 | new (churn refactor) | `1f0517a408a88be9cfc3299eec8d60525feae3ba968f7aba8e956de588f9092a` | 95,104 B | 6/6 |
+**Release note (v4.0.0.0):** the churn refactor / `O3P_CHURN_ALLCPU` experiment above was
+evaluated and **not adopted** in the shipped binary. The v4.0.0.0 release keeps the
+validated v3.3.7.4 payload (`o3p.bin` 94,112 B sha256 `fb296b0c…`, `libo3p.so`
+2,132,836 B sha256 `9f174f12…`); the refactor lives only in this note.
+
 
 Directionally better for the new build, but n=12 and two-sided Fisher p≈0.46 — not significant. Candidate mechanism: the new build's default path round-robins the churn CPU per reclaim round (`pin(rd % ncpu)`) instead of the old fixed CPU0 pin, which may free the victim slab on the CPU that owns it. Needs more cycles to confirm.
 
