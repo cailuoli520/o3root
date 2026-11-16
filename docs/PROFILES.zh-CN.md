@@ -2,7 +2,7 @@
 
 > English: [`PROFILES.md`](PROFILES.md).
 
-Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；项目名仍是 O3 Root；包名仍 `o3.st.root1`，可覆盖升级）用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、
+Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label，v4.0.0.0 起配液氧配色新图标与 UI；项目名仍是 O3 Root；包名仍 `o3.st.root1`，可覆盖升级）用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、
 哪条已经真机验证、以及什么时候**不要**急着拆成独立 flavor 或独立分支。
 
 ## 两条配置档
@@ -14,8 +14,8 @@ Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；项目名仍是 
 | KernelSU | 内置四种 LKM（KernelSU / KernelSU-Next / 旧 SukiSU-Ultra / SukiSU-Nova），按已装管理器自动选择并加载，管理器自动打开；Nova 只有静态验证 | 影子 syscall 表：改写成 `mov w0,#0` 并清除重定位（`R_AARCH64_NONE`） LKM 的 `sys_enter` 注册，加载 shim，最后注册 handler；失败自动卸载 LKM |
 | 自定义 `.ko` | 支持 | 影子模式下禁用 |
 | 预期终态 | `uid=0`、`KSU_MODULE LIVE`、Enforcing、网络正常 | 影子：`O3SHADOW_LOAD rc=0` + Enforcing；回退：仅 rootd、Permissive |
-| 硬件状态 | `yingtian` 已真机验证（v3.0–v3.2.1，v3.3.4 复验；v3.3.7.4 由维护者在 `OS4.0.21` 上实测 reclaim v2 —— 10 次冷启动 8/10、2 次 `SAFE_ABORT`、无 panic） | 旧代 rootd：社区实测一次（issue #2）；影子模式：2026-11-15 社区实测一次成功（维护者未复验） |
-| 代码 | v3.3 之后基本未动；v3.3.7.4 改 App UI 与 reclaim v2（`payload/o3p.c` 的页回收 / `SAFE_ABORT`） | payload `o3_shadow_*()`、`payload/shadow/`、App 的 O1 门禁与影子 UI |
+| 硬件状态 | `yingtian` 已真机验证（v3.0–v3.2.1，v3.3.4 复验；v3.3.7.4 由维护者在 `OS4.0.21` 上实测 reclaim v2 —— 10 次冷启动 8/10、2 次 `SAFE_ABORT`、无 panic；v4.0.0.0 未做新的真机验证） | 旧代 rootd：社区实测一次（issue #2）；影子模式：2026-11-15 社区实测一次成功（维护者未复验） |
+| 代码 | v3.3 之后基本未动；v3.3.7.4 改 App UI 与 reclaim v2（`payload/o3p.c` 的页回收 / `SAFE_ABORT`）；v4.0.0.0 只改图标/UI 主题与版本号，App 门禁与载荷字节相同 | payload `o3_shadow_*()`、`payload/shadow/`、App 的 O1 门禁与影子 UI |
 
 ## 四条路径与标记
 
@@ -30,11 +30,10 @@ Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；项目名仍是 
 
 ## 版本与发布策略
 
-- **只发一个稳定 APK**（`v3.3.7.4`，versionCode 33），四条路径自动判定，用户不需要选。
+- **只发一个稳定 APK**（当前 `v4.0.0.0`，versionCode 40000），四条路径自动判定，用户不需要选。
 - O1 的状态按路径分别写在 `README.md`、`docs/TESTING_O1.md` 和发布帖的支持表里；
   O1 影子模式目前只有一次社区实测（2026-11-15，`jinghu` / OS4.0.5.0，维护者未复验），
-  不要把它描述成维护者验证或广泛验证；v3.3.7.4 只改载荷 reclaim v2 与 App UI，O1
-  影子模式与两代常量逻辑未改，也仍只有 `jinghu` 一次社区实测（维护者未独立复验）。
+  不要把它描述成维护者验证或广泛验证；v4.0.0.0 是“身份/打包”版本：只改图标/UI 主题与主版本号，App 门禁与载荷字节同 v3.3.7.4，支持矩阵与风险面不变（静态兼容性重新复核过；O1 影子模式与两代常量逻辑未改，也仍只有 `jinghu` 一次社区实测，维护者未独立复验）。
 - 功能分支（`o1-ksu-shadow`、`o1-shadow-integration`）合入 `main` 并打 tag 后删除；
   只保留 tag。
 - 只有测试者需要额外日志/隐藏控制台时才做 O1 专用测试包：`BETA=1 BETA_VERSION=…-o1-test

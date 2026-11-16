@@ -26,10 +26,10 @@ licenses and redistribution terms.
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt LKM
     for GKI `android17-6.18` (release asset, aarch64).
   - `app/assets/ksu-manager.apk` — KernelSU manager APK from the same release.
-  - The release APKs (current `release/o3root2-v3.3.7.4.apk`; earlier
+  - The release APKs (current `release/o3root2-v4.0.0.0.apk`; earlier
     `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` /
     `release/o3root2-v3.3.apk`, the O1 test builds under `release/test/`, and
-    v3.3.7.3 kept in git history at tag `v3.3.7.3`)
+    v3.3.7.4 / v3.3.7.3 kept in git history at tags `v3.3.7.4` / `v3.3.7.3`)
     embed the manager APK and the bundled KernelSU-family LKM set; the payload
     generates a *runtime copy* with rebased symbols (via `/proc/kallsyms`);
     v3 applies no init patch by default (legacy `O3P_CODEPATCH=1` restores it),
@@ -86,9 +86,9 @@ licenses and redistribution terms.
 - Artifacts: `dev.rikka.shizuku:api`, `:provider`, `:aidl`, `:shared` (13.1.5),
   fetched from Maven Central by `scripts/fetch-toolchain.sh`.
 - Not committed to this repository; compiled classes from these jars are
-  embedded in the release APKs (current `release/o3root2-v3.3.7.4.apk`; earlier
+  embedded in the release APKs (current `release/o3root2-v4.0.0.0.apk`; earlier
   `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` / `release/o3root2-v3.3.apk`,
-  the O1 test builds under `release/test/`, and v3.3.7.3 in git history).
+  the O1 test builds under `release/test/`, and v3.3.7.4 / v3.3.7.3 in git history).
 
 ## Android SDK (Android SDK License)
 

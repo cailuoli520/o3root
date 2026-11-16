@@ -20,7 +20,7 @@ KernelSU-Next v3.4.2、旧 SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0）+ 每�
 24 字节的 tag 表 + `O3KSKM02`/count trailer。载荷从 `/proc/self/exe` 读
 trailer，识别已装管理器（或 `O3P_KSU_FORK` 覆盖），切出对应 LKM 再加载；
 同一个文件仍可直接执行（`./libo3p.so`）。旧的单 LKM `O3KSKO01` 布局仍可读；
-v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 容器不变。
+v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 与 v4.0.0.0 容器不变。
 
 ## 载荷做什么
 
@@ -124,7 +124,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
 | `lkm/sukisu-aarch64-…ko` | `android17-6.18` 的官方 SukiSU-Ultra v4.2.1-r2 LKM（GPL-3.0，旧管理器专用、已冻结） |
-| `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置、v3.3.7.4 保持，仅静态验证） |
+| `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置、v4.0.0.0 仍保持，仅静态验证） |
 | `legacy/t32.c`、`legacy/t34.c`、`legacy/mk_o3p.py` | 早期利用版本；`mk_o3p.py` 展示 `o3p.c` 如何从 `t34.c` 派生 |
 
 ## 注意
@@ -136,8 +136,8 @@ timer 树引用未拥有页面的任务，而是打印
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制在 v3.3.7.4 中有变化：`libo3p.so` 2,132,836 B，sha256
-   `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；
+- 二进制与 v3.3.7.4 **逐字节相同**（v4.0.0.0 未改载荷）：`libo3p.so` 2,132,836 B，
+   sha256 `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；
    `o3p.bin` 94,112 B，sha256
    `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1` —— 同时
    包含普通路径的 reclaim v2（多轮回收 + pipe 引擎 + `SAFE_ABORT`）、O1 双代

@@ -16,6 +16,10 @@ bash build-payload.sh
 # -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,132,836 B)
 ```
 
+These are the v4.0.0.0 outputs; the payload is **byte-identical** to v3.3.7.4
+(v4.0.0.0 is a packaging/identity release — only the launcher icon and the APK
+version identity changed).
+
 `mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.1
 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3)
 and **SukiSU-Nova v3.0.0** (tag 4, 619,984 B) — a 24-byte-per-entry tag table
@@ -49,13 +53,15 @@ the matching LKM and loads it; the same file can still be executed directly
    outside the skb window the payload prints
    `BAD_OFFSET_REPAIR off=0x… k=… -> pipe coverage` and switches that attempt
    to the pipe engine instead of aborting (a `BAD_OFFSET` beyond the repair
-   window still takes the SAFE_ABORT path).
+   window still takes the SAFE_ABORT path). v4.0.0.0 ships this reclaim-v2
+   configuration unchanged; the success-rate optimisation is frozen at it
+   (see `docs/research/SUCCESS-RATE.md`).
 4. **Write primitive**: the reap (`release_task` → `posix_cpu_timers_exit` →
    `cleanup_timerqueue` → `timerqueue_del` → `rb_erase`) writes the forged
    node's `__rb_parent_color` into an arbitrary target address. The payload
    uses it to clear `selinux_state.enforcing` (stage 0, an unaligned zero at
    `selinux_state-7`) and to rewrite `task_struct.cred` (stage 1).
-5. **SAFE_ABORT (v3.3.7.4)**: the payload never `release_task()`s a task whose
+5. **SAFE_ABORT (v3.3.7.4; unchanged in v4.0.0.0)**: the payload never `release_task()`s a task whose
    timer tree references a page it does not own. If it cannot prove ownership
    it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes the
    status file `/data/local/tmp/o3p_safe_abort` (mode 0600), and holds the
@@ -151,6 +157,13 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
+- The binary did **not** change in v4.0.0.0: `libo3p.so` (2,132,836 B, sha256
+  `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`) and
+  `o3p.bin` (94,112 B, sha256
+  `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1`) are
+  byte-identical to v3.3.7.4. v4.0.0.0 only re-packages the APK (new launcher
+  icon, versionCode 40000) and freezes the success-rate optimisation at this
+  configuration.
 - The binary changed in v3.3.7.4 (`libo3p.so` 2,132,836 B, sha256
   `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`;
   `o3p.bin` 94,112 B, sha256

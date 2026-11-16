@@ -8,17 +8,29 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-11-16)
+## Current publication state (2026-11-17)
 
-- `main` head: the v3.3.7.4 release commit (`git log -1`); tag `v3.3.7.4` → that
-  commit. Tags `v3.3.7.3` (previous stable; its APK was withdrawn from the tree),
-  `v3.3.7.2` (withdrawn earlier), `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2`,
+- `main` head: the v4.0.0.0 release commit (`git log -1`); tag `v4.0.0.0` → that
+  commit. Tags `v3.3.7.4` (previous stable; its APK was withdrawn from the tree),
+  `v3.3.7.3` (withdrawn earlier), `v3.3.7.2` (withdrawn earlier), `v3.3.6`,
+  `v3.3.5`, `v3.3`, `v3.2`,
   `v3.2.1-console`, `v3.3.5-o1-test` and
   `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
   `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
-- Releases: **v3.3.7.4** (**Oxygen Root**) is marked **Latest** with
-  `o3root2-v3.3.7.4.apk` (14,415,444 B, sha256 `6d36561d…`) and
-  `SHA256SUMS.txt`. It is the **reclaim v2** payload release: a multi-round
+- Releases: **v4.0.0.0** (**Oxygen Root**) is marked **Latest** with
+  `o3root2-v4.0.0.0.apk` (14,358,100 B, sha256 `df515b97…c40983`) and
+  `SHA256SUMS.txt`. It is a **packaging/identity release**: the payload is
+  **byte-identical** to v3.3.7.4 (`libo3p.so` 2,132,836 B sha256 `9f174f12…`,
+  `o3p.bin` 94,112 B sha256 `fb296b0c…`, shadow shim 19,288 B sha256
+  `1acab527…`) and the app-side device gates are identical, so the
+  supported-device matrix and the risk profile do not change. New: a launcher
+  icon (deep-navy rounded tile with a `#062235 → #020A14` gradient, icy
+  white-blue "O" ring `#DDF4FF`, pale-cyan subscript "2" `#6FD3FF`, white
+  monochrome layer) and the liquid-oxygen in-app palette, and the major
+  version jump to 4.0.0.0 / versionCode 40000 because the accumulated
+  behavioural surface is release-sized: the Oxygen Root rebrand + device
+  header / LogBox verbosity filter / log sharing / auto-scroll fix (introduced
+  in v3.3.7.4), reclaim v2: a multi-round
   reclaim engine (defaults 32 rounds × 80 ms, churn 1500) keeps the socket-pair
   skb spray as the default engine and adds a whole-8-KiB pipe engine
   (`O3P_RECLAIM=1`, `O3P_PIPES=1024`) used by `BAD_OFFSET_REPAIR`; the new
@@ -34,11 +46,21 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   (2.12 on success), slowest cycle 81 s; the app end-to-end run hit a
   first-boot `SAFE_ABORT`, required a reboot, and the second boot loaded
   KernelSU within ~6 s (Enforcing, SukiSU Nova manager
-  `LKM / 自定义 / 越狱模式`). The ≥ 90 % target is **not** met yet (80 % per cold
-  boot; page retention is the root cause), and `SAFE_ABORT` failure is **not**
-  panic-free if the holding payload is killed — see
-  `docs/research/SUCCESS-RATE.md`. **v3.3.7.3** (14,407,252 B, sha256
-  `069c6d9f…`) was the previous stable: it expanded the bundled KernelSU LKM
+  `LKM / 自定义 / 越狱模式`). The ≥ 90 % target is **not** met (80 % per cold
+  boot; page retention is the root cause) and the optimisation is now
+  **frozen** at this configuration: SLUB analysis showed the remaining
+  `NO_RECLAIM` aborts come from the allocator retaining ~20 % of the victim
+  slab pages (`cpu_partial`/`min_partial` defaults), and longer waits, more
+  rounds, multi-CPU churn and a churn refactor were all measured within noise
+  or worse, so no code change was adopted (the churn-refactor experiment is
+  research-note-only; see `docs/research/SUCCESS-RATE.md`). `SAFE_ABORT`
+  failure is **not** panic-free if the holding payload is killed — the
+  reboot-required UX is the mitigation. **v3.3.7.4** (14,415,444 B, sha256
+  `6d36561d…`) was the previous stable: its APK was withdrawn from `release/`
+  and `SHA256SUMS.txt` when v4.0.0.0 shipped — it stays in git history at tag
+  `v3.3.7.4`, do not re-upload it as Latest. **v3.3.7.3** (14,407,252 B,
+  sha256 `069c6d9f…`) was the stable before that: it expanded the bundled
+  KernelSU LKM
   set to four forks (adding SukiSU-Nova v3.0.0, tag 4) and selects the LKM by
   installed manager package; its APK was withdrawn from `release/` and
   `SHA256SUMS.txt` when v3.3.7.4 shipped — it stays in git history at tag
@@ -58,17 +80,20 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   do not re-upload it as Latest.
 - v3.3.5-o1-test is no longer the O1 testers' build: it embeds only the
   **legacy** O1 `selinux_state` constant and fails on OS4.0.5.0 / OS4.0.6.0.
-  O1 testers should run the **v3.3.7.4 stable APK**, which carries both O1
-  constants and the shadow mode for the two analysed kernels; the shadow flow
-  and the O1 rootd fallback are behaviourally unchanged from v3.3.7.3 (only the
-  reclaim stage and the app UI moved). The shadow staging build
+  O1 testers should run the **v4.0.0.0 stable APK** (byte-identical payload to
+  v3.3.7.4), which carries both O1 constants and the shadow mode for the two
+  analysed kernels; the shadow flow and the O1 rootd fallback are behaviourally
+  unchanged from v3.3.7.3/v3.3.7.4 (only the reclaim stage and the app UI
+  moved, and v4.0.0.0 re-packages without changing them). The shadow staging build
   `3.3.6-o1-shadow-test` (versionCode 27) existed only on the unreleased
   `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is not a
   separate publication.
 - The v3.1.1 APK moved out of the tree (it stays in git history at tag
   `v3.1.1`); v3.0 and v2.1 keep their APKs attached to their releases.
-- `scripts/verify.sh` covers the v3.3.7.4 tree; with `VERIFY_BETA=1` it also
-  builds and checks a test variant (`3.3.7.4-o1-test`, versionCode 34, not
+- `scripts/verify.sh` covers the v4.0.0.0 tree (release APK sha256 against
+  `SHA256SUMS.txt`, versionName `4.0.0.0`, versionCode 40000, no console
+  activity, unchanged payload/shim hashes); with `VERIFY_BETA=1` it also
+  builds and checks a test variant (`4.0.0.0-o1-test`, versionCode 40001, not
   published).
 - The four-LKM change is **not hardware-tested**: the SukiSU-Nova LKM (259
   undefined symbols) was checked only statically against the three 6.18.21
@@ -84,7 +109,8 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   independently repeated it, and `dijun`/`violin`, the legacy generation and
   reboot/stability are untested — never claim it is maintainer-verified. The
   v3.3.7.4 maintainer measurements above are for the O3 (`yingtian`) payload
-  flow, not for O1. The other O1 hardware evidence is the legacy rootd-only
+  flow, not for O1; v4.0.0.0 adds no O1 code or payload change, so this status
+  is unchanged. The other O1 hardware evidence is the legacy rootd-only
   community report (`TESTING_O1.md`).
 
 ## 1. Create an empty repository
@@ -114,45 +140,45 @@ publishing target.
 
 ## 2. Publish the release
 
-The built APKs are committed at `release/o3root2-v3.3.7.4.apk`,
+The built APKs are committed at `release/o3root2-v4.0.0.0.apk`,
 `release/o3root2-v3.3.6.apk`, `release/o3root2-v3.3.5.apk`,
 `release/o3root2-v3.3.apk`, `release/beta/o3root2-v3.2.1-console.apk` and
 `release/test/o3root2-v3.3.5-o1-test.apk` (the previous
-`release/test/o3root2-v3.3.4-o1-test.apk` stays as history, and v3.3.7.3 stays
-in git history at tag `v3.3.7.3`), each next to its
+`release/test/o3root2-v3.3.4-o1-test.apk` stays as history, and v3.3.7.4 /
+v3.3.7.3 stay in git history at tags `v3.3.7.4` / `v3.3.7.3`), each next to its
 own `SHA256SUMS.txt`. Tag and push first:
 
 ```bash
-git tag -a v3.3.7.4 -m "v3.3.7.4: Oxygen Root, reclaim v2 + SAFE_ABORT"
-git push origin main v3.3.7.4
+git tag -a v4.0.0.0 -m "v4.0.0.0: Oxygen Root identity release, new icon, frozen success rate"
+git push origin main v4.0.0.0
 ```
 
-Earlier tags (`v3.3.7.3`, `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
+Earlier tags (`v3.3.7.4`, `v3.3.7.3`, `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
 `v3.3.5-o1-test`, `v3.3.4-o1-test`) were pushed with their own releases and
 stay where they are. Create the new release in the web UI, or with `glab`
 (GitLab) / `gh` (a GitHub mirror, if one ever returns) — files are positional,
 and the channel flag marks it Latest/pre-release:
 
 ```bash
-glab release create v3.3.7.4 --name "Oxygen Root v3.3.7.4" --notes-file notes.md \
-  release/o3root2-v3.3.7.4.apk release/SHA256SUMS.txt
-# GitHub equivalent: gh release create v3.3.7.4 --title "Oxygen Root v3.3.7.4" \
+glab release create v4.0.0.0 --name "Oxygen Root v4.0.0.0" --notes-file notes.md \
+  release/o3root2-v4.0.0.0.apk release/SHA256SUMS.txt
+# GitHub equivalent: gh release create v4.0.0.0 --title "Oxygen Root v4.0.0.0" \
 #   --notes-file notes.md --verify-tag --latest \
-#   release/o3root2-v3.3.7.4.apk release/SHA256SUMS.txt
+#   release/o3root2-v4.0.0.0.apk release/SHA256SUMS.txt
 ```
 
 The historical `v3.3.5-o1-test` pre-release and its files under `release/test/`
 stay as they are; do not re-upload it as Latest, and do not publish the
-verify-only `3.3.7.4-o1-test` test build.
+verify-only `4.0.0.0-o1-test` test build.
 
 The test APKs have versionCode 18 (console) and 26 (O1 test), the merged
-shadow staging build had 27, and the withdrawn v3.3.7.2 was 31; the previous
-stable v3.3.7.3 was 32 — all are **below** the published stable v3.3.7.4 (33),
-so they do not install over a v3.3.7.4 install as a normal upgrade
+shadow staging build had 27, the withdrawn v3.3.7.2 was 31, v3.3.7.3 was 32 and
+the withdrawn v3.3.7.4 was 33 — all are **below** the published stable v4.0.0.0
+(40000), so they do not install over a v4.0.0.0 install as a normal upgrade
 (`adb install -r` fails with `INSTALL_FAILED_VERSION_DOWNGRADE`). The
-verify-only `3.3.7.4-o1-test` variant (code 34) does install over v3.3.7.4, but
-uninstall it before returning to the release build. Uninstall the stable build
-first for the older variants, or wait for the next test variant built by
+verify-only `4.0.0.0-o1-test` variant (code 40001) does install over v4.0.0.0,
+but uninstall it before returning to the release build. Uninstall the stable
+build first for the older variants, or wait for the next test variant built by
 `VERIFY_BETA=1` (not published). Keeping the committed copies makes
 `scripts/verify.sh` reproducible; if you prefer Releases-only, delete the
 `release/**/*.apk` files from git and relax that check first. Older releases:
@@ -192,27 +218,33 @@ Use it only on devices you own. The CVE is public; the README and
    历史 GitHub 链接仅作存档，不要当作发布目标。镜像说明见 `docs/MIRRORS.md`。
 2. 在目标平台建**空**仓库 `o3root`（不要初始化 README）：
    `git remote add origin <url>` → `git push -u origin main`。
-3. `git tag v3.3.7.4 && git push origin v3.3.7.4`；在 Releases 上传
-   `release/o3root2-v3.3.7.4.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
-   v3.3.7.4（**Oxygen Root**）是 reclaim v2 载荷 + 应用改名版本：多轮回收引擎
-   （默认 32 轮 × 80 ms，churn 1500；默认仍为 socket-pair skb spray）+ 新增
-   整 8 KiB 页覆盖的管道引擎（`O3P_RECLAIM=1`、`O3P_PIPES=1024`，
-   `BAD_OFFSET_REPAIR` 自动切换）；`SAFE_ABORT` 在无法证明拥有计时器页时
-   挂起僵尸进程直到重启，不再 `release_task()`。维护者在 `yingtian` / OS4.0.21
-   实测 10 次冷启动：8/10 成功、2 次 `SAFE_ABORT`（均为 `NO_RECLAIM`）、
-   0 次 panic、平均 1.9 次尝试、最慢整轮 81 s；应用端到端在第二次启动 6 s 内
-   加载 KernelSU（Enforcing，SukiSU Nova 管理器）。80% 对 ≥90% 目标仍有差距
-   （页回收问题），且挂起的载荷被杀死时 `SAFE_ABORT` 并非绝对安全。
-   上一稳定版 v3.3.7.3（四家 LKM、Nova 仅静态核对）已从 `release/` 撤下，
-   保留在 tag `v3.3.7.3`；不要把它重新传成 Latest。O1 行为不变（影子模式仍
-   只配 tiann，rootd 仍是回退），影子模式社区实测一次（`jinghu` / OS4.0.5.0，
-   2026-11-15：SELinux Enforcing、管理器显示 LKM 工作；维护者未复验）。
-   历史预发布 `v3.3.5-o1-test` 保持原样：它只带旧版 O1 `selinux_state` 常量，
-   在 OS4.0.5.0 / 4.0.6.0 上会失败。不要发布 `3.3.7.4-o1-test` 验证构建。
+3. `git tag v4.0.0.0 && git push origin v4.0.0.0`；在 Releases 上传
+   `release/o3root2-v4.0.0.0.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
+   v4.0.0.0（**Oxygen Root**）是**打包/身份发布**：载荷与 v3.3.7.4 逐字节相同
+   （`libo3p.so` 2,132,836 B、`o3p.bin` 94,112 B，哈希不变），应用侧设备门禁
+   不变，因此支持设备矩阵与风险面不变。新增默认启动图标（深海军蓝圆角底、
+   `#062235 → #020A14` 渐变、冰白蓝 “O” 圆环 `#DDF4FF`、浅青下标 “2”
+   `#6FD3FF`、单色图层），应用内配色同步改为液态氧（liquid-oxygen）方案
+   （深色界面背景 `#060B12`、浅色 `#F2FAFF`），
+   并把版本跳到 4.0.0.0 / versionCode 40000：v3.3.7.x 累积的行为面已达到
+   正式版规模（Oxygen Root 改名 + 设备头部 / 日志过滤器 / 日志分享 / 滚动
+   修复；reclaim v2；SukiSU-Nova 检测；实测 10 次冷启动 8/10）。成功率优化
+   冻结在 v3.3.7.4 配置（SLUB 分析显示剩余 `NO_RECLAIM` 来自分配器保留约
+   20% 的 victim slab 页；更长等待、更多轮次、多 CPU churn 与 churn 重构均
+   在噪声内或更差，未采纳代码改动，churn 重构仅为研究记录），且挂起的载荷被
+   杀死时 `SAFE_ABORT` 并非绝对安全。上一稳定版 v3.3.7.4（reclaim v2 +
+   Oxygen Root UI）已从 `release/` 撤下并保留在 tag `v3.3.7.4`；更早的
+   v3.3.7.3 同样在 tag `v3.3.7.3`；不要把它们重新传成 Latest。O1 行为不变
+   （影子模式仍只配 tiann，rootd 仍是回退），影子模式社区实测一次（`jinghu` /
+   OS4.0.5.0，2026-11-15：SELinux Enforcing、管理器显示 LKM 工作；维护者未
+   复验）。历史预发布 `v3.3.5-o1-test` 保持原样：它只带旧版 O1
+   `selinux_state` 常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。不要发布
+   `4.0.0.0-o1-test` 验证构建。
 4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）、已撤下的
-   v3.3.7.2 为 31、上一稳定版 v3.3.7.3 为 32，均低于正式版 33，不能直接
-   `adb install -r` 覆盖升级；验证用 `3.3.7.4-o1-test`（code 34）可升级安装，
-   但回到正式版前需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
+   v3.3.7.2 为 31、v3.3.7.3 为 32、已撤下的 v3.3.7.4 为 33，均低于正式版
+   40000，不能直接 `adb install -r` 覆盖升级；验证用 `4.0.0.0-o1-test`
+   （code 40001）可升级安装，但回到正式版前需先卸载。它由 `VERIFY_BETA=1`
+   构建、未发布。
 5. 许可证：本项目 MIT；内置 LKM/管理器为 GPL-3.0（`NOTICE.md` 已列上游源码
    链接）；影子表 shim 为原创 GPL-2.0；Shizuku 库 Apache-2.0。
    不要删除这些声明。

@@ -5,8 +5,9 @@
 本仓库是安全研究工具。请只在你本人拥有的硬件上运行。仓库内置或构建时依赖的若干
 组件属于第三方软件，各有自己的许可证与再分发条件。
 
-> v3.3.7.4 起 App 显示名 / 启动器 label 为 **Oxygen Root**；包名仍 `o3.st.root1`，
-> 内置第三方组件清单与许可证范围均无变化。
+> v4.0.0.0 起换液氧配色的新图标与 UI（App 显示名 / 启动器 label 自 v3.3.7.4 起为 **Oxygen Root**；
+> 包名仍 `o3.st.root1`）；载荷与 App 门禁与 v3.3.7.4 完全相同，内置第三方组件清单与
+> 许可证范围均无变化。
 
 ## 研究先例致谢（仅思想借鉴，未内置其代码）
 
@@ -25,13 +26,14 @@
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。
   - `app/assets/ksu-manager.apk` —— 同一 release 的 KernelSU 管理器 APK。
-  - 发布 APK（`release/o3root2-v3.3.7.4.apk`；历史版本
-    `release/o3root2-v3.3.7.3.apk`（已从 `release/` 移除）、`release/o3root2-v3.3.6.apk`、
-    `release/o3root2-v3.3.5.apk` 与测试构建 `release/test/o3root2-v3.3.5-o1-test.apk`）
+  - 发布 APK（`release/o3root2-v4.0.0.0.apk`；历史版本
+    `release/o3root2-v3.3.7.4.apk` 与 `release/o3root2-v3.3.7.3.apk`（均已从 `release/`
+    移除）、`release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
+    `release/test/o3root2-v3.3.5-o1-test.apk`）
     同时内置管理器 APK 与未修改的官方 LKM；载荷在
     加载时生成*运行时副本*（经 `/proc/kallsyms` 重定位符号）再加载；v3 默认不改 init
     立即数（`O3P_CODEPATCH=1` 可回退旧补丁）。**唯一例外**是 v3.3.7.2 起的 O1
-    影子模式（v3.3.7.4 保持）：为阻止 LKM 在影子表就绪前注册 `sys_enter`
+    影子模式（v3.3.7.4 保持，v4.0.0.0 沿用）：为阻止 LKM 在影子表就绪前注册 `sys_enter`
     tracepoint、并让载荷之后仍能读 `/proc/kallsyms`，载荷会在运行时副本里改写
     两处 `CALL26` 调用——tracepoint 注册调用（`.init.text+0x420`）与 late-load
     `setenforce`（`.init.text+0x148`）——都改成 `mov w0,#0` 并清除该 `CALL26`
@@ -68,7 +70,7 @@
 - 使用版本：v3.0.0（2026-11-15 发布；管理器包名 `com.sukisu.nova`，内核 UAPI 6）
 - 仓库中来自 SukiSU-Nova 发布产物的文件：
   - `payload/lkm/sukisu-nova-aarch64-android17-6.18.ko` —— GKI `android17-6.18`
-    官方预编译 LKM（aarch64，619,984 B，sha256 `823a82a7…`），v3.3.7.3 起内置，v3.3.7.4 保持。
+    官方预编译 LKM（aarch64，619,984 B，sha256 `823a82a7…`），v3.3.7.3 起内置，v4.0.0.0 仍保持。
 - 生成的副本同样做运行时重定位（默认不打 init 补丁；旧 `O3P_CODEPATCH=1` 路径
   会对 SukiSU 系 LKM 的 init 立即数打补丁）。Nova LKM 与旧 Ultra LKM 的 UAPI
   版本不同（Nova 为 6），**两者互不兼容，必须与对应管理器配对**；`tools/check_lkm_updates.py`
@@ -79,10 +81,10 @@
 - 项目：Shizuku — https://github.com/RikkaApps/Shizuku-API
 - 制品：`dev.rikka.shizuku:api`、`:provider`、`:aidl`、`:shared`（13.1.5），由
   `scripts/fetch-toolchain.sh` 从 Maven Central 拉取。
-- 不提交到本仓库；发布 APK（`release/o3root2-v3.3.7.4.apk`；历史版本
-  `release/o3root2-v3.3.7.3.apk`（已从 `release/` 移除）、`release/o3root2-v3.3.6.apk`、
-  `release/o3root2-v3.3.5.apk` 与测试构建 `release/test/o3root2-v3.3.5-o1-test.apk`）
-  中内嵌了由这些 jar 编译出的类。
+- 不提交到本仓库；发布 APK（`release/o3root2-v4.0.0.0.apk`；历史版本
+  `release/o3root2-v3.3.7.4.apk` 与 `release/o3root2-v3.3.7.3.apk`（均已从 `release/`
+  移除）、`release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
+  `release/test/o3root2-v3.3.5-o1-test.apk`）中内嵌了由这些 jar 编译出的类。
 
 ## Android SDK（Android SDK License）
 

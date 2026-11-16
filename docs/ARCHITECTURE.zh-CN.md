@@ -5,6 +5,10 @@
 本文描述利用链以及 Android/KernelSU 的封装方式。这里的一切都针对下面的目标
 profile；常量与移植方法见 [内核 profile](#内核-profile)。
 
+v4.0.0.0 是“身份/打包”版本（液氧配色新图标与 UI + 主版本号）：App 门禁与载荷字节同
+v3.3.7.4，本文描述的链路、常量与内核 profile 对 v4.0.0.0 全部适用，没有新增
+攻击面或适配要求。
+
 ## 目标 profile
 
 | 项 | 值 |
@@ -67,10 +71,11 @@ ldr  x9, [x8, #0x10] ; 解引用 parent->rb_left
   `[N+0x10] = S` 让第二次删除落在假节点上，只产生可容忍的 `WARN`（要求
   `panic_on_warn=0`）。
 
-## 页回收（v3.3.7.4 起的 reclaim v2）
+## 页回收（v3.3.7.4 起、v4.0.0.0 沿用的 reclaim v2）
 
 UAF 触发后需要把已释放的 `posix_timers_cache` order-1 slab 页重新拿回来。v3.3.7.4
-把它重做成多轮 reclaim，并保留原有的 socketpair skb spray 作为默认引擎：
+把它重做成多轮 reclaim，并保留原有的 socketpair skb spray 作为默认引擎；
+v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，因此下面的行为完全不变：
 
 - 轮次与节奏：`O3P_ROUNDS`（默认 32 轮）、`O3P_ROUNDMS`（默认 80 ms，轮间等待）、
   每轮 churn 次数 `O3P_CHURN_ROUND`（默认 1500）。
@@ -87,7 +92,8 @@ UAF 触发后需要把已释放的 `posix_timers_cache` order-1 slab 页重新�
   生命周期已修复，`free_slab` 统计不再失真。
 - 实测（维护者在 `yingtian` / OS4.0.21 上）：10 次冷启动 8/10 成功、2 次
   `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；完整数据见
-  `docs/research/SUCCESS-RATE.md`。
+  `docs/research/SUCCESS-RATE.md`。v4.0.0.0 沿用该记录（载荷未变，未做新的
+  真机验证）；成功率优化已按该 SLUB 分析冻结，未采用任何代码改动。
 
 `SAFE_ABORT` 只把风险延后：若持有僵尸的载荷被杀（手动重启 / OOM / force-stop），
 僵尸被 reparent 给 init，init 的 `wait4` 仍可能命中损坏的 timer 树而 panic。
@@ -132,7 +138,7 @@ LKM。
 ## KernelSU 加载
 
 1. 预编译 LKM 以 v2 容器追加在载荷之后（每项 24 字节条目表 + `O3KSKM02`/count
-trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v3.3.7.4 不变）：
+trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v4.0.0.0 不变）：
 KernelSU v3.3.1（tag 1，375,328 B）、KernelSU-Next v3.4.2（tag 2，473,552 B）、
 旧 SukiSU-Ultra v4.2.1-r2（tag 3，569,752 B，旧管理器专用、冻结）、
 **SukiSU-Nova v3.0.0**（tag 4，619,984 B，sha256 `823a82a7…`，新管理器专用）。
@@ -169,7 +175,7 @@ KernelSU-Next v3.4.2 / 仅 SukiSU v4.2.1-r2）：每次冷启动应用都识别�
 容器切出对应 LKM（写入 `/data/local/tmp/o3p_ksu.ko` 的大小分别为 375,328 /
 473,552 / 569,752 B），模块 `Live`、SELinux 仍 Permissive（v2.x 时代）、Wi‑Fi
 正常，且对应管理器被拉到前台。
-v3.3.7.3 新增、v3.3.7.4 保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
+v3.3.7.3 新增、v4.0.0.0 仍保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
 兼容性检查（259 个未定义符号在三个 6.18.21 内核符号表中全部存在、`missing=0`；
 vermagic flags 与 6.18.32 一致），**未在真机上加载过**；旧 Ultra LKM 的镜像
 验证也只覆盖旧 `com.sukisu.ultra` 管理器。
@@ -225,7 +231,7 @@ token 放进 intent；`ConsoleActivity` 没有 token 会立刻结束。`ConsoleT
 已经成功跑过载荷，本身不新开提权路径——只是 rootd 的瘦客户端。正式版不含控制台
 类，manifest 里也没有 `ConsoleActivity`。
 
-### v3.3–v3.3.7.4 —— O1（XRING）内核 profile
+### v3.3–v4.0.0.0 —— O1（XRING）内核 profile
 
 小米 O1 SoC 上的 `dijun`、`jinghu`、`violin` 目前有两代已分析内核：
 
@@ -268,7 +274,9 @@ skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）�
 **实测一次成功**（SELinux 最终 Enforcing、管理器显示 LKM 工作中；维护者未独立
 复验，证据见 `evidence/o1-shadow-success-2026-11-15/`）；v3.3.6 的双常量逻辑也随
 这次首次真机运行执行。旧代影子模式、重启后复测、管理器授权/`su`/模块安装仍未
-验证。测试者反馈 v3.3.5 在新代 OTA 上失败，原因是它只带旧常量
+验证。v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，O1 路径未改，也没有新的真机
+验证；`jinghu` / OS4.0.5.0 仍只有一次社区实测（2026-11-15，维护者未独立复验）。
+测试者反馈 v3.3.5 在新代 OTA 上失败，原因是它只带旧常量
 `0xffffffc082958630`，该地址在新内核上落在 `selinux_avc` 内部。主要风险：O1 的
 `posix_cpu_timer_del` 是旧实现（`__rcu_read_lock` + `pid_task` +
 `__lock_task_sighand`，yingtian 是新 `timer_lock_sighand` 版），可能影响 UAF
@@ -278,7 +286,7 @@ skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）�
 root 只由 `@o3p_rootd` 提供，v3.3.7.2 则改用下面的影子表。测试指南见
 `docs/TESTING_O1.zh-CN.md`。
 
-### v3.3.7.2–v3.3.7.4 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
+### v3.3.7.2–v4.0.0.0 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
 
 v3.3.5 / v3.3.6 在 O1 上完全跳过 KernelSU LKM：LKM 的 `stop_machine` 页补丁写不
 进 EL2 保护的 `sys_call_table`，而它的 `sys_enter` tracepoint hook 却会把分发改
@@ -319,6 +327,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    （SELinux 最终 Enforcing、管理器显示 LKM 工作中，证据见
    `evidence/o1-shadow-success-2026-11-15/`），但**维护者未独立复验**，旧代、
    `dijun`/`violin`、重启后复测与模块安装仍未验证；不要把它写成“维护者已验证”。
+   v4.0.0.0 载荷与 v3.3.7.4 逐字节相同、影子逻辑未改，也没有新增真机验证。
 
 ## rootd
 
@@ -350,7 +359,9 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（旧代）与
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（新代），两者都显示
   为“已分析构建”；其他 `6.18.21-android17…-4k` 构建走宽松路径并给出更强警告。
-  v3.3.7.2 起这两条精确路径打印 `固件门禁通过（O1 影子模式：<代号> / <内核>）`，
+  v4.0.0.0 的门禁与 v3.3.7.4 完全相同：`yingtian` 的 OS4.0.16 / 4.0.19 / 4.0.21
+  是同一内核 blob，`lhasa` 的 OS4.0.26.0 同 blob 同版本串、门禁通过且静态偏移
+  适用（未真机验证）。v3.3.7.2 起这两条精确路径打印 `固件门禁通过（O1 影子模式：<代号> / <内核>）`，
   并启用影子模式（要求 APK 内置 `assets/o3ksu_shadow.ko` 与 tiann KernelSU
   管理器；管理器缺失时 App 用内置 APK 代装，自定义 `.ko` 被禁用）；宽松路径打印
   `固件门禁通过（O1 宽松模式：<代号> / <内核>）` 并回退 skip-KSU rootd。旧代
@@ -384,7 +395,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v3.3.7.4 保持）
+### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.0.0.0 保持）
 
 两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
 `SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按
@@ -399,14 +410,14 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
 | `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
 | 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功（`jinghu` / OS4.0.5.0），维护者未独立复验 |
-| v3.3.7.2–v3.3.7.4 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测） |
+| v3.3.7.2–v4.0.0.0 影子模式 | 设计可用（`o3ksu_shadow.ko` + tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测） |
 
 `init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
 `INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构
 偏移一致，`do_timer_create+0x68` 探针落在同一条 `cbz` 指令上。`posix_cpu_timer_del`
 的实现不同（见上）。新代 `selinux_state` 的值与 yingtian 常量相同
 （`0xffffffc082959630`），但这是两个不同镜像——不要因为地址相同就跳过
-`-7` 写偏移的相邻对象复核。v3.3.7.2 的影子模式只对这两代精确构建启用（App 侧
+`-7` 写偏移的相邻对象复核。v3.3.7.2 的影子模式只对这两代精确构建启用（v3.3.7.4 / v4.0.0.0 相同；App 侧
 `O1_KERNELS` 精确命中 + 内置垫片资产）；支持新一代 O1 内核时，除了
 `O1_KERNELS` / 载荷 release 串分支 / `selinux_state` 常量，还必须确认垫片所需
 符号（`ksu_syscall_dispatcher`、`ksu_dispatcher_nr`、`ksu_install_fd`、

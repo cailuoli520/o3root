@@ -72,14 +72,17 @@ bash payload/build-payload.sh
 `build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs are in
 `payload/lkm/` (tiann 375,328 B, KernelSU-Next 473,552 B, SukiSU-Ultra 569,752 B,
 SukiSU-Nova 619,984 B); the default output matches the reference build in
-`release/o3root2-v3.3.7.4.apk` (`libo3p.so` 2,132,836 B, `sha256 9f174f12…`)
-and `o3p.bin` 94,112 B (`sha256 fb296b0c…`). The v3.3.7.4 payload adds the
+`release/o3root2-v4.0.0.0.apk` (`libo3p.so` 2,132,836 B, `sha256 9f174f12…`)
+and `o3p.bin` 94,112 B (`sha256 fb296b0c…`), byte-identical to v3.3.7.4
+(v4.0.0.0 is a packaging/identity release). The v3.3.7.4 payload added the
 **reclaim v2** stage — a multi-round reclaim engine (`O3P_ROUNDS`,
 `O3P_ROUNDMS`, `O3P_CHURN_ROUND`), a pipe engine for whole-8-KiB page coverage
 (`O3P_RECLAIM=1`, `O3P_PIPES`) that is selected automatically after
 `BAD_OFFSET_REPAIR`, and the `SAFE_ABORT` zombie-hold contract — on top of the
 v3.3.7.3 four-fork container and the v3.3.7.2 O1 shadow-shim loader
-(`O3P_O1_SHADOW`, deferred `sys_enter` registration). The previous v3.3.7.3
+(`O3P_O1_SHADOW`, deferred `sys_enter` registration). v4.0.0.0 ships this
+payload unchanged and freezes the success-rate optimisation at this
+configuration (`docs/research/SUCCESS-RATE.md`). The previous v3.3.7.3
 payload was `libo3p.so` 2,128,828 B (`sha256 ef581602…`) / `o3p.bin` 90,104 B
 (`sha256 7cd3bb5c…`), v3.3.7.2 was `libo3p.so` 1,508,628 B
 (`sha256 7dbef710…`) / `o3p.bin` 89,912 B, v3.3.6 was `1,496,860 B`
@@ -109,10 +112,10 @@ v3.1/v3.1.1 only add Java sources (`CustomKo`, `KoResult`, `KoChoice`,
 are unchanged. v3.2 adds `BuildInfo` (version + console switch) and
 `ClickCopyLog`, and makes the LogBox selectable/copyable. The test variant is
 built with `BETA=1` plus `BETA_VERSION`/`BETA_CODE` (defaults
-`3.2.1-console`/18; the verify-only variant is `3.3.7.4-o1-test`/34), generating
+`3.2.1-console`/18; the verify-only variant is `4.0.0.0-o1-test`/40001), generating
 `build/gen/BuildInfo.java` and `build/AndroidManifest.xml` with a hidden
 `ConsoleActivity`; the stable build compiles the tracked `BuildInfo.java`
-(`CONSOLE=false`, `O1_SHADOW=true`, `3.3.7.4`) and excludes
+(`CONSOLE=false`, `O1_SHADOW=true`, `4.0.0.0`) and excludes
 `ConsoleActivity.java`/`ConsoleGate.java`.
 `VERIFY_BETA=1 bash scripts/verify.sh` builds and checks both variants.
 
@@ -149,10 +152,10 @@ working — `docs/evidence/o1-shadow-success-2026-11-15/`); the maintainer has n
 repeated it, and the legacy generation, reboot-retest and manager
 `su`/module operations remain untested. The legacy rootd path is community-
 tested only (issue #2, `jinghu`); see `docs/TESTING_O1.md`. The stable version
-is 3.3.7.4
-(versionCode 33); the test variant is
-`BETA=1 BETA_VERSION=3.3.7.4-o1-test BETA_CODE=34 bash app/build.sh`
-(versionName `3.3.7.4-o1-test`, versionCode 34, hidden console).
+is 4.0.0.0
+(versionCode 40000); the test variant is
+`BETA=1 BETA_VERSION=4.0.0.0-o1-test BETA_CODE=40001 bash app/build.sh`
+(versionName `4.0.0.0-o1-test`, versionCode 40001, hidden console).
 
 You can run the payload directly on the device (root/shell):
 
@@ -197,15 +200,17 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    Shizuku permission when asked.
 4. Press **Continue to UID 0** and wait. A successful run logs
    `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`, `★ KSU_MODULE LIVE`,
-   then opens the KernelSU manager. On the two analysed O1 kernels v3.3.7.4
-   keeps the v3.3.7.2 shadow mode and adds `KSU_TP_NOP n=1 off=0x…`,
+   then opens the KernelSU manager. On the two analysed O1 kernels v4.0.0.0
+   keeps the v3.3.7.2 shadow mode (payload byte-identical to v3.3.7.4) and
+   logs `KSU_TP_NOP n=1 off=0x…`,
    `O3SHADOW_PREP got=6`, `O3SHADOW_SYM got=5`, `O3SHADOW_LOAD rc=0` before
    the manager opens and SELinux ends Enforcing. If you see
    `O3SHADOW_ROLLBACK`, KernelSU was unloaded again and the run falls back to
    the rootd-only O1 path: `SELWRITE target=0x…959629` (current OTA) or
    `0x…958629` (legacy), `ENFORCE:[0]`, `★ UIDNOW uid=0`, the `@o3p_rootd`
-   lines and `FULLROOT armed=1` — see `docs/TESTING_O1.md`. Two v3.3.7.4
-   outcomes are documented, not failures: `SAFE_ABORT reason=…
+   lines and `FULLROOT armed=1` — see `docs/TESTING_O1.md`. Two reclaim-stage
+   outcomes are documented, not failures (introduced in v3.3.7.4, unchanged in
+   v4.0.0.0): `SAFE_ABORT reason=…
    zombie=1 reboot_required=1` (payload refused to reap an unowned timer tree;
    the app shows `重启设备后重试` and blocks runs until the reboot changes
    `boot_id`, and one abnormal reboot may appear while rebooting) and
@@ -236,7 +241,7 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 |---|---|
 | `固件门禁未通过` | kernel/fingerprint mismatch — see `docs/ARCHITECTURE.md` (kernel profile) |
 | `VERDICT NO_RECLAIM` repeatedly | race is probabilistic; press Continue again (or reboot), usually succeeds in 1–6 attempts |
-| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 safety stop: the payload holds a zombie instead of reaping a task whose timer tree references an unowned page. Reboot, then retry — the app blocks runs (`重启设备后重试`) until `boot_id` changes; one abnormal reboot may appear while rebooting (expected) |
+| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 `SAFE_ABORT` contract (unchanged in v4.0.0.0): the payload holds a zombie instead of reaping a task whose timer tree references an unowned page. Reboot, then retry — the app blocks runs (`重启设备后重试`) until `boot_id` changes; one abnormal reboot may appear while rebooting (expected) |
 | `BAD_OFFSET_REPAIR … -> pipe coverage` | the forged node landed outside the skb window; the attempt switched to the pipe engine automatically — recovery, not a failure |
 | `O3SHADOW_ROLLBACK` | O1 shadow shim failed to load; KernelSU was unloaded and the run continued on the rootd-only path — check the `O3SHADOW_*` line above, reboot before retrying |
 | Network dead after loading KernelSU | only with legacy `O3P_SELDIRTY=1`: `policycap` polluted + Enforcing — `su -c setenforce 0` or reboot (v3 default keeps `policycap` clean) |
@@ -246,10 +251,13 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 
 ## Reproducibility
 
-Reference build (v3.3.7.4, `release/o3root2-v3.3.7.4.apk`):
+Reference build (v4.0.0.0, `release/o3root2-v4.0.0.0.apk`):
 
-- APK `14,415,444` bytes
-- `sha256 6d36561d3c271838315a4019d7feaf6cb2383791215327a4331c40b0b68e31d0`
+- APK `14358100` bytes
+- `sha256 df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`
+- versionCode 40000 / versionName `4.0.0.0`; the payload and shim below are
+  byte-identical to v3.3.7.4 — v4.0.0.0 only re-packages the APK (new launcher
+  icon, major version identity) and freezes the success-rate optimisation
 - payload `libo3p.so` `2,132,836` bytes (with the stock LKMs),
   `sha256 9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`;
   `o3p.bin` `94,112` bytes, `sha256
@@ -257,10 +265,14 @@ Reference build (v3.3.7.4, `release/o3root2-v3.3.7.4.apk`):
 - shadow shim `assets/o3ksu_shadow.ko` (also `payload/shadow/o3ksu_shadow.ko`)
   `19,288` bytes,
   `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`.
-  The v3.3.7.4 payload change is reclaim v2 (multi-round engine, pipe coverage,
-  `SAFE_ABORT` zombie hold); the app is renamed **Oxygen Root** and adds the
-  device header lines, the display-only LogBox filter and the log share sheet.
-  Previous stable v3.3.7.3 (`release/o3root2-v3.3.7.3.apk`, 14,407,252 B,
+The v3.3.7.4 payload change is reclaim v2 (multi-round engine, pipe coverage,
+`SAFE_ABORT` zombie hold); the app is renamed **Oxygen Root** and adds the
+device header lines, the display-only LogBox filter and the log share sheet.
+v4.0.0.0 ships that payload byte-identically and only re-packages the APK
+(new launcher icon, versionCode 40000). Previous stable v3.3.7.4
+  (`release/o3root2-v3.3.7.4.apk`, 14,415,444 B, `sha256 6d36561d…`, tag
+  `v3.3.7.4`, withdrawn) embeds the same payload; v3.3.7.3
+  (`release/o3root2-v3.3.7.3.apk`, 14,407,252 B,
   `sha256 069c6d9f…`, tag `v3.3.7.3`) embeds the older `2,128,828` B payload
   (`sha256 ef581602…`) and `90,104` B `o3p.bin` (`sha256 7cd3bb5c…`);
   v3.3.7.2 (`release/o3root2-v3.3.7.2.apk`, 14,255,700 B, `sha256 4ec15644…`)
@@ -275,8 +287,8 @@ The O1 test build (v3.3.5-o1-test, `release/test/o3root2-v3.3.5-o1-test.apk`)
 is historical: `14,247,440` B /
 `sha256 405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`,
 and its payload only carries the legacy O1 constant, so it fails on OS4.0.5.0 /
-OS4.0.6.0. No v3.3.7.4 test APK is published; `VERIFY_BETA=1` builds the next
-test variant (`3.3.7.4-o1-test`, versionCode 34) without publishing it. The
+OS4.0.6.0. No v4.0.0.0 test APK is published; `VERIFY_BETA=1` builds the next
+test variant (`4.0.0.0-o1-test`, versionCode 40001) without publishing it. The
 earlier O1 test build (`v3.3.4-o1-test`, `sha256 1a298929…`) stays as history.
 
 The APK hash above pins the committed artifact. `app/build.sh` re-zips with

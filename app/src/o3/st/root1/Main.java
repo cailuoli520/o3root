@@ -171,17 +171,19 @@ public class Main extends Activity implements PayloadSink {
 
     private void applyPalette() {
         if (isNight()) {
-            BG = 0xFF0B0E13; CARD = 0xFF151A22; CARD_EDGE = 0xFF232B36;
-            TEXT = 0xFFE8EEF6; MUTED = 0xFF8894A3; DEV = 0xFF66727F;
-            ACCENT = 0xFF34D399; WARN = 0xFFF5B942;
-            LOG = 0xFFB9C6D4; LOG_BG = 0xFF10151C; LOG_EDGE = 0xFF1D2530;
-            BTN_TEXT = 0xFF07130E; OK = 0xFF34D399; BAD = 0xFFF26D6D;
+            /* liquid-oxygen (LOX) palette: deep navy surfaces, ice-blue accents */
+            BG = 0xFF060B12; CARD = 0xFF0C1620; CARD_EDGE = 0xFF1C3040;
+            TEXT = 0xFFE8F6FF; MUTED = 0xFF8FB0C4; DEV = 0xFF6E93A8;
+            ACCENT = 0xFF3DB8FF; WARN = 0xFFFFC857;
+            LOG = 0xFFC2E2F2; LOG_BG = 0xFF08121B; LOG_EDGE = 0xFF18303F;
+            BTN_TEXT = 0xFF02131D; OK = 0xFF7BE0FF; BAD = 0xFFFF7A8E;
         } else {
-            BG = 0xFFF5F7FA; CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFDCE3EC;
-            TEXT = 0xFF11161D; MUTED = 0xFF5B6675; DEV = 0xFF7A8796;
-            ACCENT = 0xFF0E9F6E; WARN = 0xFFB45309;
-            LOG = 0xFF2A3440; LOG_BG = 0xFFF1F4F9; LOG_EDGE = 0xFFDCE3EC;
-            BTN_TEXT = 0xFFFFFFFF; OK = 0xFF0E9F6E; BAD = 0xFFC0392B;
+            /* liquid-oxygen (LOX) palette, light variant */
+            BG = 0xFFF2FAFF; CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFD3E7F4;
+            TEXT = 0xFF0A1B26; MUTED = 0xFF5C7C8F; DEV = 0xFF7E9AAA;
+            ACCENT = 0xFF0B7FC4; WARN = 0xFFB45309;
+            LOG = 0xFF22394A; LOG_BG = 0xFFF6FBFE; LOG_EDGE = 0xFFD3E7F4;
+            BTN_TEXT = 0xFFFFFFFF; OK = 0xFF0C86A8; BAD = 0xFFC0392B;
         }
     }
 

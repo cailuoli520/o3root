@@ -2,7 +2,12 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v4.0.0.0 (2026-11-17), whose payload is byte-identical to v3.3.7.4
+(2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
+
+v4.0.0.0 is a **packaging/identity release**: the payload is byte-identical to
+v3.3.7.4, the app-side device gates are unchanged, and the supported-device
+matrix / risk profile do not change.
 
 ## Read this first
 
@@ -41,14 +46,14 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `3.3.7.4-o1-test` variant) also ship a hidden root console (long press the
+  `4.0.0.0-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
   away; the hidden entry is not a security boundary, and the stable build
   contains no console code at all.
 - v3.3.7.3 added a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
-  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4 ships the
+  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4 and v4.0.0.0 ship the
   same four-fork set. It is checked
   statically only: 259 undefined symbols all resolve in the three `6.18.21`
   kernel symbol tables (`missing=0`), vermagic flags match `6.18.32`, and it
@@ -73,7 +78,8 @@ the kernel**, so treat it as code, not data:
   those OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
-- On O1, v3.3.7.4 has the same two runtime shapes as v3.3.7.3:
+- On O1, v4.0.0.0 has the same two runtime shapes as v3.3.7.4 (byte-identical
+payload):
   * **shadow mode** — only on the two analysed kernel builds. The payload
     neutralises two `CALL26` calls in the in-memory copy of the stock tiann
     v3.3.1 LKM — its `tracepoint_probe_register_prio` call (deferred to the
@@ -134,14 +140,17 @@ The payload modifies kernel memory only:
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
    no LKM is loaded and root exists only through rootd. In the O1 shadow
-   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4) the tiann LKM *is*
+   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4 and v4.0.0.0) the tiann LKM *is*
    loaded, but two `CALL26`
    sites in its in-memory `.init.text` copy are rewritten (`mov w0,#0` with the
    relocation cleared) — deferred `sys_enter` registration and its own
    late-load `setenforce(true)` — and the shim supplies the shadow table — see
    "O1 KernelSU shadow table" below.
-4. The reclaim stage (v3.3.7.4) is a multi-round engine with a pipe engine for
-   whole-8-KiB coverage. If it cannot prove it owns the timer tree it is about to
+4. The reclaim stage (introduced in v3.3.7.4; unchanged in v4.0.0.0) is a
+   multi-round engine with a pipe engine for whole-8-KiB coverage; the
+   optimisation is frozen at this configuration
+   (`docs/research/SUCCESS-RATE.md`). If it cannot prove it owns the timer
+   tree it is about to
    reap, it takes the **SAFE_ABORT** path instead: `SAFE_ABORT reason=…
    zombie=1 reboot_required=1`, writes `/data/local/tmp/o3p_safe_abort`, and
    holds the zombie until reboot. `O3P_LEGACY_REAP=1` restores the old unsafe
@@ -167,9 +176,10 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4)
+### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged in v4.0.0.0)
 
-The v3.3.7.4 SAFE_ABORT contract exists because reaping a task whose timer tree
+The SAFE_ABORT contract (v3.3.7.4, unchanged in v4.0.0.0) exists because
+reaping a task whose timer tree
 references a page the payload does not own is exactly the operation that can
 panic the kernel. On abort the payload does **not** `release_task()`; it keeps
 the zombie and asks for a reboot. Two consequences:

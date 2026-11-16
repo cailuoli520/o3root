@@ -10,7 +10,35 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
 
 ## State
 
-- Release **v3.3.7.4** (latest stable, 2026-11-16), `release/o3root2-v3.3.7.4.apk`
+- Release **v4.0.0.0** (latest stable, 2026-11-17),
+  `release/o3root2-v4.0.0.0.apk` (`14,358,100 B`, sha256
+  `df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`,
+  versionCode 40000 / `4.0.0.0`, display name **Oxygen Root**; the package id
+  stays `o3.st.root1`, so it upgrades in place). This is a **packaging/identity
+  release**: the payload is **byte-identical** to v3.3.7.4 (`libo3p.so`
+  2,132,836 B sha256 `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`, shadow
+  shim `assets/o3ksu_shadow.ko` 19,288 B sha256 `1acab527…`) and the app-side
+  device gates are unchanged, so the supported-device matrix and the risk
+  profile do not change. New: (1) launcher icon — deep-navy rounded tile with a
+  `#062235 → #020A14` gradient, an icy white-blue "O" ring (`#DDF4FF`), a
+  pale-cyan subscript "2" (`#6FD3FF`) and a white monochrome layer; the in-app
+  palette follows the same liquid-oxygen scheme (dark UI background `#060B12`,
+  light `#F2FAFF`); (2) the version jumps to 4.0.0.0 / versionCode
+  40000 because the accumulated behavioural surface is now release-sized: the
+  Oxygen Root rebrand + device header / LogBox verbosity filter / log sharing /
+  auto-scroll fix, reclaim v2 (multi-round engine, whole-8-KiB pipe engine,
+  `BAD_OFFSET_REPAIR`, `SAFE_ABORT` zombie contract, probe-lifecycle fix),
+  SukiSU-Nova detection (tag 4 LKM, `com.sukisu.nova`, UAPI 6) and the measured
+  10-cold-boot 8/10 result; (3) the success-rate optimisation is **frozen** at
+  the v3.3.7.4 configuration — SLUB analysis showed the remaining `NO_RECLAIM`
+  aborts come from the allocator retaining ~20 % of the victim slab pages
+  (`cpu_partial`/`min_partial` defaults); longer waits, more rounds, multi-CPU
+  churn and a churn refactor were all measured within noise or worse, so no code
+  change was adopted and the churn-refactor experiment is a research note only
+  (`docs/research/SUCCESS-RATE.md`). The previous v3.3.7.4 APK (`14,415,444 B`,
+  sha256 `6d36561d…`) was withdrawn from `release/` and stays in git history at
+  tag `v3.3.7.4`.
+- **Previous stable v3.3.7.4** (2026-11-16), `release/o3root2-v3.3.7.4.apk`
   (`14,415,444 B`, `sha256 6d36561d3c271838315a4019d7feaf6cb2383791215327a4331c40b0b68e31d0`,
   versionCode 33 / `3.3.7.4`, display name **Oxygen Root**; the package id stays
   `o3.st.root1`, so it upgrades in place). This is the **reclaim v2** payload
@@ -52,9 +80,13 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   55 s boot wait; the app end-to-end run hit a first-boot `SAFE_ABORT`,
   correctly demanded a reboot, then loaded KernelSU within 6 s on the second
   boot (Enforcing, SukiSU Nova manager `LKM / 自定义 / 越狱模式`, hook
-  `Tracepoint Syscall Redirect`). Known open gap: **80 % per cold boot vs a
-  ≥ 90 % target**; the root cause is the victim page not returning to the buddy
-  allocator (not spray capacity), and a variant comparison is running.
+  `Tracepoint Syscall Redirect`). Known open gap (now frozen): **80 % per cold boot vs a ≥ 90 % target**; the
+  root cause is the victim page not returning to the buddy allocator (not spray
+  capacity). The optimisation is frozen at this configuration in v4.0.0.0 —
+  SLUB analysis showed the remaining `NO_RECLAIM` aborts come from allocator
+  page retention (`cpu_partial`/`min_partial`), and longer waits, more rounds,
+  multi-CPU churn and a churn refactor measured within noise or worse; no code
+  change was adopted (the churn-refactor experiment is research-note-only).
   `SAFE_ABORT` is **not** failure-free: if the holding payload is killed
   (manual reboot/OOM) before a controlled reboot, init's `wait4` can hit the
   broken timer tree and panic — the documented mitigation is the reboot-required
@@ -97,7 +129,7 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   `selinux_state` constant (`0xffffffc082958630`): on OS4.0.5.0 / OS4.0.6.0
   the stale address lands inside `selinux_avc` instead of clearing `enforcing`,
   so this build **fails on the new OTA generation** and remains useful only on
-  legacy OS4.0.0.x. It is **not** the O1 tester build for v3.3.7.4 (that is the
+  legacy OS4.0.0.x. It is **not** the O1 tester build for v4.0.0.0 (that is the
   stable APK; see `docs/TESTING_O1.md`). The legacy O1 rootd-only path — the
   v3.3.7.4 fallback when shadow mode does not apply — is **community-tested
   once** (GitHub issue #2: `jinghu` / OS4.0.0.16, two clean boots with `uid=0` +
@@ -170,11 +202,36 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
 - Hardware-verified on `yingtian` / `OS4.0.16.0.XBMCNXM` (cold boot, end-to-end);
   the v3.3.7.4 reclaim-v2 payload was measured by the maintainer on
   `yingtian` / OS4.0.21 (10 cold boots: 8/10 root, 2 `SAFE_ABORT`, 0 panic —
-  see `docs/research/SUCCESS-RATE.md`).
+  see `docs/research/SUCCESS-RATE.md`). v4.0.0.0 reuses that payload
+  byte-identically, so the measurement carries over unchanged.
 - `lhasa` / `OS4.0.26.0.XPNCNXM` ships the **bit-identical kernel**
   (`sha256 cde87cd7…`); not device-tested.
 - Boot-only: a reboot removes root and KernelSU (legacy `O3P_SELDIRTY=1`
   paths also lose the permissive SELinux state; the v3 default ends in Enforcing).
+
+## Static compatibility (v4.0.0.0)
+
+v4.0.0.0 is a **packaging/identity release**: the app-side gates are identical
+to v3.3.7.4 and the payload is byte-identical, so the supported-device matrix
+and the risk profile do not change.
+
+- **yingtian** (O3): the gate requires the kernel exactly
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; OS4.0.16, OS4.0.19
+  and OS4.0.21 all ship that same kernel blob (`sha256 cde87cd7…`), so all
+  three are supported; maintainer-tested on OS4.0.21.
+- **lhasa** (Xiaomi 18 Fold, OS4.0.26.0): the same kernel blob
+  (`sha256 cde87cd7…`) and the same version string → the gate passes and every
+  static offset applies; not device-tested (unchanged claim).
+- **O1** (`dijun` / `jinghu` / `violin`): only the two analysed kernels (legacy
+  `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current
+  `6.18.21-android17-5-g284297031c53-abogki553682993-4k`) enable shadow mode,
+  which needs the tiann manager; unchanged from v3.3.7.3/v3.3.7.4. `jinghu` /
+  OS4.0.5.0 has one community run (2026-11-15); the maintainer has not
+  independently verified O1. Any other `6.18.21-android17…-4k` kernel on an O1
+  codename falls back to the rootd-only "loose" profile (no KernelSU, SELinux
+  may stay Permissive, best-effort offsets) — documented risk, not a v4
+  regression.
+- Anything else (e.g. OS3 / `6.6` kernels) is rejected by the firmware gate.
 
 ## Fast commands
 
@@ -199,7 +256,7 @@ KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... bash app/build.sh
 # test build (hidden root console; version/versionCode are overridable)
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... \
 KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... \
-PAYLOAD=... BETA=1 BETA_VERSION=3.3.7.4-o1-test BETA_CODE=34 bash app/build.sh
+PAYLOAD=... BETA=1 BETA_VERSION=4.0.0.0-o1-test BETA_CODE=40001 bash app/build.sh
 ```
 
 ## Map
@@ -361,6 +418,17 @@ and log share sheet) were exercised on the same run; the LogBox filter and the
 share-sheet path are app-level checks, not kernel verification. O1 behaviour is
 unchanged in v3.3.7.4 and the O1 verification status above still applies
 verbatim — do not describe O1 as maintainer-verified.
+v4.0.0.0 (2026-11-17) is a **packaging/identity release** and carries **no new
+kernel or exploit code**: the payload is byte-identical to v3.3.7.4
+(`libo3p.so`/`o3p.bin` sha256 match) and the app-side gates are unchanged, so
+the v3.3.7.4 maintainer measurements carry over verbatim and the
+supported-device matrix / risk profile do not change. `scripts/verify.sh`
+checks the v4.0.0.0 packaging: APK sha256 `df515b97…0983`, versionName
+`4.0.0.0`, versionCode 40000, no console activity, the payload hashes and the
+shim hash. The icon and the frozen success rate are app/packaging changes, not
+kernel verification. O1 status is unchanged — `community-tested once` on
+`jinghu` / OS4.0.5.0, maintainer not independently verified — and the 8/10
+figure remains yingtian-only.
 v3.3.4 was re-checked on yingtian (2026-11-05): a 65-section SukiSU 4.3.0 LKM loads via
 the kallsyms path (`KSU_LOADER kallsyms found=251 missing=0`, `KSU_INSMOD_OUT:
 [rc=0`, `KSU_MODULE LIVE`), and the LogBox keeps the newest line pinned at the
@@ -412,7 +480,7 @@ Negative results — don't repeat without a new idea (details in
   `O1_SHADOW=$SHADOWBOOL`, `VERSION=$BETA_VERSION`, default `3.2.1-console`) and
   a generated `build/AndroidManifest.xml` (versionCode `$BETA_CODE`, default 18,
   `ConsoleActivity` entry). The stable build compiles the tracked
-  `BuildInfo.java` (`CONSOLE=false`, `O1_SHADOW=true`, `3.3.7.4`) and excludes
+  `BuildInfo.java` (`CONSOLE=false`, `O1_SHADOW=true`, `4.0.0.0`) and excludes
   `ConsoleActivity.java`/`ConsoleGate.java`; `Main` reaches the gate only
   via `ConsoleEntry` reflection, so never link `ConsoleGate` from stable
   code.
@@ -424,20 +492,21 @@ Negative results — don't repeat without a new idea (details in
   in mind.
 - Keep the log box selectable and copyable: don't drop
   `setTextIsSelectable(true)`; auto-scroll must stay conditional on being
-  near the bottom. The v3.3.7.4 verbosity filter is display-only — never make
-  it drop lines from 复制 or 导出, and keep `LogShareProvider` read-only
+  near the bottom. The v3.3.7.4 verbosity filter (unchanged in v4.0.0.0) is display-only —
+  never make it drop lines from 复制 or 导出, and keep `LogShareProvider` read-only
   (external-files-dir files only, `exported="false"`).
 
 ## Device testing checklist
 
 1. Shizuku running in shell mode: `ps -A -o UID,LABEL,ARGS | grep shizuku_plus_server`
    → `2000 u:r:shell:s0`.
-2. Install: `adb install -r release/o3root2-v3.3.7.4.apk`; if MIUI says
+2. Install: `adb install -r release/o3root2-v4.0.0.0.apk`; if MIUI says
    `INSTALL_FAILED_USER_RESTRICTED`, allow install-via-USB or, with root,
-   `pm install -r -d`. Version code 33 has no in-place downgrade path without
-   uninstalling; the older APKs still in `release/` are v3.3.6 (28), v3.3.5
-   (25) and v3.3. A locally built verify variant (`3.3.7.4-o1-test`, code 34)
-   installs over 33 and must be uninstalled before returning to the release.
+   `pm install -r -d`. Version code 40000 installs over v3.3.7.4 (33) and every
+   older build; the older APKs still in `release/` are v3.3.6 (28), v3.3.5 (25)
+   and v3.3, which need an uninstall before installing them over v4.0.0.0. A
+   locally built verify variant (`4.0.0.0-o1-test`, code 40001) installs over
+   40000 and must be uninstalled before returning to the release.
 3. Open the app, grant Shizuku permission, press Continue; wait 20–120 s.
 4. Success markers: `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`,
    `★ KSU_MODULE LIVE`, manager in foreground (`am start` log + `top ->`).
@@ -446,7 +515,8 @@ Negative results — don't repeat without a new idea (details in
    `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` and opens the manager
    (Enforcing); if you see `O3SHADOW_ROLLBACK`, KernelSU was unloaded again and
    success is judged on the rootd lines instead (see `docs/TESTING_O1.md`).
-   Two v3.3.7.4 outcomes are documented, not failures: `SAFE_ABORT reason=…
+   Two reclaim-stage outcomes are documented, not failures (introduced in
+   v3.3.7.4, unchanged in v4.0.0.0): `SAFE_ABORT reason=…
    zombie=1 reboot_required=1` means the payload refused to reap an unowned
    timer tree — the app shows `重启设备后重试` and blocks runs until the reboot
    changes `boot_id` (one abnormal reboot may appear; expected), and
@@ -485,7 +555,8 @@ Negative results — don't repeat without a new idea (details in
    `/system/bin/su`; report the export even when it fails. v3.3.5 and older
    (including `v3.3.5-o1-test`) embed only the legacy constant and **fail on
    OS4.0.5.0 / OS4.0.6.0**; v3.3.6 fixes the constants but has no shadow mode —
-   use v3.3.7.4 for the shadow path. The legacy rootd path has one community
+   use v4.0.0.0 for the shadow path (the O1 flow is unchanged from v3.3.7.4 and
+   the payload is byte-identical). The legacy rootd path has one community
    report (`jinghu`, issue #2); the shadow path succeeded once on the current
    generation (`jinghu` / OS4.0.5.0, 2026-11-15) but has not been repeated and
    is untested on the legacy generation and on `dijun`/`violin` — never claim
@@ -494,7 +565,7 @@ Negative results — don't repeat without a new idea (details in
 | symptom | meaning / action |
 |---|---|
 | `VERDICT NO_RECLAIM` repeated | race is probabilistic; retry (1–6 attempts typical), reboot if stuck |
-| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 safety stop: the payload refused to reap a task whose timer tree references a page it does not own. The zombie is held until reboot; the app blocks runs (`重启设备后重试`) until `boot_id` changes. Reboot, then retry — one abnormal reboot may appear, expected |
+| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 `SAFE_ABORT` contract (unchanged in v4.0.0.0): the payload refused to reap a task whose timer tree references a page it does not own. The zombie is held until reboot; the app blocks runs (`重启设备后重试`) until `boot_id` changes. Reboot, then retry — one abnormal reboot may appear, expected |
 | `BAD_OFFSET_REPAIR … -> pipe coverage` | the forged node landed outside the skb window; the payload switched that attempt to the pipe engine. Automatic recovery, not a failure |
 | `固件门禁未通过` | kernel/fingerprint mismatch — new profile needed |
 | `O3SHADOW_ROLLBACK` | shim load/report failed and KernelSU was unloaded again; expected fallback to rootd, check the preceding `O3SHADOW_*` line |
@@ -557,3 +628,9 @@ stage (multi-round engine + pipe coverage + `SAFE_ABORT` zombie hold) and
 renames the app to **Oxygen Root**; the exploit writes, O1 shadow flow and
 rootd protocol are unchanged. See `docs/TESTING_O1.md` and
 `docs/O1_KERNELSU_SHADOW.md`.
+
+v4.0.0.0 does not change any of that: it is a packaging/identity release with a
+byte-identical payload, the same gates and the frozen success-rate
+configuration; only the launcher icon and the APK version identity changed.
+See `docs/AGENT_HANDOFF.md` for the release rationale and the static
+compatibility summary.

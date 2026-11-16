@@ -44,6 +44,11 @@ Trigger:
 
 ### Reclaim v2 and SAFE_ABORT (v3.3.7.4)
 
+v4.0.0.0 ships this configuration unchanged (byte-identical payload) and
+freezes the success-rate optimisation after SLUB analysis showed the
+remaining misses are allocator page retention (`cpu_partial`/`min_partial`),
+not the reclaim engine — see "v4.0.0.0 — identity/packaging release" below.
+
 Through v3.3.7.3 the reclaim was a single spray/settle pass and an unverified
 reap could hit the broken timer tree and panic. v3.3.7.4 changes both halves:
 
@@ -423,6 +428,49 @@ KernelSU loader, O1 shadow flow and rootd protocol are unchanged.
   yingtian-only. Evidence status is unchanged: O1 shadow has one community run
   (`jinghu` / OS4.0.5.0, 2026-11-15), maintainer not verified.
 
+### v4.0.0.0 — identity/packaging release (2026-11-17)
+
+v4.0.0.0 changes no exploit, payload, host-gate or O1 code: it is a
+**packaging/identity release**. App-side gates are identical to v3.3.7.4 and the
+payload is byte-identical, so the supported-device matrix and risk profile do
+not change.
+
+- Icon/identity: new launcher icon — deep-navy rounded tile with a
+  `#062235 → #020A14` gradient, an icy white-blue "O" ring (`#DDF4FF`), a
+  pale-cyan subscript "2" (`#6FD3FF`) and a white monochrome layer; the app
+  palette moves to the same liquid-oxygen scheme (dark UI background `#060B12`,
+  light `#F2FAFF`). Label stays `Oxygen Root`, package `o3.st.root1`,
+  versionCode 40000 / versionName 4.0.0.0.
+- Why the major jump: the accumulated behaviour surface is release-sized (the
+  v3.3.7.4 Oxygen Root UI + reclaim v2 + SukiSU-Nova detection + the measured
+  8/10 cold-boot result), so the release identity moves to 4.0.0.0.
+- Frozen success rate: SLUB analysis showed the remaining `NO_RECLAIM` aborts
+  come from the allocator retaining ~20 % of the victim slab pages
+  (`cpu_partial`/`min_partial` defaults); longer waits, more rounds, multi-CPU
+  churn and a churn refactor were all measured within noise or worse, so no
+  code change was adopted. The churn refactor is research-note-only.
+- Static compatibility: yingtian — the gate still requires kernel exactly
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; OS4.0.16 / 4.0.19 /
+  4.0.21 all ship the same kernel blob (`sha256 cde87cd7…`), all supported,
+  maintainer-tested on 4.0.21. lhasa (OS4.0.26.0) — same kernel blob and
+  version string, so the gate passes and every static offset applies; not
+  device-tested (unchanged claim). O1 — only the two analysed kernels
+  (`g1d099fcb35e0` legacy / `g284297031c53` current) enable shadow mode (needs
+  the tiann manager), unchanged from v3.3.7.3/v3.3.7.4; `jinghu` / OS4.0.5.0 has
+  one community run (2026-11-15), maintainer not independently verified; any
+  other `6.18.21-android17…-4k` kernel on an O1 codename takes the rootd-only
+  "loose" profile (no KernelSU, SELinux may stay Permissive, best-effort
+  offsets) — documented risk, not a v4 regression. Any other device (OS3 /
+  `6.6` kernels) is rejected by the firmware gate.
+- Artifacts: `release/o3root2-v4.0.0.0.apk` 14,358,100 B, sha256
+  `df515b97fcbafc10d9e583dbd653e7b591f29ea786cfef52cae001c601c40983`,
+  versionCode 40000, tag `v4.0.0.0`; payload `libo3p.so` 2,132,836 B sha256
+  `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`; O1 shim 19,288 B sha256
+  `1acab527…` (all unchanged from v3.3.7.4). The v3.3.7.4 APK was withdrawn from
+  `release/` and stays in git history at tag `v3.3.7.4`;
+  `release/SHA256SUMS.txt` lists v4.0.0.0, v3.3.6, v3.3.5 and v3.3 (the
+  v3.3.7.4 line was removed with its APK).
+
 ## rootd
 
 After success the payload forks a detached daemon (`o3p --rootd`) and keeps it
@@ -445,15 +493,19 @@ alive for the rest of the boot:
   `/data/local/tmp/o3p_<millis>.bin`, and executes it.
 - Status probing: `grep -c kernelsu /proc/modules; getenforce; pm path
   me.weishu.kernelsu`.
-- Header/log (v3.3.7.4): the device line is
+- Header/log (v3.3.7.4; unchanged in v4.0.0.0): the device line is
   `<marketing> · <codename> · Android <release>` (e.g.
   `Xiaomi Pad 9 Pro Max · yingtian · Android 17`), followed by the supported
-  range and `内核 <os.version>`; the manifest version is 3.3.7.4 / versionCode
-  33 and the display name is `Oxygen Root` (package `o3.st.root1` unchanged).
-- LogBox (v3.3.7.4): the three-level filter is display-only — 复制 copies the
+  range and `内核 <os.version>`; the manifest version is 4.0.0.0 / versionCode
+  40000 and the display name is `Oxygen Root` (package `o3.st.root1`
+  unchanged); the launcher icon is the new v4 icon (deep-navy tile with a
+  `#062235 → #020A14` gradient, icy white-blue "O" ring `#DDF4FF`, pale-cyan
+  "2" `#6FD3FF`, white monochrome layer) and the palette is liquid-oxygen
+  (dark UI background `#060B12`, light `#F2FAFF`).
+- LogBox (v3.3.7.4; unchanged in v4.0.0.0): the three-level filter is display-only — 复制 copies the
   complete log, and 导出日志 writes the full log then shares it via a read-only
   `ContentProvider` (`o3.st.root1.logs`, `exported=false`).
-- SAFE_ABORT (v3.3.7.4): on `SAFE_ABORT reason=…` the app shows
+- SAFE_ABORT (v3.3.7.4; unchanged in v4.0.0.0): on `SAFE_ABORT reason=…` the app shows
   `重启设备后重试`, disables runs until `boot_id` changes, and re-enables after
   the reboot; it does not hide the safety stop.
 - v3 has no Enforcing guard: the chain normally ends Enforcing with a clean
@@ -498,7 +550,7 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3 / v3.3.7.4, experimental)
+### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3 / v3.3.7.4; unchanged in v4.0.0.0, experimental)
 
 The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
 42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the
@@ -521,7 +573,8 @@ unusable (v3.3.4-o1-test showed its `sys_call_table` patch cannot land), so
 v3.3.5–v3.3.6 set `O3P_NOKSU=1`; v3.3.7.2+ uses the shadow path on the two
 analysed kernels and keeps the rootd path as the fallback. v3.3.7.4 does not
 change the O1 profile or the shadow flow; only the shared reclaim stage follows
-the new reclaim-v2/SAFE_ABORT contract. `posix_cpu_timer_del`
+the new reclaim-v2/SAFE_ABORT contract, and v4.0.0.0 keeps all of it
+byte-identically. `posix_cpu_timer_del`
 differs from yingtian (see above).
 
 ### Porting to another kernel
