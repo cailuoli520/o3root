@@ -230,3 +230,40 @@ structurally; it is also the hardest to get right.
 - Replacing the UAF/RCU race with a different CVE primitive.
 - Supporting kernels other than the analysed 6.18.21 builds.
 - Shipping any of this before the harness numbers are in.
+
+## Implementation status: v2 (2026-11-16, unreleased)
+
+The v2 reclaim chassis and the safe-abort path are implemented in `payload/o3p.c`
+and shipped in the local **3.3.7.4 / code 33** build (`Oxygen Root`):
+
+| Piece | Status |
+|---|---|
+| A. skip stage 0 when SELinux is already permissive | design only, not implemented |
+| B. `SAFE_ABORT`: never reap a page we do not own | implemented (default); holds the zombie, writes `/data/local/tmp/o3p_safe_abort`, app shows "重启设备后重试" |
+| C. shorten the pre-spray window | implemented: reclaim retries happen while the RCU free is pending |
+| D. pipe pages that cover the whole 8 KiB slab page | implemented (`allocation` engine, 1024 pipes x 2 pages per round) and selected automatically when the node lies beyond the skb window (`BAD_OFFSET_REPAIR`) |
+| E. multi-round reclaim while holding the zombie | implemented: `O3P_ROUNDS` (default 32), `O3P_ROUNDMS` (80 ms), optional per-round churn (`O3P_CHURN_ROUND`, default 1500) |
+| F. cold-boot harness | delegated to a background subagent; results are appended below when available |
+| G. tree hardening (make the first erase terminal) | not implemented |
+
+Measured so far (yingtian, cold boot, one bare `o3p.bin` run per cycle, defaults
+`skb / rounds=32 / roundms=80 / churn_round=1500`):
+
+- c3-c6, c9-c10, c12-c15, c18, c22: root reached in 2 attempts on average
+  (2-5 attempts), no panic while nobody rebooted by hand.
+- c8, c11, c16, c19, c23: `SAFE_ABORT` — mostly `NO_RECLAIM` (the victim page was
+  never returned to the buddy allocator, so no amount of spray can reach it).
+  c8 and c18 hit the old tail-of-page `BAD_OFFSET`; that is now repaired by
+  switching the attempt to pipe coverage (`BAD_OFFSET_REPAIR off=0x1e00`).
+- **Important**: `SAFE_ABORT` only defers the problem. If the holding payload is
+  killed (manual reboot, OOM, force-stop), the zombie is reparented to init and
+  init's `wait4` runs `release_task -> posix_cpu_timers_exit` on the same broken
+  timer tree. That is exactly the 2026-11-16 22:22:35 panic (`PID 1 Comm: init`,
+  `rb_next` NULL+0x0f). So an abort must end in a *deterministic controlled
+  reboot*, not in "the user may keep using the device".
+
+Next steps: measure abort rate with the harness, then either
+(a) detect the "page never returned to buddy" variant before the race and retry
+early, or (b) turn `SAFE_ABORT` into an explicit, documented "reboot required"
+flow (already partly wired in the app). Tree hardening (G) remains the only path
+that would make failure non-fatal.

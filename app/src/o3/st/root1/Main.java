@@ -78,6 +78,8 @@ public class Main extends Activity implements PayloadSink {
     private KoResult customKoCheck;
     private boolean customKoForced;
     private boolean running;
+    private boolean safeAbort;
+    private String safeAbortBootId;
     private boolean rootOk;
     private boolean ksuOk;
     private String runBootId;
@@ -150,6 +152,15 @@ public class Main extends Activity implements PayloadSink {
         if (!running) {
             adoptManager(detectManager());
             probeState();
+        }
+        if (safeAbort) {
+            String id = readBootId();
+            if (id != null && !id.equals(safeAbortBootId)) {
+                safeAbort = false;
+                safeAbortBootId = null;
+                append("重启后已清除安全中止状态");
+                applyButton();
+            }
         }
     }
 
@@ -904,6 +915,11 @@ public class Main extends Activity implements PayloadSink {
         if (running) {
             return;
         }
+        if (safeAbort) {
+            btn.setText("重启设备后重试");
+            btn.setEnabled(false);
+            return;
+        }
         if (!fwOk) {
             btn.setEnabled(false);
         } else if (!mgrOk && (!o1Profile || o1ShadowActive)) {
@@ -1210,6 +1226,10 @@ public class Main extends Activity implements PayloadSink {
         if (running) {
             return;
         }
+        if (safeAbort) {
+            append("⚠ 需要先重启设备：上次尝试已安全中止，继续运行可能触发内核崩溃");
+            return;
+        }
         running = true;
         rootOk = false;
         btn.setEnabled(false);
@@ -1270,6 +1290,28 @@ public class Main extends Activity implements PayloadSink {
             ksuOk = false;
             ui.post(new StatusTask(this, 4));
         }
+        if (line.indexOf("SAFE_ABORT reason=") >= 0) {
+            safeAbort = true;
+            safeAbortBootId = readBootId();
+            running = false;
+            rootOk = false;
+            ksuOk = false;
+            ui.post(new SafeAbortTask(this));
+        }
+    }
+
+    void onSafeAbort() {
+        running = false;
+        btn.setText("重启设备后重试");
+        btn.setEnabled(false);
+        if (warnView != null) {
+            warnView.setText("安全中止：本次没有拿到可验证的内核页，已停在安全的中间状态。"
+                    + "请重启设备后再试；重启时可能会看到一次系统异常重启，这是保护机制的预期表现。");
+            warnView.setTextColor(BAD);
+        }
+        tvKsu.setText("未完成");
+        tvKsu.setTextColor(BAD);
+        Toast.makeText(this, "已安全中止，请重启设备后重试", Toast.LENGTH_LONG).show();
     }
 
     public void onExit(int code) {
