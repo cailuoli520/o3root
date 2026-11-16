@@ -62,7 +62,9 @@ public class Main extends Activity implements PayloadSink {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final StringBuilder logBuf = new StringBuilder();
-    private final SpannableStringBuilder logSpan = new SpannableStringBuilder();
+    private boolean autoFollowLog = true;
+    private boolean userTouchingLog;
+    private boolean programmaticScroll;
     private String payloadPath;
     private TextView koView;
     private TextView koPickView;
@@ -138,6 +140,9 @@ public class Main extends Activity implements PayloadSink {
 
     protected void onResume() {
         super.onResume();
+        if (autoFollowLog) {
+            logView.post(new ScrollBottom(this));
+        }
         if (!running) {
             adoptManager(detectManager());
             probeState();
@@ -361,7 +366,11 @@ public class Main extends Activity implements PayloadSink {
         logView.setTypeface(Typeface.MONOSPACE);
         logView.setPadding(dp(10), dp(10), dp(10), dp(10));
         logView.setTextIsSelectable(true);
+        logView.setText("", TextView.BufferType.EDITABLE);
         logScroll.addView(logView);
+        logScroll.setOnScrollChangeListener(new LogScrollTracker(this));
+        logScroll.setOnTouchListener(new LogTouchTracker(this));
+        logView.addOnLayoutChangeListener(new LogLayoutTracker(this));
         return root;
     }
 
@@ -372,19 +381,27 @@ public class Main extends Activity implements PayloadSink {
     void appendNow(String line) {
         if (logBuf.length() > 200000) {
             logBuf.delete(0, 80000);
-            if (logSpan.length() > 80000) {
-                logSpan.delete(0, 80000);
-            }
         }
-        boolean follow = nearBottom();
+        boolean follow = autoFollowLog && !userTouchingLog;
         logBuf.append(line).append('\n');
-        logSpan.append(decor(line)).append('\n');
-        logView.setText(logSpan);
+        /* Append into the TextView's own editable buffer instead of calling
+           setText() for every line.  setText() on a selectable TextView can
+           reset the selection/cursor and make the surrounding ScrollView
+           jump back to the top; appending keeps the caret and scroll stable. */
+        android.text.Editable ed = logView.getEditableText();
+        if (ed != null) {
+            ed.append(decor(line));
+            ed.append("\n");
+            if (ed.length() > 220000) {
+                ed.delete(0, 80000);
+            }
+        } else {
+            logView.append(decor(line));
+            logView.append("\n");
+        }
         if (follow) {
-            /* fullScroll(FOCUS_DOWN) jumps to the focused (selectable) view's
-               top on some OEM builds; scroll to the real bottom instead. */
             logView.post(new ScrollBottom(this));
-            logView.postDelayed(new ScrollBottom(this), 60);
+            logView.postDelayed(new ScrollBottom(this), 80);
         }
     }
 
@@ -445,12 +462,36 @@ public class Main extends Activity implements PayloadSink {
         return ss;
     }
 
+    void logScrolled() {
+        if (!programmaticScroll) {
+            autoFollowLog = nearBottom();
+        }
+    }
+
+    void logTouch(boolean down) {
+        userTouchingLog = down;
+        if (!down) {
+            autoFollowLog = nearBottom();
+        }
+    }
+
+    void logLayoutChanged() {
+        if (autoFollowLog && !userTouchingLog) {
+            logView.post(new ScrollBottom(this));
+        }
+    }
+
     void scrollBottomNow() {
+        if (!autoFollowLog || userTouchingLog) {
+            return;
+        }
         int y = logView.getBottom() - logScroll.getHeight();
         if (y < 0) {
             y = 0;
         }
+        programmaticScroll = true;
         logScroll.scrollTo(0, y);
+        programmaticScroll = false;
     }
 
     boolean nearBottom() {
