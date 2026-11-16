@@ -57,6 +57,6 @@ final class DeviceNames {
 
     /** One line that names the whole supported range instead of one model. */
     static String supported() {
-        return "适配：Xiaomi Pad 9 Pro Max · Xiaomi 18 Fold · O1（dijun / jinghu / violin）";
+        return "适配机型：O3：Pad 9 Pro Max（yingtian）/ 18 Fold（lhasa） ·   O1：Pad 7 Ultra（jinghu）/ 15S Pro（dijun）/ Pad 7S Pro（violin）";
     }
 }

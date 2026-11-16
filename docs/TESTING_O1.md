@@ -186,8 +186,8 @@ the rootd path.
 - **Shizuku in shell mode** (`uid=2000`, `u:r:shell:s0`); for the shadow path
   the tiann KernelSU manager package `me.weishu.kernelsu` (the app can install
   the bundled manager APK).
-- The v4.0.0.0 stable APK: `release/o3root2-v4.0.0.0.apk`, 14,362,196 B,
-  `sha256 b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`,
+- The v4.0.0.0 stable APK: `release/o3root2-v4.0.0.0.apk`, 14,341,716 B,
+  `sha256 0068c417d69ca3cd752f1619b6ef185844501c00a28065bf782cc62d3a2bc939`,
   versionCode 40000.
 - **Manager/fork note (v4.0.0.0; unchanged from v3.3.7.4):** the APK bundles four KernelSU-family
   LKMs (tiann, KernelSU-Next, legacy SukiSU-Ultra, SukiSU-Nova) for the regular
@@ -216,7 +216,7 @@ the rootd path.
    adb install -r release/o3root2-v4.0.0.0.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
    # versionCode=40000  versionName=4.0.0.0
-   sha256sum release/o3root2-v4.0.0.0.apk   # b48fe2e4…c7b4ce1f
+   sha256sum release/o3root2-v4.0.0.0.apk   # 0068c417…2bc939
    ```
 
    Older build? v3.3.5 is code 25, v3.3.6 is code 28, v3.3.7.2 is code 31,

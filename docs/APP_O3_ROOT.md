@@ -999,7 +999,7 @@ App / UI：
   `AndroidManifest.xml` 的 `android:label`）；包名不变。
 - 设备信息行改为“友好机型名 · 代号 · Android 版本”（如
   `Xiaomi Pad 9 Pro Max · yingtian · Android 17`），下面增加适配范围行
-  `适配：Pad 9 Pro Max / 18 Fold · O1（dijun / jinghu / violin）` 与内核行。
+  `适配：O3：Pad 9 Pro Max（yingtian）/18 Fold（lhasa） · O1：Pad 7 Ultra（jinghu）/15S Pro（dijun）/Pad 7S Pro（violin）` 与内核行。
 - LogBox 增加多档过滤：`日志: 全部 / 重要 / 关键`（点按循环）。过滤只影响显示，
   复制 / 导出仍是完整日志；`导出日志` 改为拉起系统分享面板（通过只读
   ContentProvider 分享日志文件）。
@@ -1066,8 +1066,8 @@ App / UI：
 打包版本**：App 门禁与载荷字节和 v3.3.7.4 完全相同，没有新的利用链或内核改动。
 
 App / UI：
-- 新图标：液氧配色——深海军蓝圆角底（`#062235`→`#020A14` 渐变）+ 冰白蓝色 O 环
-  （`#DDF4FF`）+ 浅青下标 2（`#6FD3FF`，单色层纯白）；各密度 mipmap（含圆形/单色
+- 新图标：液氧配色——近白霜色圆角底（`#FAFEFF`）+ 液氧渐变 O 环
+  （`#CFEFFF → #7CC8F0`）+ 亮青蓝下标 2（`#2AA8E8`，单色层纯白）；各密度 mipmap（含圆形/单色
   图标）同步更新。
 - 深色 UI：背景 `#060B12`、卡片 `#0C1620` / 边框 `#1C3040`、正文 `#E8F6FF`、次要
   `#8FB0C4`、设备行 `#6E93A8`、强调/按钮 `#3DB8FF`、成功 `#7BE0FF`、警告 `#FFC857`、
@@ -1108,8 +1108,8 @@ App / UI：
 - 其他设备（如 OS3 / 6.6 内核）被固件门禁拒绝。
 
 产物与发布：
-- `release/o3root2-v4.0.0.0.apk`：14,362,196 B，sha256
-  `b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`，
+- `release/o3root2-v4.0.0.0.apk`：14,341,716 B，sha256
+  `0068c417d69ca3cd752f1619b6ef185844501c00a28065bf782cc62d3a2bc939`，
   versionCode 40000 / versionName `4.0.0.0`（2026-11-17）。
 - payload 与 v3.3.7.4 **逐字节相同**：`libo3p.so` 2,132,836 B，sha256
   `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；

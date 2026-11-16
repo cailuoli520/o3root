@@ -11,17 +11,16 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v4.0.0.0** (latest stable, 2026-11-17),
-  `release/o3root2-v4.0.0.0.apk` (`14,362,196 B`, sha256
-  `b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`,
+  `release/o3root2-v4.0.0.0.apk` (`14,341,716 B`, sha256
+  `0068c417d69ca3cd752f1619b6ef185844501c00a28065bf782cc62d3a2bc939`,
   versionCode 40000 / `4.0.0.0`, display name **Oxygen Root**; the package id
   stays `o3.st.root1`, so it upgrades in place). This is a **packaging/identity
   release**: the payload is **byte-identical** to v3.3.7.4 (`libo3p.so`
   2,132,836 B sha256 `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`, shadow
   shim `assets/o3ksu_shadow.ko` 19,288 B sha256 `1acab527…`) and the app-side
   device gates are unchanged, so the supported-device matrix and the risk
-  profile do not change. New: (1) launcher icon — deep-navy rounded tile with a
-  `#062235 → #020A14` gradient, an icy white-blue "O" ring (`#DDF4FF`), a
-  pale-cyan subscript "2" (`#6FD3FF`) and a white monochrome layer; the in-app
+  profile do not change. New: (1) launcher icon — frosted near-white rounded tile with a liquid-oxygen gradient "O" ring (`#CFEFFF → #7CC8F0`), a
+  bright azure subscript "2" (`#2AA8E8`) and a white monochrome layer; the in-app
   palette follows the same liquid-oxygen scheme (dark UI background `#060B12`,
   light `#F2FAFF`); (2) the version jumps to 4.0.0.0 / versionCode
   40000 because the accumulated behavioural surface is now release-sized: the
@@ -65,7 +64,7 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   launcher label, title, log header and clipboard label are **Oxygen Root**;
   the header shows marketing name + codename + Android version
   (`Xiaomi Pad 9 Pro Max · yingtian · Android 17`) plus the supported-range
-  (`适配：Pad 9 Pro Max / 18 Fold · O1（dijun / jinghu / violin）`) and kernel
+  (`适配：O3：Pad 9 Pro Max（yingtian）/18 Fold（lhasa） · O1：Pad 7 Ultra（jinghu）/15S Pro（dijun）/Pad 7S Pro（violin）`) and kernel
   lines; the LogBox has a three-level **display-only** verbosity filter
   (`日志: 全部 / 重要 / 关键`, tap to cycle; 复制/export stay full) and
   `导出日志` opens the system share sheet through a read-only `ContentProvider`
@@ -423,7 +422,7 @@ kernel or exploit code**: the payload is byte-identical to v3.3.7.4
 (`libo3p.so`/`o3p.bin` sha256 match) and the app-side gates are unchanged, so
 the v3.3.7.4 maintainer measurements carry over verbatim and the
 supported-device matrix / risk profile do not change. `scripts/verify.sh`
-checks the v4.0.0.0 packaging: APK sha256 `b48fe2e4…c7b4ce1f`, versionName
+checks the v4.0.0.0 packaging: APK sha256 `0068c417…2bc939`, versionName
 `4.0.0.0`, versionCode 40000, no console activity, the payload hashes and the
 shim hash. The icon and the frozen success rate are app/packaging changes, not
 kernel verification. O1 status is unchanged — `community-tested once` on

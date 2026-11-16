@@ -401,7 +401,7 @@ KernelSU loader, O1 shadow flow and rootd protocol are unchanged.
 - App packaging: `android:label="Oxygen Root"` (display name / launcher / title
   / log header / clipboard label), the log header gains the marketing name +
   codename + Android version line, the support line
-  (`适配：Pad 9 Pro Max / 18 Fold · O1（dijun / jinghu / violin）`) and the
+  (`适配：O3：Pad 9 Pro Max（yingtian）/18 Fold（lhasa） · O1：Pad 7 Ultra（jinghu）/15S Pro（dijun）/Pad 7S Pro（violin）`) and the
   kernel line. LogBox gains a display-only three-level filter
   (`日志: 全部 / 重要 / 关键`, tap cycles; 复制/导出 keep the full log) and
   `导出日志` opens the system share sheet through the read-only provider
@@ -435,9 +435,8 @@ v4.0.0.0 changes no exploit, payload, host-gate or O1 code: it is a
 payload is byte-identical, so the supported-device matrix and risk profile do
 not change.
 
-- Icon/identity: new launcher icon — deep-navy rounded tile with a
-  `#062235 → #020A14` gradient, an icy white-blue "O" ring (`#DDF4FF`), a
-  pale-cyan subscript "2" (`#6FD3FF`) and a white monochrome layer; the app
+- Icon/identity: new launcher icon — frosted near-white rounded tile with a liquid-oxygen gradient "O" ring (`#CFEFFF → #7CC8F0`), a
+  bright azure subscript "2" (`#2AA8E8`) and a white monochrome layer; the app
   palette moves to the same liquid-oxygen scheme (dark UI background `#060B12`,
   light `#F2FAFF`). Label stays `Oxygen Root`, package `o3.st.root1`,
   versionCode 40000 / versionName 4.0.0.0.
@@ -462,8 +461,8 @@ not change.
   "loose" profile (no KernelSU, SELinux may stay Permissive, best-effort
   offsets) — documented risk, not a v4 regression. Any other device (OS3 /
   `6.6` kernels) is rejected by the firmware gate.
-- Artifacts: `release/o3root2-v4.0.0.0.apk` 14,362,196 B, sha256
-  `b48fe2e465e930b45a2f778ca7f28004cc01644894034b6df7c283bdc7b4ce1f`,
+- Artifacts: `release/o3root2-v4.0.0.0.apk` 14,341,716 B, sha256
+  `0068c417d69ca3cd752f1619b6ef185844501c00a28065bf782cc62d3a2bc939`,
   versionCode 40000, tag `v4.0.0.0`; payload `libo3p.so` 2,132,836 B sha256
   `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`; O1 shim 19,288 B sha256
   `1acab527…` (all unchanged from v3.3.7.4). The v3.3.7.4 APK was withdrawn from
@@ -498,9 +497,8 @@ alive for the rest of the boot:
   `Xiaomi Pad 9 Pro Max · yingtian · Android 17`), followed by the supported
   range and `内核 <os.version>`; the manifest version is 4.0.0.0 / versionCode
   40000 and the display name is `Oxygen Root` (package `o3.st.root1`
-  unchanged); the launcher icon is the new v4 icon (deep-navy tile with a
-  `#062235 → #020A14` gradient, icy white-blue "O" ring `#DDF4FF`, pale-cyan
-  "2" `#6FD3FF`, white monochrome layer) and the palette is liquid-oxygen
+  unchanged); the launcher icon is the new v4 icon (frosted near-white tile, liquid-oxygen gradient "O" ring (`#CFEFFF → #7CC8F0`), pale-cyan
+  "2" `#2AA8E8`, white monochrome layer) and the palette is liquid-oxygen
   (dark UI background `#060B12`, light `#F2FAFF`).
 - LogBox (v3.3.7.4; unchanged in v4.0.0.0): the three-level filter is display-only — 复制 copies the
   complete log, and 导出日志 writes the full log then shares it via a read-only

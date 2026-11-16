@@ -18,14 +18,14 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
   `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
 - Releases: **v4.0.0.0** (**Oxygen Root**) is marked **Latest** with
-  `o3root2-v4.0.0.0.apk` (14,362,196 B, sha256 `b48fe2e4…c7b4ce1f`) and
+  `o3root2-v4.0.0.0.apk` (14,341,716 B, sha256 `0068c417…2bc939`) and
   `SHA256SUMS.txt`. It is a **packaging/identity release**: the payload is
   **byte-identical** to v3.3.7.4 (`libo3p.so` 2,132,836 B sha256 `9f174f12…`,
   `o3p.bin` 94,112 B sha256 `fb296b0c…`, shadow shim 19,288 B sha256
   `1acab527…`) and the app-side device gates are identical, so the
   supported-device matrix and the risk profile do not change. New: a launcher
-  icon (deep-navy rounded tile with a `#062235 → #020A14` gradient, icy
-  white-blue "O" ring `#DDF4FF`, pale-cyan subscript "2" `#6FD3FF`, white
+  icon (frosted near-white rounded tile (`#FAFEFF`), icy
+  white-blue "O" ring `#CFEFFF → #7CC8F0`, bright azure subscript "2" (`#2AA8E8`), white
   monochrome layer) and the liquid-oxygen in-app palette, and the major
   version jump to 4.0.0.0 / versionCode 40000 because the accumulated
   behavioural surface is release-sized: the Oxygen Root rebrand + device
@@ -222,9 +222,9 @@ Use it only on devices you own. The CVE is public; the README and
    `release/o3root2-v4.0.0.0.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
    v4.0.0.0（**Oxygen Root**）是**打包/身份发布**：载荷与 v3.3.7.4 逐字节相同
    （`libo3p.so` 2,132,836 B、`o3p.bin` 94,112 B，哈希不变），应用侧设备门禁
-   不变，因此支持设备矩阵与风险面不变。新增默认启动图标（深海军蓝圆角底、
-   `#062235 → #020A14` 渐变、冰白蓝 “O” 圆环 `#DDF4FF`、浅青下标 “2”
-   `#6FD3FF`、单色图层），应用内配色同步改为液态氧（liquid-oxygen）方案
+   不变，因此支持设备矩阵与风险面不变。新增默认启动图标（近白霜色圆角底、
+   `#FAFEFF` 渐变、液氧渐变 “O” 圆环 `#CFEFFF → #7CC8F0`、亮青蓝下标 “2”
+   `#2AA8E8`、单色图层），应用内配色同步改为液态氧（liquid-oxygen）方案
    （深色界面背景 `#060B12`、浅色 `#F2FAFF`），
    并把版本跳到 4.0.0.0 / versionCode 40000：v3.3.7.x 累积的行为面已达到
    正式版规模（Oxygen Root 改名 + 设备头部 / 日志过滤器 / 日志分享 / 滚动
