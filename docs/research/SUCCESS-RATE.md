@@ -322,3 +322,81 @@ payload run per boot; the abort cases are page-retention, not spray capacity.
 A variant comparison with much longer reclaim windows (96 rounds x 200 ms for
 skb, 48 x 150 ms for pipe) is running to see whether waiting longer converts
 those into hits.
+
+## Root cause of NO_RECLAIM: SLUB retains the victim slab (2026-11-17)
+
+`/proc/slabinfo` shows `posix_timers_cache` is an **order-1 slab** (384 B
+objects, 21 objects per 2-page slab). With default `cpu_partial=52` and
+`min_partial=5`, SLUB keeps ~20% of the empty slabs created by a burst of
+timer allocations instead of returning them to the buddy allocator:
+
+| experiment (root, 2100 CLOCK_MONOTONIC timers) | slabs after 300 ms |
+|---|---|
+| default (`cpu_partial=52`, `min_partial=5`) | 21-22 of 101-111 |
+| `cpu_partial=0` | 12 |
+| `cpu_partial=0` + `min_partial=0` | 8 (active objects only) |
+| + `shrink` | 6 |
+
+The retained empty slabs are an **absorbing state**: waiting 1-3 s does not
+release them, which is why longer reclaim windows did not help (variant A:
+5/6, no better than baseline). The measured retention ratio (~20%) matches
+the observed SAFE_ABORT rate (2/10 cold boots). `shrink`/`cpu_partial=0`
+release the slabs deterministically, but writing sysfs needs root and the
+payload is uid 2000 until stage 1 -- so these knobs are only usable for a
+retry after root, not for the first privilege escalation.
+
+Why the payload's 10000 filler timers do not always capture the victim slab:
+`child_main()` creates the fillers first, then the victim
+`CLOCK_THREAD_CPUTIME_ID` timer is created on the exec thread. Allocations for
+the victim may land in a fresh slab that contains system timers rather than
+the filler-filled slabs, so freeing the fillers does not free that page.
+
+Improvement candidates (ranked):
+
+1. **All-CPU churn** (implemented, smoke-tested): the payload so far pinned
+   itself to CPU 0, so only CPU 0's per-CPU partial list was flushed. Churning
+   on every online CPU pushes other CPUs' partial slabs into the node partial
+   list, evicting retained slabs. Env: `O3P_CHURN_ALLCPU=1`.
+2. **Multiple victims**: create k racing children, spray once, verify each
+   candidate page, and reap the first verified one. With retention p~0.2 the
+   success probability is 1-p^k (k=2 -> 96%, k=3 -> 99%), at the cost of more
+   zombies to manage -- only verified pages may be reaped.
+3. **Finer grooming**: delete part of the filler timers right before the
+   victim is created (or pin filler/victim to the same CPU) so the victim
+   lands in a slab made of our own objects.
+4. **Post-root tuning** (already-rooted retry paths such as the O1 rootd
+   case): set `cpu_partial=0`/`min_partial=0` or `shrink` before retrying.
+5. Keep the SAFE_ABORT guard: it turns the remaining 20% into a controlled
+   reboot prompt instead of an immediate panic.
+
+Measured status: baseline 10 cold boots 8/10; all-CPU churn A/B is running
+(8 cold boots, `O3P_CHURN_ALLCPU=1`, payload `o3p.bin` 95,104 B sha256
+`1f0517a4...`); results will be appended when the run finishes.
+
+## Paired A/B: v2.1 binary and boot timing (2026-11-17 02:24-02:43)
+
+Two 12-cycle interleaved cold-boot experiments on the same device (yingtian, OS4.0.21.0), event-driven boot wait (payload starts ~2 s after `sys.boot_completed`), all runs `O3P_NOKSU=1` with args `10000 14000 300 1 6 1 8000 800`.
+
+### Binary A/B (default churn)
+
+| binary | sha256 | size | DONE |
+|---|---|---|---|
+| old (3.3.7.4 payload) | `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1` | 94,112 B | 4/6 (2 SAFE_ABORT) |
+| new (churn refactor) | `1f0517a408a88be9cfc3299eec8d60525feae3ba968f7aba8e956de588f9092a` | 95,104 B | 6/6 |
+
+Directionally better for the new build, but n=12 and two-sided Fisher p≈0.46 — not significant. Candidate mechanism: the new build's default path round-robins the churn CPU per reclaim round (`pin(rd % ncpu)`) instead of the old fixed CPU0 pin, which may free the victim slab on the CPU that owns it. Needs more cycles to confirm.
+
+### Timing A/B (new binary)
+
+| start | DONE |
+|---|---|
+| early (+2 s after boot_completed) | 5/6 |
+| late (+25 s after boot_completed) | 5/6 |
+
+No difference. Both SAFE_ABORTs landed in adjacent cycles 10–11, i.e. clustered in time and probably device-state drift, not timing. Conclusion: boot timing is not a factor; the earlier fixed 55 s waits can be dropped.
+
+### Notes
+
+- Every SAFE_ABORT here is `NO_RECLAIM` with `RECLAIM done hit=0 rounds=32 pages=448000`.
+- No new kernel panic records in this window (latest LocalKernelRebootRecord entry is still the 2026-11-17 00:10:34 `rb_next` one).
+- Data: `work/yingtian_verify/sr_churn/rounds_bin.tsv`, `rounds_time.tsv`, `runs_ab/`.
