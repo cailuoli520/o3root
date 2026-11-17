@@ -133,3 +133,40 @@ O1 影子模式加载的是 tiann KernelSU LKM + `payload/shadow/o3ksu_shadow.c`
 - GhostLock APK：临时 root 工具（CVE-2026-43499），内置官方 KernelSU 32680 管理器，不含自定义 LKM；
   四挂钩实现仍在其 fork 的 LKM 中，待取源码。
 - 上游：tiann/KernelSU PR #3457（selinux_hide）、#3495（hide status）。
+
+## 8. 实测（yingtian / O3 / OS4.0.21，2026-11-17）
+
+用 SukiSU Nova 3.0.0 源码自编译诊断 LKM（加 readback 校验、失败回滚、`/proc` 诊断与启动自测矩阵；见 `work/selinux_hide/patched/ksu-selhide-test.ko`，
+sha256 `acb7b5e1…`），以 custom `.ko` 经 payload 加载（KALLSYMS 260/260、insmod rc=0、KSU live）。
+
+**模块 init 阶段**：
+
+- fake status 成功（`seq=4 pol=1 enf=1`）；
+- `sel_handle_status_ops.open` 的 `ksu_patch_text` 返回 **0**，但 readback 仍是原值（`now=...f37344` ≠ `want=...afff24`）→ **静默不落地**；
+- `hook_selinux_status_open()` 以 `-EIO` 失败，但上游 `ksu_selinux_hide_init()` 忽略该返回值。
+
+**自测矩阵**（在 insmod 进程上下文、`apply_kernelsu_rules()` 之后执行）：
+
+| 场景 | 行为 | 结果 |
+|------|------|------|
+| s0 正常 enable | status open patch | ret=0 但 readback 不变 → -EIO，enable 返回 -ENOSYS |
+| s1 跳过 status | `context_write` patch | ret=0 但 readback 不变 → 失败 |
+| s2 再跳过 context | `access_write` patch | ret=0 但 readback 不变 → 失败 |
+| s3 再跳过 access | `ksu_lsm_hook(setprocattr)` | 返回 **-14 (EFAULT)**（patch 槽 readback 不匹配） |
+| s4 全跳过 | 仅走完流程 | enable 成功（对照） |
+
+**结论**：在 yingtian（O3 / XRING）上，`selinux_hide` 的四个 `.rodata`/LSM 改写点**全部静默失败**——
+`ksu_patch_text` 的 fixmap 写入返回成功，但 EL2/XHEE 把写入丢弃（readback 校验才能发现）。
+这与酷安帖“玄戒保护导致隐藏 SELinux 直接修改失败”一致；上游代码吞掉错误 + `feature_set` 不回滚，
+最终表现为“开关 ON、实际无效”。这也解释了为什么检测工具仍能看出 SELinux 被修改。
+
+## 9. 下一步
+
+1. **fallback 挂钩（P1）**：用 kprobe 替代 `.rodata` 直接改写（O1 影子已验证 kprobe 在该平台可用）：
+   - `sel_open_handle_status`：kretprobe 后把 `filp->private_data` 换成 fake status；
+   - `sel_write_context`/`sel_write_access`：在 `sel_write` 内间接调用点做 kprobe，改寄存器重定向到自定义 handler；
+   - `selinux_setprocattr`/`selinux_inode_setxattr`：kprobe/kretprobe 包装（需要按 backup policy 计算或直接拒绝）。
+2. **先在 yingtian 验证 kprobe 可行性**：自编译 LKM 注册 kprobe 到 `sel_open_handle_status`，读取
+   `/sys/fs/selinux/status` 触发并记录命中；若 kprobe 也被 EL2 拒绝，则改走“VFS 层 kprobe 过滤 selinuxfs 读写”的方案。
+3. 完成 fallback 后做 app uid>=10000 的验收探针（读 status / 写 context / attr/current），并与检测工具对比。
+4. 最后再决定是否把修补后的 LKM 内置进发布包（当前用户要求：仅以 custom `.ko` 测试，不内置）。
