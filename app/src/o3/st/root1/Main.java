@@ -95,9 +95,12 @@ public class Main extends Activity implements PayloadSink {
     private boolean o1Exact;
     private boolean o1Shadow;
     private boolean o1ShadowActive;
+    private boolean o1Adaptive;
     private byte[] shadowKoBytes;
     private int o1ShadowUid;
     private byte[] companionKoBytes;
+    private TextView o1ModeView;
+    private O1LkmValidator o1KoCheck;
 
     static final String EXPECT_FP =
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
@@ -110,6 +113,7 @@ public class Main extends Activity implements PayloadSink {
     private static final int REQ_KO = 1002;
     static final String KO_FILE = "custom-ko.ko";
     static final String KO_META = "custom-ko.meta";
+    static final String PREFS = "o3root";
 
     private static Main INSTANCE;
 
@@ -143,6 +147,7 @@ public class Main extends Activity implements PayloadSink {
         } else {
             append("status companion（" + companionKoBytes.length + " B）");
         }
+        o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
         checkFirmware();
         Shizuku.addBinderReceivedListenerSticky(new BindListener(this));
@@ -384,6 +389,12 @@ public class Main extends Activity implements PayloadSink {
         koRow.addView(koPickView);
         koRow.setOnLongClickListener(new LongClearKo(this));
         root.addView(koRow);
+
+        o1ModeView = text("O1 内核模块模式: 传统（tiann + 影子表；点按切换）", 11, ACCENT, false);
+        o1ModeView.setPadding(0, dp(8), 0, 0);
+        o1ModeView.setVisibility(View.GONE);
+        o1ModeView.setOnClickListener(new ClickO1Mode(this));
+        root.addView(o1ModeView);
 
         TextView lt = text("LogBox", 11, MUTED, false);
         logTitleView = lt;
@@ -747,18 +758,35 @@ public class Main extends Activity implements PayloadSink {
                pid1/zygote/uid2000 into -ENOSYS. The O1 profile therefore runs
                with O3P_NOKSU=1 and relies on @o3p_rootd only: no manager
                install, no custom .ko. */
-            if (customKoBytes != null) {
-                clearCustomKo("O1 模式不支持自定义内核模块（sys_call_table 受 EL2 只读保护）");
-            }
-            if (koView != null) {
-                koView.setText(o1ShadowActive
-                        ? "内核模块: 影子 syscall 表 + 内置 tiann KernelSU（影子模式）"
-                        : "内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
-                koView.setTextColor(MUTED);
-            }
-            if (koPickView != null) {
-                koPickView.setText("O1 不支持");
-                koPickView.setTextColor(DEV);
+            if (o1ShadowActive) {
+                if (o1ModeView != null) {
+                    o1ModeView.setVisibility(View.VISIBLE);
+                }
+                if (customKoBytes != null) {
+                    o1KoCheck = O1LkmValidator.validate(customKoBytes, kv);
+                    append("O1 自定义模块验证: "
+                            + (o1KoCheck.level == CustomKo.FAIL ? "不通过"
+                               : (o1KoCheck.level == CustomKo.WARN ? "警告" : "通过"))
+                            + " — " + o1KoCheck.reason);
+                }
+                if (koPickView != null) {
+                    koPickView.setText("选择 .ko");
+                    koPickView.setTextColor(ACCENT);
+                }
+                updateO1ModeView();
+                updateKoView();
+            } else {
+                if (customKoBytes != null) {
+                    clearCustomKo("O1 宽松模式不加载 LKM，自定义模块未启用");
+                }
+                if (koView != null) {
+                    koView.setText("内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
+                    koView.setTextColor(MUTED);
+                }
+                if (koPickView != null) {
+                    koPickView.setText("O1 不支持");
+                    koPickView.setTextColor(DEV);
+                }
             }
             if (tvKsu != null) {
                 tvKsu.setText(o1ShadowActive ? "影子模式（待加载）" : "O1 不加载");
@@ -1084,14 +1112,18 @@ public class Main extends Activity implements PayloadSink {
             new Thread(new ManagerInstaller(this), "installer").start();
             return;
         }
-        if (o1ShadowActive && mgrOk && mgrFork != null && !"tiann".equals(mgrFork)) {
-            append("O1 影子模式 仅支持 tiann KernelSU 管理器（当前检测到 "
-                    + mgrFork + "）；请安装内置管理器后再试");
+        if (o1ShadowActive && !o1Adaptive && mgrOk && mgrFork != null
+                && !"tiann".equals(mgrFork)) {
+            append("O1 传统模式仅支持 tiann KernelSU 管理器（当前检测到 "
+                    + mgrFork + "）；请安装内置管理器，或在“O1 内核模块模式”里切换为自适应");
             return;
         }
         if (o1ShadowActive) {
-            o1ShadowUid = managerUid("me.weishu.kernelsu");
-            append("O1 影子模式：manager uid=" + o1ShadowUid);
+            String muidPkg = (o1Adaptive && mgrPkg != null) ? mgrPkg : "me.weishu.kernelsu";
+            o1ShadowUid = managerUid(muidPkg);
+            append("O1 影子模式（" + (o1Adaptive ? "自适应" : "传统") + "）：fork="
+                    + (o1Adaptive && mgrFork != null ? mgrFork : "tiann")
+                    + " manager=" + muidPkg + " uid=" + o1ShadowUid);
         }
         if (running) {
             append("正在运行，请稍候");
@@ -1277,8 +1309,12 @@ public class Main extends Activity implements PayloadSink {
             append("boot_id=" + runBootId);
         }
         if (o1ShadowActive) {
-            PayloadRunner pr = new PayloadRunner(payloadPath, this, "tiann", null, null, null,
-                    false, "o1", shadowKoBytes, true, o1ShadowUid);
+            String of = (o1Adaptive && mgrFork != null) ? mgrFork : "tiann";
+            append("O1 影子模式（" + (o1Adaptive ? "自适应" : "传统") + "）：fork=" + of
+                    + (customKoBytes != null ? "，使用自定义 .ko" : ""));
+            PayloadRunner pr = new PayloadRunner(payloadPath, this, of,
+                    customKoBytes, customKoLabel, customKoExtPath, customKoForced,
+                    "o1", shadowKoBytes, true, o1ShadowUid);
             pr.setCompanion(companionKoBytes);
             new Thread(pr, "payload").start();
         } else {
@@ -1626,6 +1662,10 @@ public class Main extends Activity implements PayloadSink {
         }
         append("custom ko: " + label + " name=" + r.name
                 + " vermagic=" + (r.vermagic.length() == 0 ? "?" : r.vermagic));
+        if (o1ShadowActive) {
+            applyO1KoRead(label, data);
+            return;
+        }
         if (r.level == CustomKo.FAIL) {
             append("custom ko: 兼容性验证未通过 — " + r.reason);
             customKoBytes = data;
@@ -1827,8 +1867,26 @@ public class Main extends Activity implements PayloadSink {
             return;
         }
         if (o1ShadowActive) {
-            koView.setText("内核模块: 影子 syscall 表 + 内置 tiann KernelSU（影子模式）");
-            koView.setTextColor(MUTED);
+            String fork = (o1Adaptive && mgrFork != null) ? mgrFork : "tiann";
+            String mode = o1Adaptive ? "自适应" : "传统";
+            if (customKoBytes != null && o1KoCheck != null) {
+                String s = "内核模块: O1 自定义 " + customKoLabel + "（" + mode + "，影子模式）";
+                if (customKoForced) {
+                    s = s + " ⚠ 强制使用";
+                    koView.setTextColor(WARN);
+                } else if (o1KoCheck.level == CustomKo.WARN) {
+                    s = s + " ⚠ 同系列不同构建";
+                    koView.setTextColor(WARN);
+                } else {
+                    s = s + " ✔ 验证通过";
+                    koView.setTextColor(OK);
+                }
+                koView.setText(s);
+            } else {
+                koView.setText("内核模块: 影子 syscall 表 + 内置 " + fork
+                        + " KernelSU（" + mode + "模式）");
+                koView.setTextColor(MUTED);
+            }
             return;
         }
         if (o1Profile) {
@@ -1856,6 +1914,105 @@ public class Main extends Activity implements PayloadSink {
             koView.setTextColor(OK);
         }
         koView.setText(s);
+    }
+
+    void updateO1ModeView() {
+        if (o1ModeView == null) {
+            return;
+        }
+        o1ModeView.setText(o1Adaptive
+                ? "O1 内核模块模式: 自适应（实验性；按已装管理器选择 fork；点按切换）"
+                : "O1 内核模块模式: 传统（tiann + 影子表；点按切换）");
+        o1ModeView.setTextColor(o1Adaptive ? WARN : ACCENT);
+    }
+
+    void onO1ModeClicked() {
+        if (!o1ShadowActive) {
+            append("O1 当前不是精确内核构建，无法切换内核模块模式");
+            return;
+        }
+        if (o1Adaptive) {
+            setO1Adaptive(false);
+            append("O1 内核模块模式：已切回传统（tiann）");
+        } else {
+            showO1AdaptiveWarning();
+        }
+    }
+
+    void showO1AdaptiveWarning() {
+        CheckBox cb = new CheckBox(this);
+        cb.setText("我已了解：自适应模式为实验性，按已装管理器选择 KernelSU fork，"
+                + "非 tiann fork 尚未在 O1 真机验证；失败会自动卸载 LKM，不写分区，重启可恢复。");
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        box.setPadding(p, dp(4), p, 0);
+        box.addView(cb, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("启用 O1 自适应内核模块模式（实验性）");
+        b.setMessage("按当前安装的管理器自动选择 KernelSU fork（tiann / KernelSU-Next / "
+                + "SukiSU Ultra / SukiSU Nova）。\n"
+                + "• 影子 syscall 表仍会接管；失败会自动卸载 LKM，重启可恢复，不写分区\n"
+                + "• 非 tiann fork 只做过代理测试，尚未在 O1 真机验证\n"
+                + "• 自定义 .ko 需要先通过兼容性验证");
+        b.setView(box);
+        b.setPositiveButton("启用自适应模式", new O1AdaptiveStart(this));
+        b.setNegativeButton("取消", null);
+        AlertDialog d = b.show();
+        Button pos = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        pos.setEnabled(false);
+        cb.setOnCheckedChangeListener(new O1AdaptiveCheck(pos));
+    }
+
+    void startAfterAdaptiveWarning() {
+        setO1Adaptive(true);
+        append("O1 内核模块模式：已启用自适应（实验性）");
+    }
+
+    void setO1Adaptive(boolean v) {
+        o1Adaptive = v;
+        getSharedPreferences(PREFS, 0).edit().putBoolean("o1_adaptive", v).apply();
+        updateO1ModeView();
+        updateKoView();
+    }
+
+    void applyO1KoRead(String label, byte[] data) {
+        o1KoCheck = O1LkmValidator.validate(data, System.getProperty("os.version", ""));
+        customKoBytes = data;
+        customKoLabel = label;
+        customKoForced = false;
+        customKoExtPath = persistKo(data, label, false);
+        updateKoView();
+        append("O1 自定义模块: " + label + " — "
+                + (o1KoCheck.level == CustomKo.FAIL ? "不通过"
+                   : (o1KoCheck.level == CustomKo.WARN ? "警告" : "通过"))
+                + "：" + o1KoCheck.reason);
+        new AlertDialog.Builder(this)
+                .setTitle(o1KoCheck.level == CustomKo.FAIL
+                        ? "O1 自定义模块兼容性：不通过"
+                        : "O1 自定义模块兼容性：" + (o1KoCheck.level == CustomKo.OK ? "通过" : "警告"))
+                .setMessage(o1KoCheck.report)
+                .setPositiveButton(o1KoCheck.level == CustomKo.FAIL ? "仍然尝试" : "采用",
+                        new O1KoAdopt(this))
+                .setNeutralButton("退回自适应", new O1KoClear(this))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    void adoptO1Ko() {
+        if (customKoBytes == null) {
+            return;
+        }
+        customKoForced = o1KoCheck != null && o1KoCheck.level == CustomKo.FAIL;
+        customKoExtPath = persistKo(customKoBytes, customKoLabel, customKoForced);
+        updateKoView();
+        append("O1 自定义模块: 已采用 " + customKoLabel
+                + (customKoForced ? "（未通过验证，强制使用）" : ""));
+    }
+
+    void clearO1Ko() {
+        clearCustomKo("O1 已退回自适应内置模块");
     }
 
     public void launchManager() {

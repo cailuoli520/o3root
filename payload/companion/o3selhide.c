@@ -6,12 +6,21 @@
 #include <linux/mm.h>
 #include <linux/slab.h>
 #include <linux/sched.h>
+#include <linux/kobject.h>
+#include <linux/list.h>
+#include <linux/ptrace.h>
 
 static struct page *fake_status;
 static bool fake_ready;
 static int fake_all;
 static int min_uid = 10000;
 static int swaps;
+static int hide_self = 1;
+module_param(hide_self, int, 0644);
+MODULE_PARM_DESC(hide_self, "remove this module from /proc/modules and /sys/module after init");
+static int filter_ksu = 1;
+module_param(filter_ksu, int, 0644);
+MODULE_PARM_DESC(filter_ksu, "reject app-uid selinuxfs context/access writes that mention ksu");
 module_param(fake_all, int, 0644);
 MODULE_PARM_DESC(fake_all, "apply the fake status page for every uid (test only)");
 module_param(min_uid, int, 0644);
@@ -65,6 +74,93 @@ static int selh_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
     return 0;
 }
 
+/* --- SELinux transaction-write filter (context/access) --- */
+static unsigned long ctx_fn, acc_fn;
+static ssize_t (*orig_ctx)(struct file *, char *, size_t);
+static ssize_t (*orig_acc)(struct file *, char *, size_t);
+static DEFINE_PER_CPU(unsigned long, wr_target);
+
+static bool buf_has_ksu(const char *b, size_t n)
+{
+    size_t i, len;
+    if (!b || n == 0)
+        return false;
+    len = strnlen(b, n);
+    for (i = 0; i + 3 <= len; i++) {
+        if ((b[i] | 0x20) == 'k' && (b[i + 1] | 0x20) == 's' && (b[i + 2] | 0x20) == 'u')
+            return true;
+    }
+    return false;
+}
+
+static ssize_t o3_wr_dispatch(struct file *file, char *buf, size_t size)
+{
+    unsigned long tgt = this_cpu_read(wr_target);
+    unsigned int uid = current_uid().val;
+
+    if (!fake_all && (int)uid < min_uid)
+        goto pass;
+    if (buf_has_ksu(buf, size)) {
+        pr_info("o3selhide: filtered ksu transaction uid=%u size=%zu\n", uid, size);
+        return -EINVAL;
+    }
+pass:
+    if (tgt == (unsigned long)orig_ctx)
+        return orig_ctx(file, buf, size);
+    if (tgt == (unsigned long)orig_acc)
+        return orig_acc(file, buf, size);
+    return -EINVAL;
+}
+
+static int wr_pre(struct kprobe *p, struct pt_regs *regs)
+{
+    unsigned long tgt = regs->regs[8];
+    if (tgt != (unsigned long)orig_ctx && tgt != (unsigned long)orig_acc)
+        return 0;
+    this_cpu_write(wr_target, tgt);
+    regs->regs[8] = (unsigned long)o3_wr_dispatch;
+    return 0;
+}
+
+static struct kprobe wr_kp = { .pre_handler = wr_pre };
+
+static unsigned long resolve_sym(const char *name)
+{
+    struct kprobe kp = { .symbol_name = name };
+    unsigned long a = 0;
+    if (!register_kprobe(&kp)) {
+        a = (unsigned long)kp.addr;
+        unregister_kprobe(&kp);
+    }
+    return a;
+}
+
+static int setup_tx_filter(void)
+{
+    unsigned long fn;
+    u32 *ins;
+    int i;
+    fn = resolve_sym("selinux_transaction_write");
+    if (!fn)
+        return -ENOENT;
+    ctx_fn = resolve_sym("sel_write_context");
+    acc_fn = resolve_sym("sel_write_access");
+    if (!ctx_fn || !acc_fn)
+        return -ENOENT;
+    orig_ctx = (ssize_t (*)(struct file *, char *, size_t))ctx_fn;
+    orig_acc = (ssize_t (*)(struct file *, char *, size_t))acc_fn;
+    ins = (u32 *)fn;
+    for (i = 0; i < 64; i++) {
+        u32 w = ins[i];
+        if ((w & 0xfffffc1f) == 0xd63f0000 && ((w >> 5) & 0x1f) == 8)
+            break;
+    }
+    if (i >= 64)
+        return -ENOENT;
+    wr_kp.addr = (void *)(fn + (unsigned long)i * 4);
+    return register_kprobe(&wr_kp);
+}
+
 static struct kretprobe krp = {
     .kp.symbol_name = "sel_open_handle_status",
     .entry_handler = selh_entry,
@@ -83,14 +179,28 @@ static int __init o3selhide_init(void)
     }
     ret = register_kretprobe(&krp);
     pr_info("o3selhide: init ret=%d fake_all=%d\n", ret, fake_all);
-    if (ret)
+    if (ret) {
         __free_page(fake_status);
-    return ret;
+        return ret;
+    }
+    if (filter_ksu) {
+        ret = setup_tx_filter();
+        pr_info("o3selhide: tx filter ret=%d ctx=%px acc=%px\n", ret,
+                (void *)orig_ctx, (void *)orig_acc);
+    }
+    if (hide_self) {
+        kobject_del(&THIS_MODULE->mkobj.kobj);
+        list_del_init(&THIS_MODULE->list);
+        pr_info("o3selhide: hidden from /proc/modules and /sys/module\n");
+    }
+    return 0;
 }
 
 static void __exit o3selhide_exit(void)
 {
     unregister_kretprobe(&krp);
+    if (filter_ksu && wr_kp.addr)
+        unregister_kprobe(&wr_kp);
     if (fake_status)
         __free_page(fake_status);
     pr_info("o3selhide: exit\n");

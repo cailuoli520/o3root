@@ -12,5 +12,5 @@ final class BuildInfo {
        explicit user consent, and falls back to the rootd-only profile when the
        shadow shim cannot be loaded. */
     static final boolean O1_SHADOW = true;
-    static final String VERSION = "4.0.1";
+    static final String VERSION = "4.1.0";
 }

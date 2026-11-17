@@ -68,7 +68,8 @@ public class PayloadRunner implements Runnable {
                    the o3ksu_shadow shim. The shim keeps a private copy of
                    sys_call_table; the real (EL2-protected) table is never
                    written. The payload rolls the LKM back if the shim fails. */
-                env = "export O3P_SELINUX_PROFILE='o1'; export O3P_KSU_FORK=tiann; "
+                String f = (fork == null || fork.length() == 0) ? "tiann" : fork;
+                env = "export O3P_SELINUX_PROFILE='o1'; export O3P_KSU_FORK=" + f + "; "
                         + "export O3P_O1_SHADOW=1; ";
                 if (shadowUid > 0) {
                     env = env + "export O3P_O1_SHADOW_UID=" + shadowUid + "; ";
