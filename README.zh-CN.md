@@ -12,6 +12,7 @@
 > 渐变）+ 液氧渐变 O 环（`#CFEFFF`→`#7CC8F0`）+ 亮青蓝下标 2（`#2AA8E8`，含纯白单色层）；App 显示名 / 启动器 label 自 v3.3.7.4 起为 **Oxygen Root**；
 > 包名仍为 `o3.st.root1`，可直接覆盖升级（数据保留）。本文件标题保留 “O3 Root” 仅指
 > 项目/仓库名。
+> v4.1.0（2026-11-17）起 O1 精确内核影子模式新增**内核模块模式**（传统 / 自适应）与**自定义 `.ko` 校验**，status companion 升到 **v4**（`hide_self` 自隐藏 + `filter_ksu` ksu 写入过滤）；产物、实测与限制见“状态”及 O1 章节。
 
 针对 HyperOS 4（Android 17，内核 `6.18.21`）上的小米 **yingtian**（Pad 9 Pro
 Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整条链打包成一个
@@ -36,26 +37,36 @@ Max）与 **lhasa**（Xiaomi 18 Fold）系列，做本地提权 + KernelSU。整
 
 | | |
 |---|---|
-| 发布 | **v4.0.0.0**（`release/o3root2-v4.0.0.0.apk`，14,341,716 B，sha256 `0068c417…2bc939`，versionCode 40000，versionName `4.0.0.0`，2026-11-17）：**身份/打包版本，App 门禁与载荷和 v3.3.7.4 完全相同**。新图标与 UI 换成液氧配色：图标为近白霜色圆角底（`#FAFEFF`）+ 液氧渐变 O 环（`#CFEFFF`→`#7CC8F0`）+ 亮青蓝下标 2（`#2AA8E8`，含纯白单色层）；App 深色/浅色主题同步换色（深色背景 `#060B12`、强调/按钮 `#3DB8FF`、成功 `#7BE0FF`、警告 `#FFC857`、错误 `#FF7A8E`；浅色背景 `#F2FAFF`、强调 `#0B7FC4`）。版本号从 3.3.7.4 / code 33 跳到 4.0.0.0 / code 40000，因为累计行为面已达发布级：Oxygen Root 改名/设备行/LogBox 三档过滤/日志分享/滚动修复、reclaim v2（多轮 reclaim、pipe 8 KiB 引擎、`BAD_OFFSET_REPAIR`、SAFE_ABORT 僵尸契约、probe 生命周期修复）、SukiSU Nova 识别（tag 4 LKM、`com.sukisu.nova`、UAPI 6）、10 次冷启动 8/10 实测。成功率优化按 SLUB 分析冻结在 v3.3.7.4 配置：剩余 `NO_RECLAIM` 来自分配器保留约 20% victim slab 页（`cpu_partial` / `min_partial` 默认值），更长等待、更多轮数、多 CPU churn、churn 重构均实测在噪声内或更差，**未采用任何代码改动**，churn 重构只留在研究笔记。产物与 v3.3.7.4 相同：`libo3p.so` 2,132,836 B（sha256 `9f174f12…`），`o3p.bin` 94,112 B（sha256 `fb296b0c…`），O1 垫片 `assets/o3ksu_shadow.ko` 19,288 B（sha256 `1acab527…`）。**O1 影子模式、两代 `selinux_state` 常量与四种内置 LKM（含 SukiSU-Nova tag 4）都不变**。实测沿用 v3.3.7.4 记录（**维护者在 `yingtian` / OS4.0.21 实测**，2026-11-16）：v2 载荷 10 次冷启动 **8/10 成功**、2 次 `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic、attempts 平均 1.9（成功轮 2.12）、最慢整轮 81 s（含固定 55 s 启动等待）；App 端到端第 1 次冷启动 SAFE_ABORT（App 正确提示重启），第 2 次冷启动 6 s 内 KernelSU 加载、SELinux Enforcing、SukiSU Nova 管理器显示 `LKM / 自定义 / 越狱模式`、钩子 `Tracepoint Syscall Redirect`。冷启动 80% **未达 ≥90% 目标**，失败主因是“受害页从未归还 buddy”而非 spray 容量不足；该配置已冻结（完整数据见 `docs/research/SUCCESS-RATE.md`）。上一正式版 v3.3.7.4（`release/o3root2-v3.3.7.4.apk`，14,415,444 B，sha256 `6d36561d…`，versionCode 33，versionName `3.3.7.4`，2026-11-16）已从 `release/` 移除，仅保留历史数据与 git tag；其改动为显示名改 **Oxygen Root**（包名仍 `o3.st.root1`，可覆盖升级）、App/UI（设备信息行、适配范围行、LogBox 三档过滤、导出日志分享、滚动修复、SAFE_ABORT 重启提示）与 reclaim v2（详见 `docs/APP_O3_ROOT.md` 末尾 v3.3.7.4 段）。再上一版 v3.3.7.3（14,407,252 B，sha256 `069c6d9f…`，versionCode 32；内置 LKM 扩为四种、新增 SukiSU-Nova）同样已从 `release/` 移除，仅保留历史数据；v3.3.6（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与 v3.3（sha256 `c98a9ced…`）保留在历史 tag |
-| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它在载荷里强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**，也不含影子表；测新代内核或验证 v3.3.7.x 影子模式请用正式版 v4.0.0.0 |
+| 发布 | **v4.1.0**（`release/o3root2-v4.1.0.apk`，14,456,469 B，sha256 `b21f0fa902190950fd2ce4a3d813833f71fe23678b75b786b03813c8f976f409`，versionCode 40100，versionName `4.1.0`，2026-11-17；显示名 **Oxygen Root**、包名 `o3.st.root1` 不变，可直接覆盖升级）：**O1 精确内核影子模式新增“内核模块模式”**——传统（默认，tiann + 影子表，行为与 v4.0.1 相同）/ 自适应（实验性，按已安装管理器自动选 tiann / KernelSU-Next / SukiSU Ultra / SukiSU Nova；需要警告 + 勾选确认，选择持久化到 SharedPreferences `o3root` / `o1_adaptive`）。**O1 影子模式支持自定义 `.ko`**：新增 `O1LkmValidator`（ELF64/AArch64/ET_REL、`.modinfo name=kernelsu`、5 个必需符号 `ksu_syscall_dispatcher` / `ksu_dispatcher_nr` / `ksu_install_fd` / `ksu_sys_enter_handler` / `ksu_patch_text`、到 `setenforce` 与 `tracepoint_probe_register_prio` 的 `R_AARCH64_CALL26`、`ksu_install_fd` 魔数 `0x6fbb3035`、vermagic 同系列），判定 **通过 / 警告 / 不通过**，不通过仍可“仍然尝试”；载荷不再硬编码 tiann。**status companion v4**：`hide_self`（从 `/proc/modules` 与 `/sys/module` 隐藏自身）+ `filter_ksu`（kprobe 重定向 `selinux_transaction_write` 的 `write_op` 调用；对 app uid≥10000 且 buffer 含 `ksu` 的 context/access 写入返回 `EINVAL`），在官方 KernelSU LKM 下同样生效（必须在 KSU 之前加载）。实测（**维护者 `yingtian` / OS4.0.21 实测**）：春秋 Native check-Eros 检测项 **8 → 6**，“设备取得ROOT权限/异常模块”与“检测 SELinux Policy 时发现可疑问题”两项消失，`o3selhide` 不出现在 `/proc/modules` 与 `/sys/module`；剩余 6 项与本项目无关。产物：`libo3p.so` 2,134,284 B（sha256 `4af538d9…`）、`o3selhide.ko` 222,256 B（sha256 `e0413879dc4b8e385cb35f9cc691fbd3ee22bf8ab997336fca1de197e38c8561`）、`o3ksu_shadow.ko` 19,288 B（sha256 `1acab527…`）。**已知限制**：自适应模式与 O1 自定义 `.ko` 尚未经 O1 真机验证（默认仍传统）；`filter_ksu` 只针对含 `ksu` 的写入且仅 app uid≥10000；status 隐藏仍限 status 层面；`SAFE_ABORT` 仍非绝对安全 |
+| 上一正式版（历史） | **v4.0.1**（`release/o3root2-v4.0.1.apk`，14,444,181 B，sha256 `fc1295996f0219096e90eadeb57f44d3bc81b4e3e4a1dca16e5e74d11244cc1e`，versionCode 40001，versionName `4.0.1`，2026-11-17）：在 v4.0.0.0 基础上把 **status-only companion** `o3selhide.ko`（211,440 B）打进 APK assets，载荷在提权后、KSU 之前 `finit_module` 加载（参数 `min_uid=10000`）；载荷因此新增 companion 加载与 `--stat` 探针，其余与 v4.0.0.0 相同。维护者实测 10 次冷启动 **8/10**（历史数据，保持不变） |
+| 历史发布（v4.0.0.0 及更早） | **v4.0.0.0**（`release/o3root2-v4.0.0.0.apk`，14,341,716 B，sha256 `0068c417…2bc939`，versionCode 40000，versionName `4.0.0.0`，2026-11-17）：**身份/打包版本，App 门禁与载荷和 v3.3.7.4 完全相同**。新图标与 UI 换成液氧配色：图标为近白霜色圆角底（`#FAFEFF`）+ 液氧渐变 O 环（`#CFEFFF`→`#7CC8F0`）+ 亮青蓝下标 2（`#2AA8E8`，含纯白单色层）；App 深色/浅色主题同步换色（深色背景 `#060B12`、强调/按钮 `#3DB8FF`、成功 `#7BE0FF`、警告 `#FFC857`、错误 `#FF7A8E`；浅色背景 `#F2FAFF`、强调 `#0B7FC4`）。版本号从 3.3.7.4 / code 33 跳到 4.0.0.0 / code 40000，因为累计行为面已达发布级：Oxygen Root 改名/设备行/LogBox 三档过滤/日志分享/滚动修复、reclaim v2（多轮 reclaim、pipe 8 KiB 引擎、`BAD_OFFSET_REPAIR`、SAFE_ABORT 僵尸契约、probe 生命周期修复）、SukiSU Nova 识别（tag 4 LKM、`com.sukisu.nova`、UAPI 6）、10 次冷启动 8/10 实测。成功率优化按 SLUB 分析冻结在 v3.3.7.4 配置：剩余 `NO_RECLAIM` 来自分配器保留约 20% victim slab 页（`cpu_partial` / `min_partial` 默认值），更长等待、更多轮数、多 CPU churn、churn 重构均实测在噪声内或更差，**未采用任何代码改动**，churn 重构只留在研究笔记。产物与 v3.3.7.4 相同：`libo3p.so` 2,132,836 B（sha256 `9f174f12…`），`o3p.bin` 94,112 B（sha256 `fb296b0c…`），O1 垫片 `assets/o3ksu_shadow.ko` 19,288 B（sha256 `1acab527…`）。**O1 影子模式、两代 `selinux_state` 常量与四种内置 LKM（含 SukiSU-Nova tag 4）都不变**。实测沿用 v3.3.7.4 记录（**维护者在 `yingtian` / OS4.0.21 实测**，2026-11-16）：v2 载荷 10 次冷启动 **8/10 成功**、2 次 `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic、attempts 平均 1.9（成功轮 2.12）、最慢整轮 81 s（含固定 55 s 启动等待）；App 端到端第 1 次冷启动 SAFE_ABORT（App 正确提示重启），第 2 次冷启动 6 s 内 KernelSU 加载、SELinux Enforcing、SukiSU Nova 管理器显示 `LKM / 自定义 / 越狱模式`、钩子 `Tracepoint Syscall Redirect`。冷启动 80% **未达 ≥90% 目标**，失败主因是“受害页从未归还 buddy”而非 spray 容量不足；该配置已冻结（完整数据见 `docs/research/SUCCESS-RATE.md`）。上一正式版 v3.3.7.4（`release/o3root2-v3.3.7.4.apk`，14,415,444 B，sha256 `6d36561d…`，versionCode 33，versionName `3.3.7.4`，2026-11-16）已从 `release/` 移除，仅保留历史数据与 git tag；其改动为显示名改 **Oxygen Root**（包名仍 `o3.st.root1`，可覆盖升级）、App/UI（设备信息行、适配范围行、LogBox 三档过滤、导出日志分享、滚动修复、SAFE_ABORT 重启提示）与 reclaim v2（详见 `docs/APP_O3_ROOT.md` 末尾 v3.3.7.4 段）。再上一版 v3.3.7.3（14,407,252 B，sha256 `069c6d9f…`，versionCode 32；内置 LKM 扩为四种、新增 SukiSU-Nova）同样已从 `release/` 移除，仅保留历史数据；v3.3.6（`release/o3root2-v3.3.6.apk`，14,243,344 B，sha256 `c53bc16b…`，versionCode 28）继续可用；v3.3.5（14,243,344 B，sha256 `28dd6652…`，versionCode 25）与 v3.3（sha256 `c98a9ced…`）保留在历史 tag |
+| O1 测试构建（历史） | **v3.3.5-o1-test**（`release/test/o3root2-v3.3.5-o1-test.apk`，14,247,440 B，sha256 `405158cc…`，versionCode 26，pre-release）：v3.3.5 + 隐藏 root 控制台；仅在**旧代** O1 内核（OS4.0.0.x）上社区实测成功（issue #2，`jinghu` / OS4.0.0.16；维护者未独立复验）。它在载荷里强制使用旧 `selinux_state` 常量，**在新 OTA（OS4.0.5.0 / 4.0.6.0）上会失败**，也不含影子表；测新代内核或验证 v3.3.7.x 影子模式请用正式版 v4.1.0 |
 | 上一 O1 测试构建（历史） | **v3.3.4-o1-test**（`release/test/o3root2-v3.3.4-o1-test.apk`，14,247,440 B，sha256 `1a298929…`，versionCode 24）：首个 O1 实机运行构建；它暴露了 EL2 `sys_call_table` 问题，v3.3.5 已修复，保留作历史 |
-| 影子表 staging 构建（未发布） | **v3.3.6-o1-shadow-test**（versionCode 27，tag `o1-shadow-table-test2`）：v3.3.6 上的 O1 影子表试验构建，**从未作为正式版发布**；相关功能已并入 v3.3.7.2（v4.0.0.0 仍保持），tag 仅作历史追溯 |
+| 影子表 staging 构建（未发布） | **v3.3.6-o1-shadow-test**（versionCode 27，tag `o1-shadow-table-test2`）：v3.3.6 上的 O1 影子表试验构建，**从未作为正式版发布**；相关功能已并入 v3.3.7.2（v4.1.0 仍保持），tag 仅作历史追溯 |
 | 旧测试构建 | **v3.2.1-console**（`release/beta/o3root2-v3.2.1-console.apk`，14,243,344 B，sha256 `9cba365a…`）：正式版 + 隐藏 root 控制台（长按版本行，三道确认） |
 | O1 设备（旧代） | 小米 O1 SoC 的 `dijun` / `jinghu` / `violin`（OS4.0.0.x）：三台内置**同一颗** 6.18.21 内核（42,936,832 B，`sha256 0d9917ca…`，`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，`selinux_state 0xffffffc082958630`）；`jinghu` 社区实测一次（issue #2，2026-11-07，v3.3.5 时代），`dijun`/`violin` 未测试，维护者未独立复验 |
-| O1 设备（新代） | 同三代号的 **OS4.0.5.0 / 4.0.6.0** OTA：内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（42,940,928 B，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）；2026-11-14 静态分析，2026-11-15 在 `jinghu` / OS4.0.5.0 上 v3.3.7.2 影子模式**社区实测一次成功**（SELinux Enforcing、KernelSU 管理器 LKM 工作中；维护者未独立复验；v4.0.0.0 的 O1 路径未变，未再次真机验证；旧代影子模式与 `dijun` / `violin` 未测试）。v3.3.5 在这代 OTA 上会失败（强制旧 `selinux_state` 常量），v3.3.6 已改为按内核 release 选择两代常量 |
-| 自定义 LKM | 可选：任意 KernelSU 系列 .ko（基础兼容性检查；未通过可退回自适应内置模块；选择会保存并在下次启动恢复，长按该行可清除）。O1 上不可用：影子模式只加载内置 tiann LKM，skip-KSU 回退则完全不加载 LKM |
-| 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova）→ rootd；O1 已分析内核上改为加载内置 tiann KernelSU LKM + `o3ksu_shadow` 影子 syscall 表（v3.3.7.2 起，v4.0.0.0 仍保持，实验性），失败或无垫片资产时回退 skip-KSU，root 仅由 `@o3p_rootd` 提供 |
+| O1 设备（新代） | 同三代号的 **OS4.0.5.0 / 4.0.6.0** OTA：内核 `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（42,940,928 B，`sha256 1a971c83…`，`selinux_state 0xffffffc082959630`）；2026-11-14 静态分析，2026-11-15 在 `jinghu` / OS4.0.5.0 上 v3.3.7.2 影子模式**社区实测一次成功**（SELinux Enforcing、KernelSU 管理器 LKM 工作中；维护者未独立复验；v4.1.0 的 O1 默认传统模式行为未变、未再次真机验证，v4.1.0 新增的自适应模式与自定义 `.ko` 也未在 O1 真机验证；旧代影子模式与 `dijun` / `violin` 未测试）。v3.3.5 在这代 OTA 上会失败（强制旧 `selinux_state` 常量），v3.3.6 已改为按内核 release 选择两代常量 |
+| 自定义 LKM | 可选：任意 KernelSU 系列 .ko（基础兼容性检查；未通过可退回自适应内置模块；选择会保存并在下次启动恢复，长按该行可清除）。v4.1.0 起 O1 精确内核影子模式也支持自定义 `.ko`：经 `O1LkmValidator` 校验（ELF64/AArch64/ET_REL、`.modinfo name=kernelsu`、5 个必需符号、必需 `CALL26` 调用点、`ksu_install_fd` 魔数、vermagic 同系列），结果分为通过/警告/不通过，不通过仍可强制尝试；O1 宽松模式（无影子表）仍不加载 LKM。该路径尚未经 O1 真机验证 |
+| 链路 | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → 对应 KernelSU LKM（KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova）→ rootd；O1 已分析内核上改为加载 KernelSU 系列 LKM（v4.1.0 默认仍 tiann，可选自适应 fork 或自定义 `.ko`）+ `o3ksu_shadow` 影子 syscall 表（v3.3.7.2 起，v4.1.0 默认传统模式仍保持，实验性）；v4.0.1 起提权后、KSU 之前还会加载 status companion（`o3selhide.ko`；v4.1.0 起含 `hide_self` + `filter_ksu`）；失败或无垫片资产时回退 skip-KSU，root 仅由 `@o3p_rootd` 提供 |
 | 持久化 | 无（仅当前 boot） |
-| 已验证设备 | 小米 Pad 9 Pro Max `yingtian`：HyperOS `OS4.0.16.0.XBMCNXM`（v3.0–v3.3.7.3 端到端验证）；`OS4.0.21`（内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`）上**维护者在 2026-11-16 实测** v3.3.7.4 reclaim v2 载荷：10 次冷启动 8/10 成功、2 次 `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；App 端到端第 1 次冷启动 SAFE_ABORT、第 2 次冷启动 6 s 内 KernelSU 加载且 SELinux Enforcing；v4.0.0.0 未做新的真机验证（载荷与 v3.3.7.4 相同） |
+| 已验证设备 | 小米 Pad 9 Pro Max `yingtian`：HyperOS `OS4.0.16.0.XBMCNXM`（v3.0–v3.3.7.3 端到端验证）；`OS4.0.21`（内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`）上**维护者在 2026-11-16 实测** v3.3.7.4 reclaim v2 载荷：10 次冷启动 8/10 成功、2 次 `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；App 端到端第 1 次冷启动 SAFE_ABORT、第 2 次冷启动 6 s 内 KernelSU 加载且 SELinux Enforcing；v4.0.0.0 未做新的真机验证（载荷与 v3.3.7.4 相同）。**v4.1.0 维护者实测**（OS4.0.21）：春秋 Native check-Eros 检测项 8 → 6，“设备取得ROOT权限/异常模块”与“检测 SELinux Policy 时发现可疑问题”两项消失，`o3selhide` 不出现在 `/proc/modules` 与 `/sys/module`，剩余 6 项与本项目无关；未做新的 payload 冷启动测试，成功率沿用历史数据 |
 | 第二设备 | `lhasa`（Xiaomi 18 Fold，`OS4.0.26.0.XPNCNXM`）：其 boot 内核与 yingtian **逐位相同**（`sha256 cde87cd7…`），因此门禁通过、静态偏移全部适用；未实机测试（口径不变） |
 
-### v4.0.0.0 静态兼容性结论
+### v4.1.0 兼容性结论
 
-v4.0.0.0 的 App 门禁与 v3.3.7.4 完全一致、载荷字节相同，因此**支持矩阵与风险面不变**，v4 是“身份/打包”版本。逐设备：
+v4.1.0 的 App 门禁、内核 profile 与载荷提权路径都与 v4.0.1 相同（载荷只是在提权后追加 companion 加载与 `--stat` 探针），
+因此**支持矩阵与风险面不变**；v4.1.0 的新增面集中在 O1 影子模式的模块选择与 status companion v4。逐设备：
 
-- **yingtian**（Xiaomi Pad 9 Pro Max，O3）：门禁要求内核精确 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`；OS4.0.16 / 4.0.19 / 4.0.21 都是同一内核 blob（`sha256 cde87cd7…`），三者都支持；维护者在 4.0.21 实测。
-- **lhasa**（Xiaomi 18 Fold，OS4.0.26.0）：同一内核 blob（`sha256 cde87cd7…`）且版本串相同 → 门禁通过、静态偏移全部适用；**未真机验证**（口径不变）。
-- **O1**（`dijun` / `jinghu` / `violin`）：只有两个已分析内核（legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` 与 current `6.18.21-android17-5-g284297031c53-abogki553682993-4k`）启用影子模式，需要 tiann 管理器，行为与 v3.3.7.3 / v3.3.7.4 相同；`jinghu` / OS4.0.5.0 有 1 次社区实测（2026-11-15），维护者未独立复验。其他 `6.18.21-android17…-4k` 内核在 O1 代号上进入 rootd-only“宽松”档（无 KernelSU、SELinux 可能仍 Permissive、偏移 best-effort）——这是**既有风险，不是 v4 回归**。
+- **yingtian**（Xiaomi Pad 9 Pro Max，O3）：门禁要求内核精确 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`；
+  OS4.0.16 / 4.0.19 / 4.0.21 都是同一内核 blob（`sha256 cde87cd7…`），三者都支持；维护者在 4.0.21 实测
+  （companion v4 的检测数据见上表“已验证设备”）。
+- **lhasa**（Xiaomi 18 Fold，OS4.0.26.0）：同一内核 blob（`sha256 cde87cd7…`）且版本串相同 → 门禁通过、静态偏移全部适用；
+  **未真机验证**（口径不变）。
+- **O1**（`dijun` / `jinghu` / `violin`）：两个已分析内核启用影子模式（legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`
+  与 current `6.18.21-android17-5-g284297031c53-abogki553682993-4k`）。v4.1.0 默认仍走**传统**模式（tiann LKM + 影子表），
+  行为与 v4.0.1 相同；自适应模式与自定义 `.ko` 是新增实验面，**尚未经 O1 真机验证**——`jinghu` / OS4.0.5.0 的 1 次社区实测
+  （2026-11-15）仍是 v3.3.7.2 传统模式，维护者未独立复验。其他 `6.18.21-android17…-4k` 内核在 O1 代号上进入 rootd-only
+  “宽松”档（无 KernelSU、SELinux 可能仍 Permissive、偏移 best-effort）——这是**既有风险，不是 v4.1.0 回归**。
 - 其他设备（如 OS3 / 6.6 内核）被固件门禁拒绝。
 
 ## 工作原理（简版）
@@ -75,7 +86,7 @@ v4.0.0.0 的 App 门禁与 v3.3.7.4 完全一致、载荷字节相同，因此**
    `policycap` 干净，所以 KSU 自己的 `setenforce(1)` 无害、设备停在 Enforcing。
    然后 `insmod` 并留下一个 `rootd` 守护进程（抽象 socket `@o3p_rootd`，
    peer-uid 0/2000）。上游 KernelSU、KernelSU-Next、SukiSU Ultra、SukiSU Nova
-   四种 LKM 都可加载（v3.3.7.3 起同时内置 Nova 与旧 Ultra；v4.0.0.0 保持四种，按管理器自动选择）。
+   四种 LKM 都可加载（v3.3.7.3 起同时内置 Nova 与旧 Ultra；v4.1.0 保持四种，按管理器自动选择；O1 影子模式下 v4.1.0 起还可选自适应 fork 或自定义 `.ko`）。
    旧行为：`O3P_CODEPATCH=1` 才会去改 `setenforce` 立即数。v3.1 起也可以在 App
    里自选 `.ko`（基础 ELF/.modinfo 兼容性检查；被拒绝或加载失败时自动退回内置 LKM）。v3.1.1 起选择会持久化到
    `files/custom-ko.ko` + `custom-ko.meta`，启动时恢复；失效文件会被丢弃，长按
@@ -87,7 +98,7 @@ v4.0.0.0 的 App 门禁与 v3.3.7.4 完全一致、载荷字节相同，因此**
    先跑过一次载荷）。正式版不包含控制台类。
 
    v3.3.7.4 起 App 显示名/启动器 label 为 **Oxygen Root**（包名仍是
-   `o3.st.root1`；v4.0.0.0 起图标与 UI 为液氧配色（近白霜色底 + 液氧渐变 O 环 + 亮青蓝下标 2）），
+   `o3.st.root1`；v4.0.0.0 起图标与 UI 为液氧配色：近白霜色底 + 液氧渐变 O 环 + 亮青蓝下标 2），
    设备信息行改为“友好机型名 · 代号 · Android 版本”，并附适配
    范围与内核行；LogBox 可切换 `日志: 全部 / 重要 / 关键`（只影响显示，复制/导出
    仍是完整日志），`导出日志` 经只读 ContentProvider 拉起系统分享面板。
@@ -108,6 +119,17 @@ v4.0.0.0 的 App 门禁与 v3.3.7.4 完全一致、载荷字节相同，因此**
    handler；真实 `sys_call_table` 不被写入。垫片失败时载荷卸载该 LKM 并回退
    skip-KSU，不会把设备留在 `-ENOSYS` 状态。
 
+   v4.1.0 起，O1 影子模式分为两种**内核模块模式**：**传统**（默认，固定用 tiann KernelSU LKM + 影子表，行为与
+   v4.0.1 相同）与**自适应**（实验性，按已安装的管理器自动选择 tiann / KernelSU-Next / SukiSU Ultra / SukiSU Nova 的
+   LKM；切换前弹出警告并勾选确认，选择持久化）。O1 影子模式也接受用户自选的 `.ko`：`O1LkmValidator` 按 ELF 头
+   （ELF64/AArch64/`ET_REL`）、`.modinfo name=kernelsu`、5 个必需符号、到 `setenforce` /
+   `tracepoint_probe_register_prio` 的 `CALL26`、`ksu_install_fd` 魔数 `0x6fbb3035` 与 vermagic 系列给出
+   **通过 / 警告 / 不通过**，不通过时仍可“仍然尝试”（运行时失败会回滚）。另自 v4.0.1 起，载荷在提权后、KSU 之前把
+   APK assets 里的 status companion（`o3selhide.ko`）经 stdin 推到 `/data/local/tmp` 并 `finit_module` 加载；
+   v4.1.0 的 companion v4 会从 `/proc/modules` 与 `/sys/module` 隐藏自身（`hide_self`），并 kprobe 重定向
+   SELinux `context` / `access` 写入，对 app uid≥10000 且 buffer 含 `ksu` 的写入返回 `EINVAL`（`filter_ksu`）。
+   它必须在 KernelSU 之前加载，在官方 KernelSU LKM 下也生效。
+
 偏移、写原语、KernelSU 补丁与移植指南见
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)（中文版
 [`docs/ARCHITECTURE.zh-CN.md`](docs/ARCHITECTURE.zh-CN.md)）。
@@ -117,16 +139,16 @@ v4.0.0.0 的 App 门禁与 v3.3.7.4 完全一致、载荷字节相同，因此**
 1. 设备上：开启开发者选项 → 无线调试（或 ADB）。安装 **Shizuku** / ShizukuX，
    并以 **shell 模式** 启动：`shizuku_plus_server` 必须是 `uid=2000`、
    `u:r:shell:s0`。
-2. 安装 `release/o3root2-v4.0.0.0.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
+2. 安装 `release/o3root2-v4.1.0.apk`（主机型；MIUI 可能需要允许“USB 安装”）。
 3. 打开 **Oxygen Root**，授予 Shizuku 权限，点 **Continue to UID 0**。日志会显示
    `★ UIDNOW uid=0`、`★ KSU_MODULE LIVE`，随后 KernelSU 管理器自动打开
    （O1 已分析内核上还会出现 `KSU_TP_NOP`、`O3SHADOW_PREP`、`O3SHADOW_SYM`、
    `O3SHADOW_LOAD rc=0`，见下文；回退路径不加载 KernelSU）。
 
 O1 设备（`dijun` / `jinghu` / `violin`）测试：直接用正式版
-[`release/o3root2-v4.0.0.0.apk`](release/o3root2-v4.0.0.0.apk)，并按
+[`release/o3root2-v4.1.0.apk`](release/o3root2-v4.1.0.apk)，并按
 [docs/TESTING_O1.zh-CN.md](docs/TESTING_O1.zh-CN.md) 操作。O1 有两代内核，
-v4.0.0.0 都支持（O1 路径与 v3.3.7.2 相同）：
+v4.1.0 都支持（O1 默认路径与 v3.3.7.2 / v4.0.1 相同；v4.1.0 新增的内核模块模式与自定义 `.ko` 未在 O1 真机验证）：
 
 - **旧代 OS4.0.0.x**（`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
   `sha256 0d9917ca…`，`selinux_state 0xffffffc082958630`）：`jinghu` / OS4.0.0.16
@@ -164,7 +186,7 @@ O3SHADOW_LOAD rc=0 shim=1
 SELINUX_RESTORE rc=0 enforce=1
 ```
 
-可能的非成功结果（v3.3.7.4 起，v4.0.0.0 相同）：
+可能的非成功结果（v3.3.7.4 起，v4.1.0 相同）：
 
 ```text
 BAD_OFFSET_REPAIR off=0x7f2ba9c00000 k=0 -> pipe coverage
@@ -182,13 +204,19 @@ v3.3.7.3 一致。
 提供，终态 SELinux **Permissive**，用日志里的 `ROOTD_OUT` 或 `adb` 验证。
 
 **影子模式已有一次社区实测成功**：2026-11-15，`jinghu` / OS4.0.5.0，App
-v3.3.7.2（v3.3.7.4 与 v4.0.0.0 的 O1 代码均未变，未再次真机验证），SELinux 终态 Enforcing，KernelSU 管理器显示 LKM 工作中（证据见
+v3.3.7.2（v3.3.7.4 与 v4.1.0 的传统模式 O1 代码未变，未再次真机验证），SELinux 终态 Enforcing，KernelSU 管理器显示 LKM 工作中（证据见
 [`docs/evidence/o1-shadow-success-2026-11-15/`](docs/evidence/o1-shadow-success-2026-11-15/README.md)）。
 但这只是**一次**报告、维护者**未独立复验**：没有重启后复测、没有管理器授权 /
 `su` / 模块安装测试、也没有第二次冷启动；旧代 OS4.0.0.x 的影子模式和
 `dijun` / `violin` 仍未测试。旧代社区另一次实测只覆盖 skip-KSU
 rootd 路径。O1 测试版 v3.3.5-o1-test（含隐藏控制台，versionCode 26）与 staging
 构建 v3.3.6-o1-shadow-test（versionCode 27，未发布）都只是历史。
+
+v4.1.0 的 status companion v4 另由**维护者在 `yingtian` / OS4.0.21 实测**：春秋 Native check-Eros 检测项
+**8 → 6**，“设备取得ROOT权限/异常模块”与“检测 SELinux Policy 时发现可疑问题”两项消失，`o3selhide` 不出现在
+`/proc/modules` 与 `/sys/module`；剩余 6 项（USB 调试、mount_mask、Download/advanced、MT2、风险应用、
+`Found property=persist.logd.size 非空`）与本项目无关，最后一项是用户手动在开发者选项开启的属性。该结果只覆盖
+companion 的 status 隐藏/过滤效果，不是 O1 模式的真机验证。
 
 没装管理器？按钮会变成 **安装 KernelSU 管理器**，点击后安装内置 APK（按系统
 提示确认即可）。只有 O1 影子模式需要它；skip-KSU 回退路径不加载 KernelSU，
@@ -225,7 +253,7 @@ bash app/build.sh                                # -> app/build/o3root2.apk
 - **仅当前 boot**：重启会移除 root 与 KernelSU。持久化需要改
   `boot`/`init_boot`（被锁定的 bootloader 挡住），不在范围内。
 - **概率性 / 成功率**：UAF 竞态需要 1–6 次尝试（偶尔更多），App 会自动重试；
-  重启通常有帮助。v4.0.0.0 的载荷与 v3.3.7.4 相同，成功率数据沿用该版本：reclaim v2
+  重启通常有帮助。v4.1.0 的载荷与 v4.0.1 相同（提权路径与 v3.3.7.4 相同），成功率数据沿用历史版本：reclaim v2
   在 `yingtian` / OS4.0.21 上 10 次冷启动 **8/10 成功**（维护者实测；attempts 平均
   1.9、成功轮 2.12、最慢整轮 81 s 含 55 s 启动等待），**未达 ≥90% 目标**；2 次失败
   均为 `SAFE_ABORT reason=NO_RECLAIM`。该配置已按 SLUB 分析冻结：剩余 `NO_RECLAIM`
@@ -237,13 +265,17 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   被 reparent 给 init，init 的 `wait4` 仍可能命中损坏的 timer 树而 panic
   （2026-11-16 22:22 的 `PID 1 Comm: init`、`rb_next` panic 即此类）。中止后请
   按 App 提示重启；`O3P_LEGACY_REAP=1` 只为调试，**不要**在生产路径使用。
+- **status companion 的边界**：v4.1.0 的 `o3selhide.ko` 只是 **status 层面**的隐藏与写入过滤，不是通用 SELinux 隐藏：
+  `filter_ksu` 只拦截 buffer 含 `ksu`（大小写不敏感）的 `context` / `access` 写入，且只对 app uid≥10000 生效；
+  `hide_self` 只把自身从 `/proc/modules` 与 `/sys/module` 摘掉（链表 / kobject 已被改写），**不要依赖它可安全卸载**，
+  随重启恢复。它在官方 KernelSU LKM 下也生效的前提是**在 KSU 之前加载**；companion 不改变终态 SELinux（仍由载荷恢复 Enforcing）。
 - **SELinux 姿态**：v3 终态是 **Enforcing**，`selinux_state` 干净（`policycap`
   不变），MAC 保持开启。只有旧路径 `O3P_SELDIRTY=1` 会停在 Permissive（全系统
   MAC 关闭）；见安全说明。O1 **影子模式**下 SELinux 也回到 Enforcing（由载荷在
   垫片就绪后显式恢复，`SELINUX_RESTORE rc=0 enforce=1`）；skip-KSU 回退路径则按设计停
   **Permissive**：stage 0 清掉 `enforcing`，没有 KernelSU 去重新开启，
   `policycap` 不变，重启可干净恢复 Enforcing。
-- **O1 与 KernelSU**：v3.3.7.2 起（v4.0.0.0 仍保持）在两代已分析 O1 内核上通过**影子 syscall 表**加载
+- **O1 与 KernelSU**：v3.3.7.2 起（v4.1.0 默认传统模式仍保持）在两代已分析 O1 内核上通过**影子 syscall 表**加载
   内置 tiann KernelSU LKM（实验性；2026-11-15 在 `jinghu` / OS4.0.5.0 上**社区
   实测一次成功**，维护者未独立复验）；其他 O1
   构建、垫片资产缺失或安装失败时会回退旧的 skip-KSU 路径——该路径不加载 LKM
@@ -253,7 +285,8 @@ bash app/build.sh                                # -> app/build/o3root2.apk
   复验，且只验证了 skip-KSU rootd 路径），新代（4.0.5.0 / 4.0.6.0）影子模式
   2026-11-15 有一次社区实测成功（维护者未独立复验；无重启后复测、无管理器
   授权/`su`/模块安装测试、无第二次冷启动）。v3.3.5 及更早版本在新代 OTA 上会因旧
-  `selinux_state` 常量而失败，请用 v4.0.0.0。
+  `selinux_state` 常量而失败，请用 v4.1.0。v4.1.0 新增的自适应模式与自定义 `.ko`
+  尚未经 O1 真机验证，默认仍为传统模式（行为与 v4.0.1 相同）。
 - **旧 policycap 副作用**：仅 `O3P_SELDIRTY=1` 时存在。该路径仍写旧的脏值，任何
   `setenforce 1` 都会让 Wi-Fi TX 卡住，直到 `setenforce 0` 或重启；v3 默认不碰
   `policycap`、也不再带恢复 UI（v1.8–v2.1 有守护与一键恢复）。
@@ -262,7 +295,7 @@ bash app/build.sh                                # -> app/build/o3root2.apk
 - **SukiSU 管理器与 LKM 的 UAPI 兼容**：SukiSU 在 v3.0.0 更名为 SukiSU-Nova，
   管理器包名从 `com.sukisu.ultra` 改为 `com.sukisu.nova`，内核 UAPI 升到 6；
   因此**新 Nova 管理器与旧 Ultra LKM 互不兼容**（反之亦然），必须配对使用。
-  v4.0.0.0 仍同时内置 Nova LKM（tag 4）与旧 Ultra LKM（tag 3，冻结保留），按已装
+  v4.1.0 仍同时内置 Nova LKM（tag 4）与旧 Ultra LKM（tag 3，冻结保留），按已装
   管理器自动选择，两者同时安装时优先 Nova（可用 `O3P_KSU_FORK=sukisu` 强制旧
   Ultra、`sukisu-nova` / `nova` 强制 Nova）。Nova LKM 只做了静态兼容性检查
   （259 个未定义符号在三个 6.18.21 内核符号表中均存在、`missing=0`；vermagic
@@ -283,16 +316,18 @@ bash app/build.sh                                # -> app/build/o3root2.apk
 `docs/evidence/` 里有设备截图：v3 App 成功日志（`v3_app_log.png`）、Enforcing
 下的 KernelSU 管理器（`v3_ksu.png`）；O1 影子模式首次成功证据在
 [`docs/evidence/o1-shadow-success-2026-11-15/`](docs/evidence/o1-shadow-success-2026-11-15/README.md)
-（App LogBox + KernelSU 管理器截图，`jinghu` / OS4.0.5.0，2026-11-15）；旧的
+（App LogBox + KernelSU 管理器截图，`jinghu` / OS4.0.5.0，2026-11-15）。v4.1.0 的 companion v4 由
+**维护者在 `yingtian` / OS4.0.21 实测**（春秋 Native check-Eros 8 → 6，`o3selhide` 不在 `/proc/modules` 与
+`/sys/module`，剩余 6 项与本项目无关）；该结果只覆盖 companion 的 status 隐藏/过滤。旧的
 v1.8 守护/恢复截图（`v18risk.png`、
 `v18rec.png`）保留作为历史。详细日志与完整记录在
 [`docs/APP_O3_ROOT.md`](docs/APP_O3_ROOT.md)。
 
 v3.3.7.4 的 reclaim v2 冷启动统计（10 次）与 App 端到端记录由维护者在 `yingtian` /
-OS4.0.21 上实测；v4.0.0.0 载荷与 v3.3.7.4 完全相同，沿用同一数据集。完整数据见
+OS4.0.21 上实测；v4.0.1 / v4.1.0 的载荷沿用 reclaim v2 路径与同一数据集（v4.0.1 维护者实测 10 次 8/10）。完整数据见
 [`docs/research/SUCCESS-RATE.md`](docs/research/SUCCESS-RATE.md)（研究数据，已按 SLUB
 分析冻结）；设备侧记录见 [`docs/APP_O3_ROOT.md`](docs/APP_O3_ROOT.md) 末尾 v3.3.7.4 段
-与 v4.0.0.0 段。
+与 v4.0.0.0 / v4.0.1 / v4.1.0 段。
 
 ## 文档
 
@@ -307,6 +342,7 @@ OS4.0.21 上实测；v4.0.0.0 载荷与 v3.3.7.4 完全相同，沿用同一数�
 | `docs/SECURITY.zh-CN.md` | 安全说明（中文版） |
 | `docs/BUILD.md` | 构建 + 安装 + 验证 |
 | `docs/BUILD.zh-CN.md` | 构建说明（中文版） |
+| `docs/TESTING_O1.zh-CN.md` | O1 测试指引（中文，含内核模块模式与自定义 `.ko`） |
 | `docs/APP_O3_ROOT.md` | 完整开发日志 / 验证报告（中文） |
 | `docs/research/SUCCESS-RATE.md` | reclaim v2 冷启动成功率数据集与测试记录（英文，随测试更新） |
 | `docs/V3-DESIGN.md` | v3 设计分析；单次回收方案为何被放弃 |

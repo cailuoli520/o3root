@@ -10,6 +10,15 @@
 - 实测：yingtian / OS4.0.21 10 次冷启动 8 次成功、0 次 panic；成功率冻结在 8/10。
 - 适配：yingtian / lhasa（未真机）；O1：jinghu / dijun / violin（影子模式仅两代已分析内核）。
 
+## v4.1.0 — 2026-11-17
+
+- **O1 传统 / 自适应模式**：精确内核影子模式新增“内核模块模式”选择——传统（默认，tiann + 影子表）/ 自适应（实验性，按已安装管理器自动选择 tiann / KernelSU-Next / SukiSU Ultra / SukiSU Nova，需警告 + 勾选确认，选择持久化）。
+- **O1 自定义 LKM**：影子模式支持自定义 KernelSU `.ko`，App 内新增 `O1LkmValidator`（ELF64/AArch64/ET_REL、name=kernelsu、5 个必需符号、CALL26 可中和点、`ksu_install_fd` 魔数、vermagic 系列），分通过/警告/不通过并展示报告；O1 分支不再硬编码 tiann。
+- **SELinux 隐藏 companion v4**：`hide_self` 从 `/proc/modules` 与 `/sys/module` 隐藏自身；`filter_ksu` 对 app uid>=10000 且写入内容含 `ksu` 的 `/sys/fs/selinux/context`、`access` 交易返回 `EINVAL`；在官方 KernelSU LKM 下同样生效（必须在 KSU 之前加载）。
+- **实测（维护者 / yingtian / OS4.0.21）**：春秋 Native check-Eros 检测项 8 → 6，“设备取得ROOT权限/异常模块”和“检测 SELinux Policy 时发现可疑问题”消失；`o3selhide` 不再出现在 `/proc/modules` 与 `/sys/module`；剩余 6 项与本项目无关。
+- **已知限制**：O1 自适应模式与 O1 自定义 ko 尚未经 O1 真机验证（默认仍是传统模式）；context/access 过滤仅针对含 `ksu` 的写入且仅 app uid>=10000；status 隐藏仍限 status 层面；`SAFE_ABORT` 仍非绝对安全（持有僵尸的载荷被强杀仍可能 panic）。
+- **APK**：14,456,469 B sha256 `b21f0fa902190950fd2ce4a3d813833f71fe23678b75b786b03813c8f976f409`；内嵌 libo3p.so `4af538d9…`、o3selhide.ko `e0413879…`、o3ksu_shadow.ko `1acab527…`。
+
 ## v4.0.0.0 — 2026-11-17（Oxygen Root 正式版）
 
 - **更名**：O3 Root → **Oxygen Root**；`versionName 4.0.0.0` / `versionCode 40000`，包名仍为 `o3.st.root1`，可直接覆盖升级。

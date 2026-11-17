@@ -13,7 +13,7 @@
 | `check_hash.py <ota.zip>` | 研究用：确认 operation 的 `data_sha256` 覆盖的是存储（压缩后）块还是解压后数据 |
 | `hash_payload.py <ota.zip> [expected_b64]` | 用 `payload_properties.txt` 的 `FILE_HASH` 校验 `payload.bin` 的 SHA-256 |
 | `neighbor_lookup.py <symbol> [--delta N] [--require NAME] [--strict]` | 打印 vmlinux ELF 中 `symbol+N` 附近的符号并说明证据等级：符号有 `st_size` 时做真正的区间包含校验（`st_value <= target < st_value+size`），无 `st_size` 时退化为最近符号并警告（`--strict` 拒绝该回退）。`--require` 校验预期属主；`name source` 行说明名字来自 `.symtab` 原样（非 BTF 合成）。用于 `selinux_state - 7` 写的移植核对。需要 `pyelftools`（设 `PYELFTOOLS`） |
-| `check_lkm_updates.py` | 用 SHA-256 比较 `payload/lkm/*.ko` 与各项目最新 GitHub release 的 `android17-6.18` aarch64 资产（含 v3.3.7.3 新增、v4.0.0.0 仍保持的 SukiSU-Nova；旧 SukiSU-Ultra 有意冻结、不检查更新）；加 `--fail-on-update` 时发现更新返回非 0 |
+| `check_lkm_updates.py` | 用 SHA-256 比较 `payload/lkm/*.ko` 与各项目最新 GitHub release 的 `android17-6.18` aarch64 资产（含 v3.3.7.3 新增、v4.1.0 仍保持的 SukiSU-Nova；旧 SukiSU-Ultra 有意冻结、不检查更新）；加 `--fail-on-update` 时发现更新返回非 0 |
 | `kernel_cfg_btf.py <kernel>` | 打印内嵌内核配置（`IKCONFIG`）、BTF 布局（`task_struct`、`cred`、`k_itimer`、`selinux_state` 等），并反汇编探针点（`begin_new_exec`、`timerqueue_del`、`rb_erase`、`selinux_inode_permission`）。需要 `pyelftools` + `capstone`（设 `PYELFTOOLS`） |
 
 ## 获取内核
@@ -35,5 +35,8 @@ python3 tools/unpack_boot.py out/boot.img          # -> out/kernel
   偏移；换内核时需要调整。
 - OTA 本体（小米专有）**不**包含在本仓库中；仓库只包含 `docs/` 里的哈希与派生
   分析。
-- v4.0.0.0 是身份/打包版本（液氧配色新图标与 UI + 主版本号），未改动 `tools/` 下的脚本与
-  载荷容器布局；载荷与 v3.3.7.4 逐字节相同。
+- v4.1.0 在 v4.0.1 的发布线上增加 O1 内核模块模式（传统/自适应）、O1 自定义
+  `.ko` 校验与 status companion v4；`tools/` 下的脚本本次仍未改动，发布 APK 与
+  哈希见 `README.zh-CN.md` 与 `release/SHA256SUMS.txt`。
+- v4.0.0.0 是历史身份/打包版本（液氧配色新图标与 UI + 主版本号），未改动
+  `tools/` 下的脚本与载荷容器布局；其载荷与 v3.3.7.4 逐字节相同。

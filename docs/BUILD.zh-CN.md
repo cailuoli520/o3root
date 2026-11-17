@@ -63,16 +63,20 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 
 ```bash
 bash payload/build-payload.sh
-# build/o3p.bin      94,112 B（载荷；sha256 fb296b0c…）
-# build/libo3p.so    载荷 + 四个 LKM（blob v2 trailer，2,132,836 B）
+# build/o3p.bin      95,560 B（载荷；sha256 d565ac11…）
+# build/libo3p.so    载荷 + 四个 LKM（blob v2 trailer，2,134,284 B）
+#                    （companion o3selhide.ko 不在此容器内，见 §3.6）
 ```
 
 `build-payload.sh` 只需要 `NDK_CC`。KernelSU LKM 位于
 `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko`；默认输出与
-`release/o3root2-v4.0.0.0.apk` 里的参考构建一致（`libo3p.so` 2,132,836 B，
-`sha256 9f174f12…`；`o3p.bin` 94,112 B，`sha256 fb296b0c…`）；v4.0.0.0 的
-载荷与 v3.3.7.4 逐字节相同。v3.3.7.4 的 payload 变化是普通路径的 reclaim v2
-（多轮回收 + pipe 引擎 + `SAFE_ABORT`）；
+`release/o3root2-v4.1.0.apk` 里的参考构建一致（`libo3p.so` 2,134,284 B，
+`sha256 4af538d9…`；`o3p.bin` 95,560 B，`sha256 d565ac11…`）。自 v4.0.1 起
+载荷外层增加 companion 暂存（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`）与 O1
+fork 选择（不再硬编码 tiann），但**不包含** companion 模块本身——`o3selhide.ko`
+作为 APK 资产单独打包（见 §3.6）。v4.0.0.0 与 v3.3.7.4 的载荷逐字节相同
+（2,132,836 B / 94,112 B，属历史值）。v3.3.7.4 的 payload 变化是普通路径的
+reclaim v2（多轮回收 + pipe 引擎 + `SAFE_ABORT`）；
 v3.3.7.3 的 `libo3p.so` 2,128,828 B / `sha256 ef581602…`、`o3p.bin` 90,104 B，
 v3.3.7.2 的 `libo3p.so` 1,508,628 B / `sha256 7dbef710…`、`o3p.bin` 89,912 B，
 v3.3.6 的 1,496,860 B / `sha256 36a56153…` / 78,144 B，以及 v3.3.5 的 1,496,668 B /
@@ -106,6 +110,27 @@ make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \\
 skip-KSU rootd 路径。垫片是 GPL-2.0 原创代码，配置结构 magic `0x4f335348`
 （"O3SH"，version 3，469 项 `sys_call_table`），由载荷在运行时回填符号地址。
 
+## 3.6 status companion（`o3selhide.ko`）
+
+v4.0.1 起发布 APK 还带一个 GPL-2.0 的 status companion；v4.1.0 的 v4 版本增加
+`hide_self` 与 `filter_ksu`。仓库提交的参考产物是
+`payload/companion/o3selhide.ko`（222,256 B，`sha256 e0413879…`），可以用同一个
+DDK 内核树重建：
+
+```bash
+make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/companion" \
+     ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang modules
+# -> payload/companion/o3selhide.ko（222,256 B，sha256 e0413879…）
+```
+
+`app/build.sh` 默认要求该文件存在（也可用 `COMPANION_KO=...` 指定），并把它复制到
+`build/assets/o3selhide.ko`；App 运行时读出该资产、经 stdin 推到设备
+`/data/local/tmp/o3selhide.ko`（chmod 644），载荷在取得 root 后、加载 KernelSU
+**之前**用 `finit_module` 加载（默认参数 `hide_self=1 filter_ksu=1
+min_uid=10000`）。它**不在** `libo3p.so` 容器里，也不参与提权；改动其源码后必须
+重新提交 `.ko`，否则 APK 资产与 `payload/companion/` 会不一致。v4.0.1 的
+status-only 版是 211,440 B（历史值）。
+
 你也可以直接在设备上（root/shell）运行载荷：
 
 ```sh
@@ -116,7 +141,7 @@ adb shell 'chmod 755 /data/local/tmp/o3p.bin && /data/local/tmp/o3p.bin 10000 14
 参数：`NFILL g_pairs g_delay g_mode g_att g_reps g_churn g_chwait`（上面的默认值
 即已验证配置；`g_att` 是 UAF 尝试次数）。
 
-v3.3.7.4 起（v4.0.0.0 沿用）页回收默认按多轮执行：`O3P_ROUNDS`（默认 32 轮）、`O3P_ROUNDMS`
+v3.3.7.4 起（v4.1.0 沿用）页回收默认按多轮执行：`O3P_ROUNDS`（默认 32 轮）、`O3P_ROUNDMS`
 （默认 80 ms 轮间等待）、`O3P_CHURN_ROUND`（默认 1500 次 churn/轮）；pipe 引擎
 用 `O3P_RECLAIM=1` 与 `O3P_PIPES=1024`（每 pipe 每轮 2 页）启用，伪造节点落在
 skb 窗口外时打印 `BAD_OFFSET_REPAIR … -> pipe coverage` 并自动切换。仍无法确认
@@ -130,10 +155,12 @@ bash app/build.sh
 # build/o3root2.apk
 ```
 
-它会编译 Java 源码、dex、链接资源（含 `assets/ksu-manager.apk` 与
-`assets/o3ksu_shadow.ko`）、把 payload 打成 `lib/arm64-v8a/libo3p.so`，再做
-zipalign 与签名。`SHADOW=1`（默认）要求影子垫片存在并打进 APK；`SHADOW=0`
-用于构建不带垫片、只能走 O1 rootd 回退的变体（见 §3.5）。
+它会编译 Java 源码、dex、链接资源（含 `assets/ksu-manager.apk`、
+`assets/o3ksu_shadow.ko` 与 `assets/o3selhide.ko`）、把 payload 打成
+`lib/arm64-v8a/libo3p.so`，再做 zipalign 与签名。`SHADOW=1`（默认）要求影子垫片
+存在并打进 APK；`app/build.sh` 默认还要求 companion `o3selhide.ko` 存在并打进
+`assets/`（`COMPANION_KO=...` 可覆盖）。`SHADOW=0` 用于构建不带垫片、只能走 O1
+rootd 回退的变体（见 §3.5）；companion 资产没有关闭开关。
 
 还没有 keystore 时：
 
@@ -158,17 +185,23 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    O1 上视路径而定：两代已分析内核走 **影子模式**，打印
    `KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
    `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0`，随后自动打开管理器，SELinux
-   **Enforcing**；宽松内核 / 垫片失败 / 非 tiann 管理器则回退到 skip-KSU 路径，
+   **Enforcing**；加载 KernelSU 之前还有 companion 行
+   `COMPANION load rc=0 errno=0 param=min_uid=10000`。宽松内核 / 垫片失败 /
+   传统模式下非 tiann 管理器则回退到 skip-KSU 路径，
    成功标志是 `★ UIDNOW uid=0` 加上 `@o3p_rootd` 行，SELinux **Permissive**、
-   无管理器。v4.0.0.0 的载荷与 v3.3.7.4 相同，继续沿用 v3.3.6 的两代 `selinux_state` 常量
-   选择（旧代 OS4.0.0.x 与新代 OS4.0.5.0 / 4.0.6.0，按内核 release 字符串选择）；
-   **新代 OTA 上 v3.3.5 及更早版本会失败**，v3.3.6 修好常量但没有影子模式——
-   要在 O1 上用 KernelSU 请用 v3.3.7.2 起（当前 v4.0.0.0，载荷与 v3.3.7.4
-   逐字节相同）。详见 `docs/TESTING_O1.zh-CN.md`。
+   无管理器。v4.1.0 的 O1 流程与 v4.0.1 相同（默认传统模式），继续沿用 v3.3.6 的
+   两代 `selinux_state` 常量选择（旧代 OS4.0.0.x 与新代 OS4.0.5.0 / 4.0.6.0，
+   按内核 release 字符串选择），并在 v4.1.0 新增 O1 内核模块模式（传统/自适应）与
+   经 `O1LkmValidator` 的自定义 `.ko`。**新代 OTA 上 v3.3.5 及更早版本会失败**，
+   v3.3.6 修好常量但没有影子模式——要在 O1 上用 KernelSU 请用 v3.3.7.2 起
+   （当前 v4.1.0）。详见 `docs/TESTING_O1.zh-CN.md`。
 5. 如果没装内置 KernelSU 管理器，按钮会变成 **安装 KernelSU 管理器**，点击安装
-   内置 APK（需要确认系统安装器提示）。O1 影子模式只支持 tiann 分支管理器；
-   检测到 KernelSU-Next 或 SukiSU（Ultra / Nova）时会提示并阻止影子模式。
-   v4.0.0.0 的普通（非 O1）路径仍把内置 LKM 集合保持为四种（与 v3.3.7.4 相同）：KernelSU /
+   内置 APK（需要确认系统安装器提示）。O1 影子模式在 v4.1.0 默认走**传统**模式：
+   只支持 tiann 分支管理器，检测到 KernelSU-Next 或 SukiSU（Ultra / Nova）时会
+   提示并阻止影子模式；切到**自适应**（实验性，需警告 + 勾选确认）后按已装管理器
+   选择 tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova。自定义 `.ko` 在影子
+   模式下需先通过 `O1LkmValidator`（通过 / 警告 / 不通过，不通过可“仍然尝试”）。
+   v4.1.0 的普通（非 O1）路径仍把内置 LKM 集合保持为四种（与 v3.3.7.4 相同）：KernelSU /
    KernelSU-Next / 旧 SukiSU Ultra / 新 SukiSU Nova，按已装管理器选择——
    两个 SukiSU 管理器同时安装时优先 Nova，旧 Ultra LKM 与新 Nova 管理器
    互不兼容，必须配对。
@@ -180,10 +213,12 @@ adb shell 'grep kernelsu /proc/modules; getenforce; id'
 # kernelsu 192512 1 - Live 0x0000000000000000 (O)
 # Enforcing                 （v3；旧路径 O3P_SELDIRTY=1 会停在 Permissive）
 # uid=0(root) ... context=u:r:ksu:s0   （仅当 KSU 授权 shell root 后）
+adb shell 'grep o3selhide /proc/modules || echo absent'
+# absent                    （v4.1.0 companion 的 hide_self；/sys/module/o3selhide 也不应出现）
 ```
 
 App 的 LogBox 会显示载荷每个阶段；用 **导出日志**（v3.3.7.4 起拉起系统分享
-面板，v4.0.0.0 沿用；经只读 ContentProvider 分享文件）保存日志，文件仍在
+面板，v4.1.0 沿用；经只读 ContentProvider 分享文件）保存日志，文件仍在
 `Android/data/o3.st.root1/files/o3root-log-*.log`。
 
 ## 排错
@@ -191,34 +226,49 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志**（v3.3.7.4 起
 | 现象 | 处理 |
 |---|---|
 | `固件门禁未通过` | 内核/fingerprint 不匹配 —— 见 `docs/ARCHITECTURE.md` 的 kernel profile |
-| 新代 O1（OS4.0.5.0 / 4.0.6.0）上失败 | v3.3.5 及更早只带旧 `selinux_state` 常量，旧地址落在 `selinux_avc` 内 —— 换用 v4.0.0.0（或 v3.3.7.4；仅修常量用 v3.3.6），并确认日志里 `base=0xffffffc082959630`、`SELWRITE target=0x…959629` |
+| 新代 O1（OS4.0.5.0 / 4.0.6.0）上失败 | v3.3.5 及更早只带旧 `selinux_state` 常量，旧地址落在 `selinux_avc` 内 —— 换用 v4.1.0（或 v4.0.1 / v3.3.7.4；仅修常量用 v3.3.6），并确认日志里 `base=0xffffffc082959630`、`SELWRITE target=0x…959629` |
 | `O3SHADOW_ROLLBACK` | 垫片加载/上报失败，KernelSU 已被自动卸载；本次按 rootd 回退判定，看前面的 `O3SHADOW_PREP/SYM/LOAD` 与 `/data/local/tmp/o3shadow_report.txt` |
 | O1 两代精确内核上未启用影子模式 | 检查 APK 是否带 `assets/o3ksu_shadow.ko`（`SHADOW=0` 构建不带）；确认是 tiann 管理器、日志有 `固件门禁通过（O1 影子模式：…）` |
 | `KSU_TP_NOP … pattern_not_found` | 内置 tiann LKM 与预期构建不一致，影子模式不可用，会回退；核对 LKM/APK 产物 |
-| `SAFE_ABORT … reboot_required=1` | v3.3.7.4 起（v4.0.0.0 沿用）的保护行为：载荷安全中止并抱着僵尸等重启：按 App 提示重启设备后再试，重启前禁止重跑；重启期间可能有一次异常重启，属保护机制的预期表现 |
+| `SAFE_ABORT … reboot_required=1` | v3.3.7.4 起（v4.1.0 沿用）的保护行为：载荷安全中止并抱着僵尸等重启：按 App 提示重启设备后再试，重启前禁止重跑；重启期间可能有一次异常重启，属保护机制的预期表现 |
 | 反复 `VERDICT NO_RECLAIM` | 竞态是概率性的；再点 Continue（或重启），通常 1–6 次内成功 |
 | 加载 KernelSU 后断网 | SELinux 被切回 Enforcing 且 `policycap` 被污染 —— 点恢复按钮（`su -c setenforce 0`）或重启 |
 | Shizuku 变成 root 模式而非 shell | 在没有 `su` 的设备上以 adb/无线调试模式启动 Shizuku；root 模式会被链路拒绝 |
 | `INSTALL_FAILED_USER_RESTRICTED` | 允许 USB 安装，或用 root `pm install` |
 | `KSU_CODEPATCH … -2` | 没找到 `setenforce` 重定位（唯一扫描也失败）—— 核对 LKM/构建 |
+| `O1 自定义模块验证: 不通过` | `O1LkmValidator` 拒绝该 `.ko`（ELF/modinfo/符号/`CALL26`/魔数/vermagic 之一不满足）；换模块，或仅在你明确知道风险时点“仍然尝试” |
+| `COMPANION load rc≠0` | companion 未加载成功（资产缺失/资产与 `payload/companion` 不一致/加载顺序在 KSU 之后）；重装 APK 或确认 `assets/o3selhide.ko` 存在 |
+| O1 自适应模式下管理器/模块不匹配 | 自适应只是按已装管理器选 fork，所选 fork 未必满足影子表契约，日志会走 `O3SHADOW_ROLLBACK` 回退；切回传统模式或改用配对的管理器 |
 
 ## 可复现性
 
-参考构建（v4.0.0.0，`release/o3root2-v4.0.0.0.apk`）：
+参考构建（v4.1.0，`release/o3root2-v4.1.0.apk`）：
 
-- APK `14,341,716` 字节
-- `sha256 0068c417d69ca3cd752f1619b6ef185844501c00a28065bf782cc62d3a2bc939`
-- versionCode 40000 / versionName `4.0.0.0`（2026-11-17；显示名 **Oxygen Root**，
-  包名仍 `o3.st.root1`，可覆盖升级；新图标与 UI：液氧配色（近白霜色圆角底 `#FAFEFF` 纯色 +
-  液氧渐变 O 环 `#CFEFFF → #7CC8F0` + 亮青蓝下标 2 `#2AA8E8`，含纯白单色层））
-- payload 与 v3.3.7.4 **逐字节相同**：`libo3p.so` `2,132,836` 字节（四种 LKM +
-  O1 影子表加载器 + reclaim v2），
-  `sha256 9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；
-  容器内 `o3p.bin` 94,112 字节，`sha256
-  fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1`
+- APK `14,456,469` 字节
+- `sha256 b21f0fa902190950fd2ce4a3d813833f71fe23678b75b786b03813c8f976f409`
+- versionCode 40100 / versionName `4.1.0`（2026-11-17；显示名 **Oxygen Root**，
+  包名仍 `o3.st.root1`，可覆盖升级；图标与 UI 与 v4.0.0.0 相同）
+- payload：`libo3p.so` `2,134,284` 字节（四种 LKM + O1 影子表加载器 + reclaim v2 +
+  companion 暂存 / fork 选择），
+  `sha256 4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`；
+  容器内 `o3p.bin` 95,560 字节，`sha256
+  d565ac118d9cd7094acb35dd1e6eb7deda3114e78cda191b726314922b5fe328`
 - APK 资产 `assets/o3ksu_shadow.ko` `19,288` 字节，
   `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`
   （未变）
+- APK 资产 `assets/o3selhide.ko`（companion v4）`222,256` 字节，
+  `sha256 e0413879dc4b8e385cb35f9cc691fbd3ee22bf8ab997336fca1de197e38c8561`
+
+上一正式版 v4.0.1（`release/o3root2-v4.0.1.apk`，`14,444,181` B，`sha256
+fc1295996f0219096e90eadeb57f44d3bc81b4e3e4a1dca16e5e74d11244cc1e`，versionCode
+40001；首次把 status-only companion 打包进 APK）已由 v4.1.0 取代；它的 payload
+与 v4.1.0 相同（2,134,284 B / `4af538d9…`、95,560 B / `d565ac11…`），companion
+是 status-only 版 `211,440` B（`sha256 3dcbe41b…`）。
+
+上一正式版 v4.0.0.0（`release/o3root2-v4.0.0.0.apk`，`14,341,716` B，`sha256
+0068c417…`，versionCode 40000；图标/UI 与身份版本发布）的载荷与 v3.3.7.4 逐字节
+相同（`libo3p.so` 2,132,836 B / `sha256 9f174f12…`、`o3p.bin` 94,112 B /
+`sha256 fb296b0c…`）。
 
 上一正式版 v3.3.7.4（`release/o3root2-v3.3.7.4.apk`，`14,415,444` B，`sha256
 6d36561d3c271838315a4019d7feaf6cb2383791215327a4331c40b0b68e31d0`，versionCode 33；
@@ -248,7 +298,7 @@ versionCode 25）payload 为 `libo3p.so` 1,496,668 B / `sha256 fef5e065…`，
 OTA 上会失败**。上一 O1 测试构建（`v3.3.4-o1-test`，`sha256 1a298929…`）留在
 历史里。未发布的 O1 影子表 staging 包 `3.3.6-o1-shadow-test`（versionCode 27，
 tag `o1-shadow-table-test2`）的实现已并入 v3.3.7.2（v3.3.7.4 保持），但该包本身不是发布件。
-v3.3.6、v3.3.7.2、v3.3.7.3、v3.3.7.4 与 v4.0.0.0 都没有公开发布的控制台测试构建。
+v3.3.6、v3.3.7.2、v3.3.7.3、v3.3.7.4、v4.0.0.0、v4.0.1 与 v4.1.0 都没有公开发布的控制台测试构建。
 
 上面的 APK 哈希是提交进仓库产物的指纹。`app/build.sh` 每次会重新打包（新时间戳）
 并重新签名，所以用相同源码重建会得到不同的 APK 哈希，但 dex、资源与 `libo3p.so`
@@ -260,15 +310,16 @@ v3.1/v3.1.1 只新增 Java 源文件（`CustomKo`、`KoResult`、`KoChoice`、`K
 （版本 + 控制台开关）与 `ClickCopyLog`，并让 LogBox 可选中/复制。测试变体用
 `BETA=1` 构建（默认 versionCode 18、versionName `3.2.1-console`；最后一个公开的
 控制台测试构建是历史里的 `3.3.5-o1-test` / versionCode 26，v3.3.6、v3.3.7.2、v3.3.7.3、
-v3.3.7.4 与 v4.0.0.0 都没有公开发布的测试构建；生成 `build/gen/BuildInfo.java` 与带隐藏
+v3.3.7.4、v4.0.0.0、v4.0.1 与 v4.1.0 都没有公开发布的测试构建；生成 `build/gen/BuildInfo.java` 与带隐藏
 `ConsoleActivity` 的 `build/AndroidManifest.xml`）；正式版编译跟踪的
-`BuildInfo.java`（`CONSOLE=false`、`O1_SHADOW=true`、`4.0.0.0`）并排除
+`BuildInfo.java`（`CONSOLE=false`、`O1_SHADOW=true`、`4.1.0`）并排除
 `ConsoleActivity.java`/`ConsoleGate.java`。构建本地测试变体的示例（不是公开发布，
 versionCode 可自行调整）：
-`BETA=1 BETA_VERSION=4.0.0.0-o1-test BETA_CODE=40001 bash app/build.sh`。
+`BETA=1 BETA_VERSION=4.1.0-o1-test BETA_CODE=40101 bash app/build.sh`。
 `SHADOW=1`（默认）仍会把影子垫片打进变体；`SHADOW=0` 可构建不带垫片、在 O1 上
 只能走 rootd 回退的变体。`VERIFY_BETA=1 bash scripts/verify.sh` 会同时构建并
-检查两个变体。
+检查两个变体（v4.1.0 的 verify 期望 stable `4.1.0`/40100 与 beta
+`4.1.0-o1-test`/40101）。
 
 v3.3 增加实验性 O1（XRING）内核 profile：载荷运行时根据 `uname().release`
 选择 `selinux_state` 链接地址（日志 `SELINUX_PROFILE kernel=… base=… src=…`），
@@ -329,3 +380,33 @@ v3.3.7.3（versionCode 32；APK 已从 `release/` 移除）与更早的 v3.3.7.2
 - 构建命令不变：`bash payload/build-payload.sh`、`bash app/build.sh`；
   `bash scripts/verify.sh` 现在期望 `versionName=4.0.0.0`，beta 变体为
   `4.0.0.0-o1-test` / versionCode 40001。参考产物见上面的“可复现性”。
+
+## v4.0.1 —— status companion 进入发布 APK（2026-11-17）
+
+- 版本：`versionName 4.0.1` / `versionCode 40001`，产物
+  `release/o3root2-v4.0.1.apk`（14,444,181 B，`sha256 fc129599…`）。
+- 首次把 status companion 打包进发布 APK：`assets/o3selhide.ko` 211,440 B
+  （status-only），App 经 `setStagedCompanion()` 推出，载荷在 root 证明之后、
+  KernelSU 之前 `finit_module`（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`，
+  默认 `min_uid=10000`）。
+- 载荷重建为 `libo3p.so` 2,134,284 B / `sha256 4af538d9…`、`o3p.bin` 95,560 B /
+  `sha256 d565ac11…`；四种 LKM 容器、影子垫片与 reclaim v2 配置不变。
+- 验证：维护者在 `yingtian` / OS4.0.21 复测冷启动 8/10（与 v3.3.7.4 相同）。
+
+## v4.1.0 —— O1 内核模块模式 + 自定义 .ko + companion v4（2026-11-17）
+
+- 版本：`versionName 4.1.0` / `versionCode 40100`，产物
+  `release/o3root2-v4.1.0.apk`（14,456,469 B，`sha256 b21f0fa9…`），包名仍
+  `o3.st.root1`。
+- 新增：O1 影子模式的内核模块模式（传统默认 / 自适应实验性，选择持久化在
+  `o3root` / `o1_adaptive`）；O1 自定义 `.ko` 经 `O1LkmValidator`（ELF/modinfo/
+  五符号/`CALL26`/魔数 `0x6fbb3035`/vermagic → 通过/警告/不通过，不通过可强制
+  尝试），`PayloadRunner` 不再硬编码 tiann；companion v4 增加 `hide_self` 与
+  `filter_ksu`（222,256 B，`sha256 e0413879…`）。
+- 构建命令不变（payload / shim / companion / app 四条）；`bash scripts/verify.sh`
+  现在期望 `versionName=4.1.0`、versionCode 40100，beta 变体为
+  `4.1.0-o1-test` / 40101，并检查 APK sha256 `b21f0fa9…`、`libo3p.so`/`o3p.bin`、
+  垫片与 companion 的 sha256。
+- 限制：自适应模式与 O1 自定义 `.ko` 未在 O1 真机上验证；`filter_ksu` 只覆盖
+  App uid ≥ 10000 且含 `"ksu"` 的 `context`/`access` 写入；`hide_self` 只是
+  status/module 列表层面；reclaim / `SAFE_ABORT` 与 v4.0.1 相同。

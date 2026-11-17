@@ -1,7 +1,7 @@
 # Oxygen Root
 
 > Since v3.3.7.4 the app and release are named **Oxygen Root**; the current
-> release is **v4.0.0.0** (2026-11-17). The Android package id stays
+> release is **v4.1.0** (2026-11-17). The Android package id stays
 > `o3.st.root1` (project/repo history still says "O3 Root").
 
 > Primary mirror (private): <https://gitlab.com/125-group1/o3rrrr>; public mirror:
@@ -39,62 +39,80 @@ rebuilds the payload/APK when the toolchain environment is set.
 
 | | |
 |---|---|
-| release | **v4.0.0.0** (`release/o3root2-v4.0.0.0.apk`, 14,341,716 B, sha256 `0068c417…2bc939`, versionCode 40000, display name **Oxygen Root**; package `o3.st.root1` is unchanged, so it upgrades in place). A **packaging/identity release**: the payload is **byte-identical** to v3.3.7.4 — `libo3p.so` 2,132,836 B sha256 `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`, the unchanged four-LKM container and `assets/o3ksu_shadow.ko` (19,288 B, sha256 `1acab527…`) — and the app-side device gates are identical, so the supported-device matrix and the risk profile do not change (see "Why v4.0.0.0" and "Static compatibility" below). New: a launcher icon (frosted near-white rounded tile (`#FAFEFF`), liquid-oxygen gradient "O" ring (`#CFEFFF → #7CC8F0`), bright azure subscript "2" (`#2AA8E8`), white monochrome layer) and a matching liquid-oxygen in-app palette, plus the major version jump to 4.0.0.0/code 40000 because the accumulated behavioural surface is release-sized (Oxygen Root rebrand + device header / LogBox verbosity filter / log sharing / auto-scroll fix, reclaim v2 engine, SukiSU-Nova detection, measured 8/10). The success-rate optimisation is **frozen** at the v3.3.7.4 configuration. See the `previous release` row for the v3.3.7.4 and older artifacts |
-| previous release (v3.3.7.4) | **v3.3.7.4** (`release/o3root2-v3.3.7.4.apk`, 14,415,444 B, sha256 `6d36561d…`, versionCode 33, display name **Oxygen Root**; package `o3.st.root1` is unchanged, so it upgrades in place). Adds the **reclaim v2** success-rate engine: the reclaim phase is now multi-round (`O3P_ROUNDS`, default 32; `O3P_ROUNDMS`, default 80; per-round churn `O3P_CHURN_ROUND`, default 1500) and the default engine is still the socket-pair skb spray; a new **pipe engine** (`O3P_RECLAIM=1`, `O3P_PIPES=1024`, two 8 KiB pages per pipe per round) covers whole pages when the forged node lands outside the skb window, and `BAD_OFFSET_REPAIR … -> pipe coverage` switches that attempt to it instead of aborting. The new **SAFE_ABORT** contract never `release_task()`s a task whose timer tree references a page the payload does not own: it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes `/data/local/tmp/o3p_safe_abort`, and holds the zombie until reboot (`O3P_LEGACY_REAP=1` restores the old unsafe behaviour for debugging only). The app detects the marker, disables the run button as "重启设备后重试" and refuses to run again until the reboot changes `boot_id`; the reboot that clears it may look like one abnormal system reboot (expected protection behaviour, not a second exploit). UI: app renamed **Oxygen Root** (title, launcher label, log header, clipboard label; package unchanged); header shows marketing name + codename + Android version (`Xiaomi Pad 9 Pro Max · yingtian · Android 17`) plus the supported-range (`适配：O3：Pad 9 Pro Max（yingtian）/18 Fold（lhasa） · O1：Pad 7 Ultra（jinghu）/15S Pro（dijun）/Pad 7S Pro（violin）`) and kernel lines; LogBox gains a display-only verbosity filter (`日志: 全部 / 重要 / 关键`, tap to cycle; copy/export stay complete) and `导出日志` opens the system share sheet through a read-only `ContentProvider` (`o3.st.root1.logs`). Payload: `libo3p.so` 2,132,836 B sha256 `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`. Still carries the v3.3.7.3 four-fork LKM container — KernelSU v3.3.1, KernelSU-Next v3.4.2, legacy SukiSU-Ultra v4.2.1-r2 and **SukiSU-Nova v3.0.0** (619,984 B, `sha256 823a82a7…`; Nova is **static-checked only**: 259 undefined symbols all resolve in the three 6.18.21 kernel symbol tables, vermagic matches 6.18.32, **not hardware-tested**; manager scans tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra`; legacy Ultra LKM (UAPI 5) and Nova manager (UAPI 6) are mutually incompatible, `O3P_KSU_FORK` overrides) and the unchanged v3.3.7.2 O1 KernelSU shadow path (tiann v3.3.1 LKM + `o3ksu_shadow.ko`, community-tested once — see the O1 row). Previous stable v3.3.7.3 (`release/o3root2-v3.3.7.3.apk`, 14,407,252 B, sha256 `069c6d9f…`, versionCode 32) is no longer shipped; it remains in git history at tag `v3.3.7.3`. The superseded v3.3.7.2 APK is not shipped either. v3.3.6 (`release/o3root2-v3.3.6.apk`, 14,243,344 B, sha256 `c53bc16b…`, versionCode 28) stays at tag `v3.3.6`; v3.3.5 (`14,243,344 B`, sha256 `28dd6652…`, versionCode 25) at tag `v3.3.5`; v3.3 (`14,243,344 B`, sha256 `c98a9ced…`) at tag `v3.3`. The v3.3.7.4 APK itself was withdrawn from `release/` when v4.0.0.0 shipped and stays in git history at tag `v3.3.7.4` |
-| measured success rate (v3.3.7.4 payload; frozen in v4.0.0.0) | 10 cold boots on `yingtian` / OS4.0.21 / kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` with the reclaim-v2 payload: **8/10 success**, 2 `SAFE_ABORT` (both `NO_RECLAIM`), **0 panic observed**, 1.9 attempts on average (2.12 on the success boots), slowest whole cycle 81 s including the 55 s boot wait. The misses are page-retention failures — the victim page never returns to the buddy allocator — not a spray-capacity limit. The target is ≥ 90 % per cold boot, so the 8/10 gap remains open — but the optimisation is **frozen** at this v3.3.7.4 configuration: v4.0.0.0 ships the same payload, and SLUB analysis showed the remaining `NO_RECLAIM` aborts come from the allocator retaining ~20 % of the victim slab pages (`cpu_partial`/`min_partial` defaults); longer waits, more rounds, multi-CPU churn and a churn refactor were all measured to be within noise or worse, so no code change was adopted and the churn-refactor experiment is research-note-only. `SAFE_ABORT` is a safety barrier, not a failure-free guarantee — see Limitations. Full numbers: [`docs/research/SUCCESS-RATE.md`](docs/research/SUCCESS-RATE.md) |
-| O1 KernelSU shadow (v3.3.7.2) | experimental: automatic only on the two **analysed** O1 kernels (legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current `6.18.21-android17-5-g284297031c53-abogki553682993-4k`). Requires the **tiann** KernelSU manager (the app can install the bundled manager APK); it is not optional and other forks are not supported. The payload neutralises the stock tiann v3.3.1 LKM's `sys_enter` registration, loads the LKM, then loads `o3ksu_shadow.ko`, which copies the 469-entry table into module memory, puts KSU's dispatcher in the `ksu_dispatcher_nr` slot, and only then registers KSU's static `sys_enter` handler. Fallback (missing shim asset, loose O1 kernel, or shim load/rollback): the legacy `O3P_NOKSU=1` `@o3p_rootd` path (uid 0 only, no KernelSU). Community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer not independent); `dijun`/`violin` and the legacy generation untested |
-| O1 test build (historical) | **v3.3.5-o1-test** (`release/test/o3root2-v3.3.5-o1-test.apk`, 14,247,440 B, sha256 `405158cc…`, versionCode 26): v3.3.5 plus the hidden root console. Its payload predates the v3.3.6 dual-constant fix, so it **fails on the OS4.0.5.0/4.0.6.0 OTAs**; it is kept only as history and is **not** the O1 tester build for v4.0.0.0. Root came from `@o3p_rootd` only (no `KSU_MODULE LIVE`, no manager) |
+| release | **v4.1.0** (`release/o3root2-v4.1.0.apk`, 14,456,469 B, sha256 `b21f0fa9…f976f409`, versionCode 40100, versionName `4.1.0`, display name **Oxygen Root**; package `o3.st.root1` is unchanged, so it upgrades in place). Three changes on top of v4.0.1: **(1) O1 KernelSU module mode** — the analysed-kernel shadow flow now offers **Traditional** (default: tiann LKM + shadow syscall table, the v3.3.7.2 design) and **Adaptive** (experimental: pick tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova from the installed manager; warning dialog + explicit checkbox, persisted in `SharedPreferences`, not yet verified on O1 hardware). **(2) O1 custom `.ko`** — shadow mode accepts a user-picked KernelSU-family `.ko` after the new `O1LkmValidator` check (ELF64/AArch64 `ET_REL`, `name=kernelsu`, the five required symbols, the `setenforce` / `tracepoint_probe_register_prio` `CALL26` call sites, the `ksu_install_fd` magic `0x6fbb3035`, vermagic series), reported as **OK / WARN / FAIL**; a FAIL can still be forced. `PayloadRunner` no longer hardcodes `tiann`. **(3) status companion v4** — `assets/o3selhide.ko` (222,256 B, sha256 `e0413879…c8561`) adds `hide_self` (drops itself from `/proc/modules` and `/sys/module`) and `filter_ksu` (kprobe redirect of `selinux_transaction_write`'s write-op calls; app-uid ≥ 10000 writes of `context`/`access` buffers containing `ksu` return `EINVAL`), and also works under the official KernelSU LKM as long as it is loaded **before** KSU. The payload was rebuilt for the companion staging — `libo3p.so` 2,134,284 B sha256 `4af538d9…6a08`, `o3p.bin` 95,560 B sha256 `d565ac11…fe328` — while `assets/o3ksu_shadow.ko` is unchanged (19,288 B, `1acab527…`) and the reclaim/`SAFE_ABORT` configuration is **frozen**. Maintainer-measured on `yingtian` / OS4.0.21: the 春秋 Native **check-Eros** run drops from **8 to 6** flagged items — "设备取得ROOT权限/异常模块" and "检测 SELinux Policy 时发现可疑问题" disappear, and `o3selhide` is absent from `/proc/modules` and `/sys/module`; the remaining 6 items are unrelated (USB debugging, `mount_path` mask, Download/advanced, MT2 folder, risk apps, `Found property=persist.logd.size`). See "Why v4.1.0" and "Static compatibility" below, and the `previous release` row for v4.0.1 / v4.0.0.0 / v3.3.7.4 artifacts |
+| previous release (v4.0.1) | **v4.0.1** (`release/o3root2-v4.0.1.apk`, 14,444,181 B, sha256 `fc129599…44cc1e`, versionCode 40001, versionName `4.0.1`, display name **Oxygen Root**): the first bundled **status companion** release. Adds `assets/o3selhide.ko` (211,440 B, sha256 `3dcbe41b…`) and stages it from the app (`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM=min_uid=10000`) so the payload loads it through `finit_module` after the root proof and **before** KernelSU; that companion fakes only the SELinux **status page** (`selinuxfs` status reads still look like a clean device), which is why no detection improvement is claimed for this version. Payload `libo3p.so` 2,134,284 B sha256 `4af538d9…`, `o3p.bin` 95,560 B sha256 `d565ac11…`; the four-LKM container and `assets/o3ksu_shadow.ko` are unchanged and the reclaim/`SAFE_ABORT` configuration is unchanged (the v4.0.1 repeat cold-boot run measured **8/10** on `yingtian` / OS4.0.21). Package unchanged → upgrades in place |
+| previous stable (v4.0.0.0) | **v4.0.0.0** (`release/o3root2-v4.0.0.0.apk`, 14,341,716 B, sha256 `0068c417…2bc939`, versionCode 40000, display name **Oxygen Root**): a **packaging/identity release** — the payload is **byte-identical** to v3.3.7.4 (`libo3p.so` 2,132,836 B sha256 `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`, unchanged four-LKM container and `assets/o3ksu_shadow.ko` 19,288 B `1acab527…`) and the app-side gates are identical; it adds the launcher icon and liquid-oxygen palette and the major jump to 4.0.0.0/code 40000 because the accumulated behavioural surface became release-sized. The success-rate optimisation is **frozen** at that configuration. Kept in `release/` and git history at tag `v4.0.0.0` |
+| older releases (v3.3.7.4 and earlier) | **v3.3.7.4** (`release/o3root2-v3.3.7.4.apk`, 14,415,444 B, sha256 `6d36561d…`, versionCode 33, display name **Oxygen Root**; package `o3.st.root1` is unchanged, so it upgrades in place). Adds the **reclaim v2** success-rate engine: the reclaim phase is now multi-round (`O3P_ROUNDS`, default 32; `O3P_ROUNDMS`, default 80; per-round churn `O3P_CHURN_ROUND`, default 1500) and the default engine is still the socket-pair skb spray; a new **pipe engine** (`O3P_RECLAIM=1`, `O3P_PIPES=1024`, two 8 KiB pages per pipe per round) covers whole pages when the forged node lands outside the skb window, and `BAD_OFFSET_REPAIR … -> pipe coverage` switches that attempt to it instead of aborting. The new **SAFE_ABORT** contract never `release_task()`s a task whose timer tree references a page the payload does not own: it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes `/data/local/tmp/o3p_safe_abort`, and holds the zombie until reboot (`O3P_LEGACY_REAP=1` restores the old unsafe behaviour for debugging only). The app detects the marker, disables the run button as "重启设备后重试" and refuses to run again until the reboot changes `boot_id`; the reboot that clears it may look like one abnormal system reboot (expected protection behaviour, not a second exploit). UI: app renamed **Oxygen Root** (title, launcher label, log header, clipboard label; package unchanged); header shows marketing name + codename + Android version (`Xiaomi Pad 9 Pro Max · yingtian · Android 17`) plus the supported-range (`适配：O3：Pad 9 Pro Max（yingtian）/18 Fold（lhasa） · O1：Pad 7 Ultra（jinghu）/15S Pro（dijun）/Pad 7S Pro（violin）`) and kernel lines; LogBox gains a display-only verbosity filter (`日志: 全部 / 重要 / 关键`, tap to cycle; copy/export stay complete) and `导出日志` opens the system share sheet through a read-only `ContentProvider` (`o3.st.root1.logs`). Payload: `libo3p.so` 2,132,836 B sha256 `9f174f12…`, `o3p.bin` 94,112 B sha256 `fb296b0c…`. Still carries the v3.3.7.3 four-fork LKM container — KernelSU v3.3.1, KernelSU-Next v3.4.2, legacy SukiSU-Ultra v4.2.1-r2 and **SukiSU-Nova v3.0.0** (619,984 B, `sha256 823a82a7…`; Nova is **static-checked only**: 259 undefined symbols all resolve in the three 6.18.21 kernel symbol tables, vermagic matches 6.18.32, **not hardware-tested**; manager scans tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra`; legacy Ultra LKM (UAPI 5) and Nova manager (UAPI 6) are mutually incompatible, `O3P_KSU_FORK` overrides) and the unchanged v3.3.7.2 O1 KernelSU shadow path (tiann v3.3.1 LKM + `o3ksu_shadow.ko`, community-tested once — see the O1 row). Previous stable v3.3.7.3 (`release/o3root2-v3.3.7.3.apk`, 14,407,252 B, sha256 `069c6d9f…`, versionCode 32) is no longer shipped; it remains in git history at tag `v3.3.7.3`. The superseded v3.3.7.2 APK is not shipped either. v3.3.6 (`release/o3root2-v3.3.6.apk`, 14,243,344 B, sha256 `c53bc16b…`, versionCode 28) stays at tag `v3.3.6`; v3.3.5 (`14,243,344 B`, sha256 `28dd6652…`, versionCode 25) at tag `v3.3.5`; v3.3 (`14,243,344 B`, sha256 `c98a9ced…`) at tag `v3.3`. The v3.3.7.4 APK itself was withdrawn from `release/` when v4.0.0.0 shipped and stays in git history at tag `v3.3.7.4` |
+| measured success rate (reclaim-v2 payload; frozen) | 10 cold boots on `yingtian` / OS4.0.21 / kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` with the reclaim-v2 payload: **8/10 success**, 2 `SAFE_ABORT` (both `NO_RECLAIM`), **0 panic observed**, 1.9 attempts on average (2.12 on the success boots), slowest whole cycle 81 s including the 55 s boot wait. The misses are page-retention failures — the victim page never returns to the buddy allocator — not a spray-capacity limit. The target is ≥ 90 % per cold boot, so the 8/10 gap remains open — but the optimisation is **frozen**: v3.3.7.4 introduced this measurement, v4.0.1 repeated it (10 cold boots, **8/10**, maintainer-measured, same configuration) and v4.1.0 keeps the reclaim/`SAFE_ABORT` configuration unchanged — its payload rebuild adds only the companion staging and the O1 module-selection plumbing. SLUB analysis showed the remaining `NO_RECLAIM` aborts come from the allocator retaining ~20 % of the victim slab pages (`cpu_partial`/`min_partial` defaults); longer waits, more rounds, multi-CPU churn and a churn refactor were all measured to be within noise or worse, so no code change was adopted and the churn-refactor experiment is research-note-only. `SAFE_ABORT` is a safety barrier, not a failure-free guarantee — see Limitations. Full numbers: [`docs/research/SUCCESS-RATE.md`](docs/research/SUCCESS-RATE.md) |
+| O1 KernelSU shadow (v4.1.0) | experimental: automatic only on the two **analysed** O1 kernels (legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current `6.18.21-android17-5-g284297031c53-abogki553682993-4k`). v4.1.0 adds a **KernelSU module mode** choice: **Traditional** (default — tiann v3.3.1 LKM + shadow syscall table, the v3.3.7.2 design; required for the standard flow) and **Adaptive** (experimental — the payload picks tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova from the installed manager; enabling it requires a warning dialog plus an explicit checkbox, the choice is persisted in `SharedPreferences`, and it is not yet verified on O1 hardware). In Traditional mode the app installs the bundled tiann manager if missing; Adaptive expects the manager whose fork it will load. The payload neutralises the LKM's `sys_enter` registration, loads the LKM, then loads `o3ksu_shadow.ko`, which copies the 469-entry table into module memory, puts KSU's dispatcher in the `ksu_dispatcher_nr` slot, and only then registers KSU's static `sys_enter` handler. A custom `.ko` is accepted after `O1LkmValidator` compatibility approval (see the `custom LKM` row). Fallback (missing shim asset, loose O1 kernel, or shim load/rollback): the legacy `O3P_NOKSU=1` `@o3p_rootd` path (uid 0 only, no KernelSU). Shadow design: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer not independent); `dijun`/`violin`, the legacy generation and the v4.1.0 adaptive/custom-`.ko` paths are untested |
+| O1 test build (historical) | **v3.3.5-o1-test** (`release/test/o3root2-v3.3.5-o1-test.apk`, 14,247,440 B, sha256 `405158cc…`, versionCode 26): v3.3.5 plus the hidden root console. Its payload predates the v3.3.6 dual-constant fix, so it **fails on the OS4.0.5.0/4.0.6.0 OTAs**; it is kept only as history and is **not** the O1 tester build for v4.1.0. No O1 test APK is published for v4.0.1/v4.1.0 — the stable v4.1.0 APK is the O1 tester build and `VERIFY_BETA=1` builds a local verify-only `4.1.0-o1-test` (versionCode 40101). Root came from `@o3p_rootd` only (no `KSU_MODULE LIVE`, no manager) |
 | previous O1 test build | **v3.3.4-o1-test** (`release/test/o3root2-v3.3.4-o1-test.apk`, 14,247,440 B, sha256 `1a298929…`, versionCode 24): first O1 run build; it exposed the EL2 `sys_call_table` problem that v3.3.5 worked around, kept as history |
 | previous test build | **v3.2.1-console** (`release/beta/o3root2-v3.2.1-console.apk`, 14,243,344 B, sha256 `9cba365a…`): stable v3.2 plus a hidden root console (long-press the version row; three confirmations) |
 | O1 devices | Xiaomi O1 SoC `dijun` / `jinghu` / `violin` ship **two kernel generations**: legacy OS4.0.0.x (`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`, 42,936,832 B, `sha256 0d9917ca…`, `selinux_state 0xffffffc082958630`) and current OS4.0.5.0/4.0.6.0 (`6.18.21-android17-5-g284297031c53-abogki553682993-4k`, 42,940,928 B, `sha256 1a971c83…`, `selinux_state 0xffffffc082959630`). The legacy generation has one community report (GitHub issue #2: `jinghu` / OS4.0.0.16, rootd-only path); the current generation was statically analysed on 2026-11-14, and its shadow path was **community-tested once** on 2026-11-15 (`jinghu` / OS4.0.5.0, v3.3.7.2: SELinux Enforcing, KernelSU manager shows the LKM working). The maintainer has **not** independently verified any O1 result; `dijun`/`violin`, the legacy generation's shadow path, reboot-retest and manager `su`/module operations remain untested |
-| custom LKM | optional user-supplied KernelSU-family .ko (basic compatibility check; falls back to the built-in adaptive module; the choice is saved and restored on launch — long-press the row to clear). Not available on O1: the shadow mode requires the tiann module and the fallback profile loads no LKM |
-| bundled LKMs | four KernelSU-family LKMs in the `libo3p.so` container: KernelSU v3.3.1 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3, old `com.sukisu.ultra` manager) and **SukiSU-Nova v3.0.0** (tag 4, new `com.sukisu.nova` manager, 619,984 B, `sha256 823a82a7…`). Selection scans tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra` (Nova wins if both SukiSU managers are present; `O3P_KSU_FORK` overrides). The Nova manager requires kernel UAPI 6 and is incompatible with the legacy Ultra LKM (UAPI 5). Nova is **static-checked only** — not hardware-tested. O1 paths are separate: shadow mode is tiann-only and the rootd fallback loads no LKM |
-| chain | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → KernelSU LKM (KernelSU / KernelSU-Next / SukiSU) → rootd. On the analysed O1 kernels v4.0.0.0 uses the shadow table path (unchanged from v3.3.7.4) (tiann LKM + shim, Enforcing); the fallback O1 path skips the LKM (`O3P_NOKSU=1`) and `@o3p_rootd` alone provides root |
+| custom LKM | optional user-supplied KernelSU-family .ko. On O3 the app keeps the v3.1 basic ELF/`.modinfo` compatibility check. On the O1 **shadow** path v4.1.0 accepts a custom `.ko` through the new `O1LkmValidator` (ELF64/AArch64 `ET_REL`, `name=kernelsu`, the five required symbols `ksu_syscall_dispatcher` / `ksu_dispatcher_nr` / `ksu_install_fd` / `ksu_sys_enter_handler` / `ksu_patch_text`, `CALL26` call sites to `setenforce` and `tracepoint_probe_register_prio`, the `ksu_install_fd` magic `0x6fbb3035`, same-series vermagic), reported as **OK / WARN / FAIL** with a forced-try option for FAIL; it works in both Traditional and Adaptive mode, and `PayloadRunner` no longer hardcodes `tiann`. Selection falls back to the built-in module when the file is rejected or fails to load; the choice is saved and restored on launch — long-press the row to clear. The O1 rootd fallback still loads no LKM. The O1 adaptive/custom-`.ko` paths are **not yet verified on O1 hardware** |
+| bundled LKMs | four KernelSU-family LKMs in the `libo3p.so` container: KernelSU v3.3.1 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3, old `com.sukisu.ultra` manager) and **SukiSU-Nova v3.0.0** (tag 4, new `com.sukisu.nova` manager, 619,984 B, `sha256 823a82a7…`). Selection scans tiann → KernelSU-Next → `com.sukisu.nova` → `com.sukisu.ultra` (Nova wins if both SukiSU managers are present; `O3P_KSU_FORK` overrides). The Nova manager requires kernel UAPI 6 and is incompatible with the legacy Ultra LKM (UAPI 5). Nova is **static-checked only** — not hardware-tested. O1 paths are separate: the Traditional shadow mode uses the tiann LKM, the experimental Adaptive mode can pick any of these four forks from the installed manager, and the rootd fallback loads no LKM |
+| chain | Shizuku shell → CVE-2026-98260 → `uid=0` + full caps → KernelSU LKM (KernelSU / KernelSU-Next / SukiSU) → rootd. The status companion (`assets/o3selhide.ko`) is loaded **before** KernelSU on O3 and O1 so its SELinux-transaction filter and self-hide are active when KSU comes up. On the analysed O1 kernels v4.1.0 keeps the shadow table path — Traditional (default): tiann LKM + shim, Enforcing; Adaptive (experimental): the fork matching the installed manager. The fallback O1 path skips the LKM (`O3P_NOKSU=1`) and `@o3p_rootd` alone provides root |
 | persistence | none (current boot only) |
-| tested device | Xiaomi Pad 9 Pro Max `yingtian`, HyperOS `OS4.0.16.0.XBMCNXM` (v3 chain) and `OS4.0.21` (reclaim-v2 measurements, kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; the v4.0.0.0 gate is unchanged — OS4.0.16, OS4.0.19 and OS4.0.21 all ship the same kernel blob (`sha256 cde87cd7…`), so all three are supported; 4.0.21 is the maintainer-tested one) |
-| second device | `lhasa` (Xiaomi 18 Fold, `OS4.0.26.0.XPNCNXM`): the boot kernel is **bit-identical** to yingtian's (`sha256 cde87cd7…`), so every static offset applies and the gate passes; not device-tested (unchanged claim in v4.0.0.0) |
+| tested device | Xiaomi Pad 9 Pro Max `yingtian`, HyperOS `OS4.0.16.0.XBMCNXM` (v3 chain) and `OS4.0.21` (reclaim-v2 measurements, kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; the v4.1.0 gate is unchanged — OS4.0.16, OS4.0.19 and OS4.0.21 all ship the same kernel blob (`sha256 cde87cd7…`), so all three are supported; 4.0.21 is the maintainer-tested one). The v4.1.0 status-companion result (春秋 Native check-Eros 8→6 items) was maintainer-measured on this device on 2026-11-17 |
+| second device | `lhasa` (Xiaomi 18 Fold, `OS4.0.26.0.XPNCNXM`): the boot kernel is **bit-identical** to yingtian's (`sha256 cde87cd7…`), so every static offset applies and the gate passes; not device-tested (unchanged claim in v4.1.0) |
 
-## Why v4.0.0.0 (current release)
+## Why v4.1.0 (current release)
 
-v4.0.0.0 is the first major bump since the v3 line and — unlike v3.x — it is a
-**packaging/identity release**: the exploit payload is **byte-identical** to
-v3.3.7.4 and the app-side device gates are unchanged, so the supported-device
-matrix and the risk profile do not change. Three things justify the jump:
+v4.1.0 is the first release since v3.3.7.4 that changes kernel-side behaviour:
+it bundles a **status companion** and expands the O1 shadow mode. Three things
+define it:
 
-1. **New launcher icon and liquid-oxygen palette** — the icon is a frosted near-white
-   rounded tile, a liquid-oxygen gradient "O" ring
-   (`#CFEFFF → #7CC8F0`) and a bright azure subscript "2" (`#2AA8E8`), plus a white
-   monochrome layer for themed-icon support; the in-app palette moves to the
-   same liquid-oxygen scheme (dark UI background `#060B12`, light `#F2FAFF`).
-   The label
-   stays **Oxygen Root** and the package id stays `o3.st.root1`.
-2. **The accumulated behavioural surface is now release-sized** — the version
-   moves from 3.3.7.4 / versionCode 33 to 4.0.0.0 / versionCode 40000 because the
-   v3.3.7.x line had accumulated: the Oxygen Root rebrand (device header,
-   display-only LogBox verbosity filter, log sharing, auto-scroll fix), reclaim
-   v2 (multi-round reclaim, whole-8-KiB pipe engine, `BAD_OFFSET_REPAIR`,
-   `SAFE_ABORT` zombie contract, trace-probe lifecycle fix), SukiSU-Nova
-   detection (tag 4 LKM, `com.sukisu.nova`, UAPI 6) and the measured
-   10-cold-boot **8/10** result.
-3. **The success-rate optimisation is frozen at the v3.3.7.4 configuration.**
-   SLUB analysis showed the remaining `NO_RECLAIM` aborts come from the
-   allocator retaining ~20 % of the victim slab pages
-   (`cpu_partial`/`min_partial` defaults); longer waits, more rounds, multi-CPU
-   churn and a churn refactor were all measured to be within noise or worse, so
-   **no code change was adopted**. v4.0.0.0 ships the validated v3.3.7.4 payload
-   unchanged; the churn-refactor experiment is a research note only (see
-   [`docs/research/SUCCESS-RATE.md`](docs/research/SUCCESS-RATE.md)).
+1. **Status companion v4 (`assets/o3selhide.ko`)** — v4.0.1 started bundling a
+   companion that only faked the SELinux status page. v4.1.0 adds `hide_self`
+   (the module drops itself from `/proc/modules` and `/sys/module` with
+   `list_del_init` / `kobject_del`) and `filter_ksu` (a kprobe redirect of
+   `selinux_transaction_write`'s write-op calls: `context`/`access` writes from
+   app uids ≥ 10000 whose buffer contains "ksu" return `EINVAL`, everything
+   else passes through). Both default on; the companion does **not** change the
+   SELinux posture and is loaded **before** KernelSU, so it also works under
+   the official KernelSU LKM. Maintainer-measured on `yingtian` / OS4.0.21:
+   the 春秋 Native check-Eros run dropped from **8 to 6** flagged items —
+   "设备取得ROOT权限/异常模块" and "检测 SELinux Policy 时发现可疑问题" no
+   longer appear, `o3selhide` is absent from `/proc/modules` and `/sys/module`,
+   and the remaining 6 items are unrelated (USB debugging, `mount_path` mask,
+   Download/advanced, MT2 folder, risk apps, `Found property=persist.logd.size`).
+   This is a single-device measurement, not an anti-detection guarantee — see
+   Limitations.
+2. **O1 KernelSU module mode: Traditional / Adaptive** — the shadow flow keeps
+   **Traditional** (tiann + shadow syscall table) as the default because it is
+   the only design with a community run, and adds **Adaptive** (pick the fork
+   from the installed manager: tiann / KernelSU-Next / SukiSU-Ultra /
+   SukiSU-Nova) as an experiment behind a warning dialog + explicit checkbox,
+   persisted in `SharedPreferences`; `PayloadRunner` now passes the chosen fork
+   instead of hardcoding tiann. The app shows the active mode in the O1 row and
+   refuses a non-tiann manager in Traditional mode with a hint to switch.
+3. **O1 custom `.ko` in shadow mode** — a user-picked KernelSU-family `.ko` is
+   checked by `O1LkmValidator` (ELF64/AArch64 `ET_REL`, `name=kernelsu`, the
+   five required symbols, `CALL26` call sites to `setenforce` /
+   `tracepoint_probe_register_prio`, `ksu_install_fd` magic `0x6fbb3035`,
+   same-series vermagic) and reported as **OK / WARN / FAIL** with a forced-try
+   option for FAIL; the built-in blob remains the fallback and `tiann` is no
+   longer hardcoded. The payload and app were rebuilt for the companion staging
+   and selection plumbing (`libo3p.so` 2,134,284 B sha256 `4af538d9…`,
+   `o3p.bin` 95,560 B sha256 `d565ac11…`, versionCode 40100), while
+   `o3ksu_shadow.ko` is unchanged and the reclaim / `SAFE_ABORT` configuration
+   stays frozen (v4.0.1 repeated the 8/10 measurement).
 
-## Static compatibility (v4.0.0.0)
+The O1 adaptive mode and the O1 custom-`.ko` path have **not** been run on O1
+hardware; Traditional stays the default and the only path with a community run
+(2026-11-15). See Limitations.
 
-Because the app-side gates are identical to v3.3.7.4 and the payload is
-byte-identical, v4.0.0.0 changes no compatibility boundary. The matrix:
+## Static compatibility (v4.1.0)
 
-| device | situation in v4.0.0.0 |
+v4.1.0 keeps the v4.0.0.0 / v3.3.7.4 device gate, so the supported-device
+matrix does not shrink; the O1 row gains module-mode and custom-`.ko` options,
+which are app/payload behaviour rather than new device support. The matrix:
+
+| device | situation in v4.1.0 |
 |---|---|
 | **yingtian** (Xiaomi Pad 9 Pro Max, O3) | the gate requires the kernel exactly `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; OS4.0.16, OS4.0.19 and OS4.0.21 all ship that same kernel blob (`sha256 cde87cd7…`), so all three are supported. Maintainer-tested on OS4.0.21 |
 | **lhasa** (Xiaomi 18 Fold, `OS4.0.26.0.XPNCNXM`) | same kernel blob `sha256 cde87cd7…` and same version string → the gate passes and every static offset applies; **not device-tested** (unchanged claim) |
-| **O1** (`dijun` / `jinghu` / `violin`) | only the two analysed kernels (legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current `6.18.21-android17-5-g284297031c53-abogki553682993-4k`) enable shadow mode, which needs the tiann manager; unchanged from v3.3.7.3/v3.3.7.4. `jinghu` / OS4.0.5.0 has one community run (2026-11-15) and the maintainer has not independently verified O1 |
+| **O1** (`dijun` / `jinghu` / `violin`) | only the two analysed kernels (legacy `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current `6.18.21-android17-5-g284297031c53-abogki553682993-4k`) enable shadow mode. v4.1.0 keeps **Traditional** (tiann manager + shadow syscall table) as the default and adds **Adaptive** (experimental: tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova selected from the installed manager) plus a custom `.ko` accepted after `O1LkmValidator`. `jinghu` / OS4.0.5.0 has one community run (2026-11-15) of the Traditional path; the maintainer has not independently verified O1, and the adaptive/custom-`.ko` paths have no O1 hardware run |
 | **other O1 codename kernels** | any other `6.18.21-android17…-4k` kernel on an O1 codename falls back to the rootd-only "loose" profile (no KernelSU, SELinux may stay Permissive, best-effort offsets) — documented risk, not a v4 regression |
 | **anything else** | e.g. OS3 / `6.6` kernels are rejected by the firmware gate |
 
@@ -106,7 +124,7 @@ byte-identical, v4.0.0.0 changes no compatibility boundary. The matrix:
    race (CVE-2026-98260), reclaims the freed `posix_timers_cache` order-1 slab
    page with a sprayed `kmalloc-8k` buffer containing a forged RB-tree node, and
    uses the second `timerqueue_del → rb_erase` to write one 8-byte value to an
-   arbitrary kernel address. Since v3.3.7.4 (unchanged in v4.0.0.0) the reclaim phase is **multi-round**
+   arbitrary kernel address. Since v3.3.7.4 (unchanged in v4.0.1/v4.1.0) the reclaim phase is **multi-round**
    (`O3P_ROUNDS`, default 32; `O3P_ROUNDMS`, default 80) and can switch to a
    **pipe engine** (`O3P_RECLAIM=1`, `O3P_PIPES=1024`) that covers whole 8 KiB
    pages when the forged node lands outside the skb spray window; if the payload
@@ -138,10 +156,16 @@ byte-identical, v4.0.0.0 changes no compatibility boundary. The matrix:
    Android 17`) and the supported range, the LogBox has a display-only
    verbosity filter (`日志: 全部 / 重要 / 关键`), and **导出日志** opens the
    system share sheet with the full log file through a read-only
-   `ContentProvider`. v4.0.0.0 adds the new launcher icon (frosted near-white tile with
+   `ContentProvider`. v4.0.0.0 added the new launcher icon (frosted near-white tile with
    a `#FAFEFF` background, liquid-oxygen gradient "O" ring (`#CFEFFF → #7CC8F0`), pale-cyan
    "2" `#2AA8E8`, white monochrome layer) and the liquid-oxygen palette on top
-   of that UI.
+   of that UI. Since v4.0.1 the payload also stages and loads a bundled
+   **status companion** (`assets/o3selhide.ko` → `/data/local/tmp`,
+   `finit_module`) right after the root proof and **before** KernelSU. Since
+   v4.1.0 that companion hides its own module from `/proc/modules` and
+   `/sys/module` and filters `ksu`-containing `context`/`access` writes from app
+   uids ≥ 10000; it changes only this detection surface, not the SELinux
+   posture or the KernelSU feature set.
 5. **O1 (XRING) profile.** A recognised O1 device always runs a two-step risk
    confirmation first. The payload carries both O1 `selinux_state` constants and
    picks the legacy (OS4.0.0.x) or current-OTA (OS4.0.5.0/4.0.6.0) one from the
@@ -161,7 +185,13 @@ byte-identical, v4.0.0.0 changes no compatibility boundary. The matrix:
    itself (`SELINUX_RESTORE`) once the shim is live. If the shim fails (or the kernel is not one of
    the analysed builds, or the shim asset is missing) the payload unloads
    KernelSU (`O3SHADOW_ROLLBACK`) and the legacy rootd-only O1 path is used:
-   `O3P_NOKSU=1`, root from `@o3p_rootd`, SELinux Permissive, no manager. See
+   `O3P_NOKSU=1`, root from `@o3p_rootd`, SELinux Permissive, no manager. v4.1.0
+   keeps this Traditional flow as the default and adds the app-side module-mode
+   choice — **Adaptive** (experimental) feeds the payload a fork selected from
+   the installed manager instead of `tiann`, gated by a warning dialog and a
+   mandatory checkbox and persisted in `SharedPreferences` — plus a custom
+   `.ko` that passes `O1LkmValidator` (OK/WARN/FAIL; a FAIL can be forced).
+   Both new paths use the same shadow shim and the same rollback. See
    [`docs/O1_KERNELSU_SHADOW.md`](docs/O1_KERNELSU_SHADOW.md) and
    [`docs/TESTING_O1.md`](docs/TESTING_O1.md). The **test** build additionally
    hides a root console behind a long press of the version row: three
@@ -177,15 +207,16 @@ primitive, the KernelSU patch, the shadow-table design and the porting guide.
 1. On the device: enable Developer options → Wireless debugging (or ADB).
    Install **Shizuku** / ShizukuX and start it in **shell mode**:
    `shizuku_plus_server` must run as `uid=2000`, `u:r:shell:s0`.
-2. Install `release/o3root2-v4.0.0.0.apk` (MIUI may need "Install via USB" allowed).
+2. Install `release/o3root2-v4.1.0.apk` (MIUI may need "Install via USB" allowed).
 3. Open **Oxygen Root**, grant the Shizuku permission, press
    **Continue to UID 0**. The log shows `★ UIDNOW uid=0`,
    `★ KSU_MODULE LIVE`, and the KernelSU manager opens (on O1 see the
-   paragraph below — the shadow mode needs the tiann manager, and the fallback
-   path has no KernelSU at all).
+   paragraph below — the shadow mode defaults to the tiann manager, Adaptive
+   can use another installed fork but is experimental, and the fallback path
+   has no KernelSU at all).
 
 Testing on an O1 device (`dijun` / `jinghu` / `violin`)? Install
-[`release/o3root2-v4.0.0.0.apk`](release/o3root2-v4.0.0.0.apk) and follow
+[`release/o3root2-v4.1.0.apk`](release/o3root2-v4.1.0.apk) and follow
 [docs/TESTING_O1.md](docs/TESTING_O1.md). O1 has two kernel generations:
 
 - **legacy OS4.0.0.x** — `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`,
@@ -216,7 +247,12 @@ when the build cannot use the shadow path); any other `6.18.21-android17…-4k`
 kernel on an O1 codename is admitted in relaxed mode
 (`固件门禁通过（O1 宽松模式：…）`) and uses the rootd-only fallback.
 
-**Shadow path (analysed kernels, tiann manager present).** Expected log order:
+**Shadow path (analysed kernels; Traditional default, Adaptive experimental).**
+The status companion loads **before** KernelSU, so expect
+`COMPANION load rc=0 errno=0 param=min_uid=10000` from the payload plus
+`o3selhide: init ret=0 …`, `o3selhide: tx filter ret=0 …` and
+`o3selhide: hidden from /proc/modules and /sys/module` from the module.
+Expected shadow log order:
 `KSU_TP_NOP n=1 off=0x…` → `KSU_SE_NOP n=1 off=0x…` → `KSU_MODULE LIVE` →
 `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_CFG rc=0` →
 `O3SHADOW_FINIT done=1 status=0x0 rc=0 shim=1` → `O3SHADOW_LOAD rc=0` →
@@ -236,16 +272,17 @@ attempt counts or timings on the shadow path as established; the ~2-attempt /
 
 The historical `v3.3.5-o1-test` APK is **not** a tester build any more: it only
 works on the legacy generation and must not be used on OS4.0.5/4.0.6 (stale
-payload). No O1 test APK was published for v3.3.6–v4.0.0.0 — the verify-only
-`4.0.0.0-o1-test` variant (versionCode 40001) is built locally by
-`VERIFY_BETA=1` and is not a release. For O1 the stable `v4.0.0.0` APK is the
-tester build: v4.0.0.0 is a packaging/identity release with a byte-identical
-payload and identical O1 gates, so the O1 shadow and rootd flows are exactly
-the v3.3.7.4/v3.3.7.3 design (only the O3 reclaim stage and the app UI changed
-in v3.3.7.4).
+payload). No O1 test APK was published for v3.3.6–v4.1.0 — the verify-only
+`4.1.0-o1-test` variant (versionCode 40101) is built locally by
+`VERIFY_BETA=1` and is not a release. For O1 the stable `v4.1.0` APK is the
+tester build: it keeps the v3.3.7.4 Traditional shadow/rootd flows and adds the
+experimental Adaptive module mode and custom `.ko` path. The v4.0.1/v4.1.0
+payloads differ from v4.0.0.0 only by the companion staging and fork-selection
+plumbing; the exploit and reclaim stages are unchanged.
 
-No manager installed? In shadow mode the app installs the bundled tiann manager
-APK (accept the system prompts); the rootd-only fallback does not need one.
+No manager installed? In Traditional shadow mode the app installs the bundled
+tiann manager APK (accept the system prompts); Adaptive mode expects the
+manager whose fork it will load; the rootd-only fallback does not need one.
 
 ## Repository layout
 
@@ -255,6 +292,7 @@ app/        Android app sources (Java), manifest, res, build.sh
 payload/    o3p.c (exploit payload + runtime KernelSU loader), 248-symbol
             fallback table / relinker, mk_payload.py, build-payload.sh,
             shadow/ (o3ksu_shadow.ko shim: source, Makefile, README),
+            companion/ (o3selhide.ko status companion: source, Makefile),
             legacy/ (earlier revisions)
 tools/      OTA/kernel extraction + verification scripts
 docs/       architecture, security, build, OTA analysis, O1 shadow design,
@@ -273,12 +311,18 @@ bash payload/build-payload.sh                    # -> payload/build/libo3p.so
 bash app/build.sh                                # -> app/o3root2.apk (bundles the shadow shim by default)
 ```
 
-The companion shim is built separately against the DDK `android17-6.18` tree:
+The shadow shim is built separately against the DDK `android17-6.18` tree:
 `make -C <kdir> M="$PWD/payload/shadow" ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang modules`,
 then `llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko`. `app/build.sh`
 takes `SHADOW=1` by default and copies `SHADOW_KO` (default
 `payload/shadow/o3ksu_shadow.ko`) into `assets/o3ksu_shadow.ko`; `SHADOW=0`
 builds an app without the shim asset (shadow mode then falls back immediately).
+
+The status companion is built separately too, in `payload/companion/`:
+`make KDIR=<kdir> ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang modules`, then
+`llvm-strip --strip-debug payload/companion/o3selhide.ko` (committed as
+222,256 B, sha256 `e0413879…`). `app/build.sh` requires it by default
+(`COMPANION_KO=…`) and copies it to `assets/o3selhide.ko`.
 
 Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
 
@@ -289,7 +333,7 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   scope.
 - **Probabilistic**: the UAF race needs 1–6 attempts (occasionally more). The
   app retries; a reboot usually helps. With the reclaim-v2 payload (introduced in
-  v3.3.7.4 and shipped byte-identically in v4.0.0.0) the measured cold-boot
+  v3.3.7.4 and carried into v4.0.1/v4.1.0) the measured cold-boot
   rate on `yingtian` is **8/10** (1.9 attempts on average),
   so treat a cold boot as a retryable probability, not a guaranteed root.
 - **Reclaim rate is not yet at target, and the optimisation is frozen**:
@@ -300,8 +344,8 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   retaining ~20 % of the victim slab pages (`cpu_partial`/`min_partial`
   defaults); longer waits, more rounds, multi-CPU churn and a churn refactor
   were all measured within noise or worse, so **no code change was adopted**
-  and v4.0.0.0 ships the v3.3.7.4 configuration unchanged (the churn-refactor
-  experiment is research-note-only). Do not copy the 8/10 figure to another
+  and v4.1.0 keeps the v3.3.7.4 configuration unchanged (v4.0.1 repeated the
+  8/10 run; the churn-refactor experiment is research-note-only). Do not copy the 8/10 figure to another
   kernel or device as a guarantee. `BAD_OFFSET_REPAIR … -> pipe coverage`
   means the payload switched that attempt to the pipe engine automatically —
   that is a recovery path, not a failure.
@@ -319,7 +363,9 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   ends **Enforcing** (the payload restores it with `SELINUX_RESTORE` after the
   shim is live; the LKM's own late-load `setenforce(true)` is neutralised); the
   rootd-only fallback ends **Permissive** by design and needs a reboot to
-  restore Enforcing.
+  restore Enforcing. The v4 status companion does **not** alter any of this: it
+  only fakes the status page, hides its own module and filters `ksu`-containing
+  app writes to `context`/`access`.
 - **O1 shadow path has one community run**: v3.3.7.2's shadow syscall table was
   run successfully once on 2026-11-15 (`jinghu` / OS4.0.5.0: SELinux Enforcing,
   KernelSU manager shows the LKM working — see
@@ -331,7 +377,9 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   tiann v3.3.1 manager/LKM
   pair; there is no per-build fallback other than unloading KernelSU and using
   the rootd path. Treat one success as a single data point, not as a broad
-  compatibility claim. Reboot if anything behaves unexpectedly.
+  compatibility claim. Reboot if anything behaves unexpectedly. v4.1.0's
+  Adaptive module mode and custom-`.ko` path add **no** O1 hardware evidence;
+  Traditional remains the default and the only path with a community run.
 - **O1 fallback has no KernelSU**: when the shadow path does not apply (loose
   kernel, missing shim, shim failure) root is `@o3p_rootd` only — no KernelSU
   manager, no `su`, no KSU allow-list; root disappears at reboot. The legacy
@@ -339,7 +387,13 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   path and the maintainer has not independently verified it; on the current
   OS4.0.5.0/4.0.6.0 generation the rootd-only path has **no hardware run** (the
   2026-11-15 run exercised shadow mode, not the fallback). v3.3.5 fails on the
-  current generation; use the current stable v4.0.0.0 there.
+  current generation; use the current stable v4.1.0 there.
+- **Status hiding is status-only**: the v4 companion removes its own module from
+  `/proc/modules` and `/sys/module` and filters `ksu`-containing
+  `context`/`access` writes from app uids ≥ 10000. Privileged readers (root,
+  uid < 10000) can still see the module through kallsyms/`dmesg`/other
+  module-visible state, writes that do not contain "ksu" are untouched, and
+  this is not a general anti-detection or anti-forensics guarantee.
 - **Legacy policycap side effect**: only with `O3P_SELDIRTY=1`. That path
   still writes the old dirty value, so any `setenforce 1` stalls Wi-Fi TX until
   `setenforce 0` or reboot. The v3 default avoids it and ships no recovery UI
@@ -353,7 +407,9 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   committed LKM file is unmodified. The four bundled LKMs were not all
   exercised on hardware: the SukiSU-Nova module is statically checked only
   (259 undefined symbols, all resolved in the three 6.18.21 kernel symbol
-  tables; vermagic matches `6.18.32`). Do not treat this
+  tables; vermagic matches `6.18.32`). The status companion is a **separate**
+  project-authored GPL-2.0 module (not another KernelSU fork) loaded before
+  KSU; it does not change the LKM ABI picture. Do not treat this
   as a production root solution.
 - **Profile-bound**: offsets/addresses are compiled for this exact kernel. A
   different build needs a new profile (see the porting section in
@@ -365,7 +421,9 @@ Full prerequisites and troubleshooting: [`docs/BUILD.md`](docs/BUILD.md).
   shadow path), because the shadow design is only validated against the two
   analysed kernels. The legacy generation is community-tested on `jinghu` only
   and the current generation has one community shadow run (2026-11-15); neither
-  is independently verified by the maintainer.
+  is independently verified by the maintainer. The v4.1.0 Adaptive path loads a
+  **different fork's** LKM, which the shim was not validated against; it remains
+  experimental and off by default.
 
 ## Evidence
 
@@ -378,8 +436,11 @@ history. The first successful O1 shadow run is archived under
 facts and scope limits). The v3.3.7.4 reclaim-v2 cold-boot harness numbers and
 the 2026-11-16 app end-to-end run are recorded in
 [`docs/research/SUCCESS-RATE.md`](docs/research/SUCCESS-RATE.md); the
-success-rate optimisation is frozen at that configuration in v4.0.0.0 (see
-[Why v4.0.0.0](#why-v4000-current-release)). Detailed logs
+success-rate optimisation stays frozen at that configuration in v4.1.0 (see
+[Why v4.1.0](#why-v410-current-release)). The v4.1.0 status-companion result
+(春秋 Native check-Eros 8→6 items, `o3selhide` absent from `/proc/modules` and
+`/sys/module`) is a maintainer-measured single-device run on `yingtian` /
+OS4.0.21 (2026-11-17); there is no separate evidence bundle for it. Detailed logs
 and the write-up live in [`docs/APP_O3_ROOT.md`](docs/APP_O3_ROOT.md).
 
 ## Docs

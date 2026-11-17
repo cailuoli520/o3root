@@ -11,8 +11,9 @@ Shizuku 拉起的 shell 域进程里运行。
 ```bash
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
-# -> build/o3p.bin      （载荷可执行文件；94,112 B，sha256 fb296b0c…）
-# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；2,132,836 B）
+# -> build/o3p.bin      （载荷可执行文件；95,560 B，sha256 d565ac11…）
+# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；2,134,284 B）
+#                       （status companion o3selhide.ko 不在容器内，见下文）
 ```
 
 `mk_payload.py` 现在写 v2 容器：载荷 + 四种 LKM（KernelSU v3.3.1、
@@ -20,7 +21,7 @@ KernelSU-Next v3.4.2、旧 SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0）+ 每�
 24 字节的 tag 表 + `O3KSKM02`/count trailer。载荷从 `/proc/self/exe` 读
 trailer，识别已装管理器（或 `O3P_KSU_FORK` 覆盖），切出对应 LKM 再加载；
 同一个文件仍可直接执行（`./libo3p.so`）。旧的单 LKM `O3KSKO01` 布局仍可读；
-v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 与 v4.0.0.0 容器不变。
+v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 与 v4.0.0.0 容器不变；v4.0.1 与 v4.1.0 起载荷外层增加 companion 暂存与 O1 fork 选择，容器仍为四种 LKM（companion 不进容器，见下）。
 
 ## 载荷做什么
 
@@ -50,7 +51,9 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
 6. **KernelSU LKM（自适应）**：加载前扫描 `/data/app` 识别已装管理器——
    `me.weishu.kernelsu`（KernelSU，tag 1）、`com.rifsxd.ksunext`（KernelSU-Next，tag 2）、
    `com.sukisu.nova`（SukiSU-Nova，tag 4）、`com.sukisu.ultra`（旧 SukiSU-Ultra，tag 3）——
-   从内置 blob 里切出对应 LKM（`O3P_KSU_FORK` 可覆盖）。两个 SukiSU 管理器同时
+   从内置 blob 里切出对应 LKM（`O3P_KSU_FORK` 可覆盖）。v4.1.0 起 O1 影子模式的
+   内核模块分**传统**（默认，tiann）与**自适应**（实验性，按已装管理器选 fork），
+   `PayloadRunner` 不再硬编码 tiann；O1 自定义 `.ko` 需先经 `O1LkmValidator` 校验。两个 SukiSU 管理器同时
    安装时优先 Nova；SukiSU-Nova 管理器（UAPI 6）只与 Nova LKM 配对，旧 Ultra
    LKM（UAPI 5）只与旧管理器配对，两者互不兼容。随后经 `/proc/kallsyms` 解析该 LKM 的未定义符号
    （临时降低 `kptr_restrict`，结束前恢复）；`O3P_RELINK_ONLY=1` 时回退到
@@ -68,7 +71,16 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
    `g1d099fcb35e0`）与新代 `SELINUX_STATE_O1_CURRENT_STATIC
    0xffffffc082959630`（OS4.0.5.0 / 4.0.6.0，`g284297031c53`），由 `uname`
    release 字符串选择；`O3P_SELINUX_PROFILE=o1` 只标记 O1、不再强制旧常量。
-7. **rootd**：fork 一个脱离的 root 守护进程；父进程以 `--rootd` exec 载荷，后者
+7. **status companion（v4.0.1 起；v4.1.0 扩展）**：App 把 APK `assets` 里的
+   `o3selhide.ko` 经 stdin 推到 `/data/local/tmp/o3selhide.ko` 并导出
+   `O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`；载荷在取得 root 之后、加载
+   KernelSU **之前** `finit_module`（默认参数 `min_uid=10000`，日志
+   `COMPANION load rc=0 errno=0 param=min_uid=10000`）。它不在 `libo3p.so`
+   容器内，也不参与提权：v4.0.1 只伪造 SELinux status 页，v4.1.0 的 v4 版本增加
+   `hide_self`（从 `/proc/modules` 与 `/sys/module` 隐藏自身）与 `filter_ksu`
+   （对 App uid ≥ 10000 且含 `"ksu"` 的 `context` / `access` 写入返回 `EINVAL`）。
+   必须在 KernelSU 之前加载，顺序反了无效。
+8. **rootd**：fork 一个脱离的 root 守护进程；父进程以 `--rootd` exec 载荷，后者
    监听抽象 unix socket `@o3p_rootd`，只接受 uid 0 或 2000 的对端
    （SO_PEERCRED）。客户端：`--shell "<cmd>"`。
 
@@ -93,7 +105,9 @@ timer 树引用未拥有页面的任务，而是打印
 | `O3P_O1_SHADOW_UID` | uid | KernelSU 管理器 uid（按已知管理器目录自动探测；App 也会传入）。 |
 | `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。旧 O1 回退路径会在宽松内核或影子垫片资产缺失时设置它；该模式下 root 只由 `@o3p_rootd` 提供。 |
 | `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 248 符号表 + slide 重链接。 |
-| `O3P_KSU_FORK` | `tiann`/`next`/`sukisu`/`sukisu-nova`（或 `nova`） | 强制使用某个内置 LKM，而非按管理器选择。`sukisu` 指旧 Ultra LKM，`sukisu-nova` / `nova` 指新 Nova LKM。 |
+| `O3P_KSU_FORK` | `tiann`/`next`/`sukisu`/`sukisu-nova`（或 `nova`） | 强制使用某个内置 LKM，而非按管理器选择。`sukisu` 指旧 Ultra LKM，`sukisu-nova` / `nova` 指新 Nova LKM。O1 自适应模式与自定义 `.ko` 也经它/环境传递 fork 选择。 |
+| `O3P_COMPANION_KO` | 路径 | status companion 模块路径（v4.0.1 起；App 从 APK assets 暂存到 `/data/local/tmp/o3selhide.ko` 后设置）。 |
+| `O3P_COMPANION_PARAM` | 字符串 | companion 的 `finit_module` 参数，默认 `min_uid=10000`。 |
 | `O3P_CUSTOM_KO` | 路径 | 加载用户自选的 `.ko`（v3.1），替代内置 blob。载荷先做基础校验（ELF64 AArch64 `ET_REL`、`.modinfo` 的 `name=kernelsu`、同一内核系列）；文件不可读、被拒绝或 `insmod` 失败时自动退回内置自适应 LKM。 |
 | `O3P_D3` | `1` | 三 timerqueue 单次回收实验（D）；不加载 KernelSU，仅 shell 域。 |
 | `O3P_D3V3` | `1` | **危险**：单次回收 cred+enforcing+空写实验（v3a–v3c），本内核会 panic。 |
@@ -121,10 +135,13 @@ timer 树引用未拥有页面的任务，而是打印
 | `shadow/o3ksu_shadow.c` | O1 影子 syscall 表垫片（GPL-2.0）：把 469 项 `sys_call_table` 复制进模块内存，kprobe `invoke_syscall` 换表，影子表就绪后再注册 KernelSU 的 `sys_enter` handler。 |
 | `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,288 B），影子模式下由载荷加载。 |
 | `shadow/Makefile`、`shadow/README.md` | 垫片构建方法与集成说明。 |
+| `companion/o3selhide.c` | status companion（GPL-2.0）：SELinux status 页伪造、`hide_self`、`filter_ksu`；不在 `libo3p.so` 容器内。 |
+| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.1.0：222,256 B，`sha256 e0413879…`），随 APK `assets` 分发，载荷在 KSU 之前加载。 |
+| `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
 | `lkm/sukisu-aarch64-…ko` | `android17-6.18` 的官方 SukiSU-Ultra v4.2.1-r2 LKM（GPL-3.0，旧管理器专用、已冻结） |
-| `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置、v4.0.0.0 仍保持，仅静态验证） |
+| `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置、v4.1.0 仍保持，仅静态验证） |
 | `legacy/t32.c`、`legacy/t34.c`、`legacy/mk_o3p.py` | 早期利用版本；`mk_o3p.py` 展示 `o3p.c` 如何从 `t34.c` 派生 |
 
 ## 注意
@@ -136,16 +153,20 @@ timer 树引用未拥有页面的任务，而是打印
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制与 v3.3.7.4 **逐字节相同**（v4.0.0.0 未改载荷）：`libo3p.so` 2,132,836 B，
-   sha256 `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`；
-   `o3p.bin` 94,112 B，sha256
-   `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1` —— 同时
-   包含普通路径的 reclaim v2（多轮回收 + pipe 引擎 + `SAFE_ABORT`）、O1 双代
-   `selinux_state` 常量与四种 LKM。v3.3.7.3 的 2,128,828 B / `ef581602…`
+- 二进制为 v4.1.0 参考构建：`libo3p.so` 2,134,284 B，sha256
+   `4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`；
+   `o3p.bin` 95,560 B，sha256
+   `d565ac118d9cd7094acb35dd1e6eb7deda3114e78cda191b726314922b5fe328` —— 包含
+   普通路径的 reclaim v2（多轮回收 + pipe 引擎 + `SAFE_ABORT`）、O1 双代
+   `selinux_state` 常量、四种 LKM、companion 暂存与 O1 fork 选择/模块模式。
+   v4.0.0.0 的载荷与 v3.3.7.4 **逐字节相同**（2,132,836 B / `9f174f12…`、
+   94,112 B / `fb296b0c…`）；v3.3.7.3 的 2,128,828 B / `ef581602…`
    （`o3p.bin` 90,104 B）与 v3.3.7.2 的 1,508,628 B / `7dbef710…`
-   （`o3p.bin` 89,912 B）仅作历史参考；SukiSU-Nova LKM 只有静态兼容性检查
+   （`o3p.bin` 89,912 B）仅作历史参考。SukiSU-Nova LKM 只有静态兼容性检查
    （259 个未定义符号 `missing=0`），未在真机上加载过，旧 Ultra LKM 留在容器里
-   供旧管理器使用。
+   供旧管理器使用。`o3selhide.ko` 不在 `libo3p.so` 容器内（由 APK `assets`
+   单独打包），改它不会改变 `libo3p.so` 的 sha256，但会改变 APK 的资产与整包
+   sha256。
   影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
   调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe

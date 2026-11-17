@@ -2,12 +2,16 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v4.0.0.0 (2026-11-17), whose payload is byte-identical to v3.3.7.4
-(2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v4.1.0 (2026-11-17); it builds on v4.0.1 (status-only companion) and
+on v4.0.0.0, whose payload was byte-identical to v3.3.7.4 (2026-11-16); legacy
+v1.7–v2.1 behaviour is called out explicitly.
 
-v4.0.0.0 is a **packaging/identity release**: the payload is byte-identical to
-v3.3.7.4, the app-side device gates are unchanged, and the supported-device
-matrix / risk profile do not change.
+v4.1.0 adds the companion v4 (`hide_self` + `filter_ksu`, loaded before
+KernelSU), the O1 Traditional/Adaptive module mode and the O1 custom-`.ko`
+validator, and rebuilds the payload for the companion staging and the O1
+fork-selection plumbing. The reclaim stage / `SAFE_ABORT` configuration, the
+embedded four-LKM set and the shadow shim are unchanged, so the supported-device
+matrix and the risk profile do not change.
 
 ## Read this first
 
@@ -38,23 +42,24 @@ the kernel**, so treat it as code, not data:
   automatically falls back to the adaptive built-in LKM; the app also offers
   the fallback before the run.
 - On a recognised O1 device the app requires a two-step risk confirmation
-  before starting the payload; it is a guard against accidental runs, not a
-  safety proof.
+  before starting the payload; enabling the experimental **Adaptive** module
+  mode needs an additional warning checkbox. These are guards against accidental
+  runs, not a safety proof.
 - Since v3.1.1 the selected module is persisted in the app-specific files
   directory (`custom-ko.ko` + `custom-ko.meta`, external storage under
   `Android/data/o3.st.root1/files`) and restored on the next
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `4.0.0.0-o1-test` variant) also ship a hidden root console (long press the
+  `4.1.0-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
   away; the hidden entry is not a security boundary, and the stable build
   contains no console code at all.
 - v3.3.7.3 added a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
-  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4 and v4.0.0.0 ship the
-  same four-fork set. It is checked
+  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4, v4.0.1
+  and v4.1.0 ship the same four-fork set. It is checked
   statically only: 259 undefined symbols all resolve in the three `6.18.21`
   kernel symbol tables (`missing=0`), vermagic flags match `6.18.32`, and it
   has **not** been loaded on hardware. The legacy SukiSU-Ultra LKM (UAPI 5) and
@@ -78,8 +83,8 @@ the kernel**, so treat it as code, not data:
   those OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
-- On O1, v4.0.0.0 has the same two runtime shapes as v3.3.7.4 (byte-identical
-payload):
+- On O1, v4.1.0 keeps the two runtime shapes of v3.3.7.4 and adds the
+  experimental module-mode customisations:
   * **shadow mode** — only on the two analysed kernel builds. The payload
     neutralises two `CALL26` calls in the in-memory copy of the stock tiann
     v3.3.1 LKM — its `tracepoint_probe_register_prio` call (deferred to the
@@ -90,7 +95,11 @@ payload):
     memory, redirects `invoke_syscall` through a kprobe, and only then registers
     KSU's static `sys_enter` handler; the real table page is never written. It
     needs the tiann KernelSU manager (the app installs the bundled manager APK
-    if missing), and a custom `.ko` is disabled in this mode. If the shim is
+    if missing) in the default **Traditional** mode; the experimental
+    **Adaptive** mode picks tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova
+    from the installed manager (warning checkbox in the app), and a custom
+    `.ko` is accepted after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced).
+    The status companion loads before KernelSU in every fork path. If the shim is
     missing or fails, the payload calls `delete_module("kernelsu")`
     (`O3SHADOW_ROLLBACK`) and falls back to the next bullet — there is no
     `-ENOSYS` window. On success SELinux ends **Enforcing**.
@@ -107,6 +116,33 @@ payload):
   static can still turn a run into a kernel write to the wrong page. Treat every
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see `docs/TESTING_O1.md`.
+
+### Status companion (v4.0.1; companion v4 in v4.1.0)
+
+The APK embeds a second, optional module: `assets/o3selhide.ko` (companion v4,
+`payload/companion/o3selhide.c`, GPL-2.0, project code). The app stages it and
+the payload loads it with `finit_module` **before** KernelSU
+(`O3P_COMPANION_KO`, parameters via `O3P_COMPANION_PARAM`, default
+`min_uid=10000`). It is **not** a KernelSU fork and loads independently of the
+Traditional/Adaptive choice.
+
+- `hide_self` (default on) removes the module from `/proc/modules` and
+  `/sys/module`; it does not hide the kprobe, the code pages or the SELinux
+  hooks from a determined in-kernel check.
+- `filter_ksu` (default on) kprobes the `blr x8` write-op call inside
+  `selinux_transaction_write` and redirects it: writes from app uids
+  ≥ `min_uid` whose `context`/`access` buffer contains "ksu" return `EINVAL`
+  (printed as `o3selhide: filtered ksu transaction uid=… size=…`); all other
+  writes go to the original function.
+- Limits: the filter only covers "ksu"-containing write buffers from app uids
+  ≥ 10000, and the status-page fake remains **status-only**. This is
+  hardening/anti-detection work, not a security boundary: a kernel-level
+  observer can still see the module and the hooks, and the companion changes
+  kernel control flow (kprobe redirection) with the usual panic risk.
+- Measured (maintainer, `yingtian` / OS4.0.21, one device): the 春秋 Native
+  check-Eros result dropped from 8 to 6 flagged items, `o3selhide` absent from
+  `/proc/modules` and `/sys/module`; the remaining items are unrelated. Treat
+  it as one device's measurement, not a guarantee.
 
 
 ## Threat model
@@ -140,13 +176,13 @@ The payload modifies kernel memory only:
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
    no LKM is loaded and root exists only through rootd. In the O1 shadow
-   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4 and v4.0.0.0) the tiann LKM *is*
+   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4 and v4.1.0) the tiann LKM *is*
    loaded, but two `CALL26`
    sites in its in-memory `.init.text` copy are rewritten (`mov w0,#0` with the
    relocation cleared) — deferred `sys_enter` registration and its own
    late-load `setenforce(true)` — and the shim supplies the shadow table — see
    "O1 KernelSU shadow table" below.
-4. The reclaim stage (introduced in v3.3.7.4; unchanged in v4.0.0.0) is a
+4. The reclaim stage (introduced in v3.3.7.4; unchanged in v4.1.0) is a
    multi-round engine with a pipe engine for whole-8-KiB coverage; the
    optimisation is frozen at this configuration
    (`docs/research/SUCCESS-RATE.md`). If it cannot prove it owns the timer
@@ -166,6 +202,9 @@ Nothing is written to disk except:
 - in O1 shadow mode also `/data/local/tmp/o3ksu_shadow.ko` (the staged shim,
   embedded in the APK as `assets/o3ksu_shadow.ko`) and
   `/data/local/tmp/o3shadow_report.txt` (module/enforce/uptime report),
+- v4.0.1+ also stages the status companion as `/data/local/tmp/o3selhide.ko`
+  (mode 0644, embedded as `assets/o3selhide.ko`; loaded with `finit_module`
+  before KernelSU),
 - `/data/local/tmp/o3p_rootd.log` (mode 0600) and the proof file
   `/data/local/tmp/o3p_proof.txt` (written through `sh` redirection, so mode
   0666 before umask), plus `/data/local/tmp/o3p_stage.txt` (mode 0644),
@@ -176,9 +215,9 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged in v4.0.0.0)
+### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged in v4.1.0)
 
-The SAFE_ABORT contract (v3.3.7.4, unchanged in v4.0.0.0) exists because
+The SAFE_ABORT contract (v3.3.7.4, unchanged in v4.1.0) exists because
 reaping a task whose timer tree
 references a page the payload does not own is exactly the operation that can
 panic the kernel. On abort the payload does **not** `release_task()`; it keeps
@@ -258,7 +297,9 @@ The KernelSU LKM was built by upstream for `android17-6.18`
 relink bypasses symbol/CRC namespace checks; the module is tainted (`(O)` in
 `/proc/modules`). Treat this as a research setup, not a production root. On O1
 the rootd-only fallback loads no LKM, so this taint does not apply there;
-shadow mode loads the tiann LKM and the shim, so it does.
+shadow mode loads the tiann LKM and the shim, so it does. Since v4.0.1 the
+GPL-2.0 status companion (`o3selhide.ko`) is also loaded from the same
+out-of-tree kernel tree and taints the kernel in every run that stages it.
 
 ### Leftover files and labels
 
@@ -285,7 +326,7 @@ because it affects exploitability.
 ## Recovery / cleanup checklist
 
 1. `setenforce 0` if the network is broken (or reboot).
-2. Remove test artifacts: `rm -f /data/local/tmp/o3p* /data/local/tmp/o3p_safe_abort /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt`
+2. Remove test artifacts: `rm -f /data/local/tmp/o3p* /data/local/tmp/o3p_safe_abort /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt /data/local/tmp/o3selhide.ko`
    (root), and uninstall the APK and, if installed by the app, the KernelSU
    manager.
 3. Reboot: SELinux returns to Enforcing, `selinux_state` is intact, no root.

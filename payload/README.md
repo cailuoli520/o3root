@@ -12,13 +12,17 @@ shell-domain process.
 ```bash
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
-# -> build/o3p.bin      (payload executable, 94,112 B)
-# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,132,836 B)
+# -> build/o3p.bin      (payload executable, 95,560 B)
+# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,134,284 B)
 ```
 
-These are the v4.0.0.0 outputs; the payload is **byte-identical** to v3.3.7.4
-(v4.0.0.0 is a packaging/identity release — only the launcher icon and the APK
-version identity changed).
+These are the v4.1.0 outputs (sha256: `o3p.bin` `d565ac11…`,
+`libo3p.so` `4af538d9…`). v4.1.0 rebuilt the payload for the
+status-companion staging and the O1 fork-selection plumbing; the embedded
+four-LKM set and the shadow shim are unchanged. v4.0.1 had the same payload
+sizes (`libo3p.so` 2,134,284 B, `o3p.bin` 95,560 B) for the status-only
+companion staging; v4.0.0.0 and v3.3.7.4 had `libo3p.so` 2,132,836 B /
+`o3p.bin` 94,112 B.
 
 `mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.1
 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3)
@@ -31,6 +35,9 @@ detects the installed manager in the order tiann → KernelSU-Next →
 `com.sukisu.nova` → `com.sukisu.ultra` (or honours `O3P_KSU_FORK`), slices out
 the matching LKM and loads it; the same file can still be executed directly
 (`./libo3p.so`). The legacy single-LKM `O3KSKO01` layout remains readable.
+The status companion is **not** in this container: the app stages
+`assets/o3selhide.ko` separately and the payload loads it from
+`O3P_COMPANION_KO` (see below).
 
 ## What the payload does
 
@@ -53,7 +60,7 @@ the matching LKM and loads it; the same file can still be executed directly
    outside the skb window the payload prints
    `BAD_OFFSET_REPAIR off=0x… k=… -> pipe coverage` and switches that attempt
    to the pipe engine instead of aborting (a `BAD_OFFSET` beyond the repair
-   window still takes the SAFE_ABORT path). v4.0.0.0 ships this reclaim-v2
+   window still takes the SAFE_ABORT path). v4.0.1/v4.1.0 ship this reclaim-v2
    configuration unchanged; the success-rate optimisation is frozen at it
    (see `docs/research/SUCCESS-RATE.md`).
 4. **Write primitive**: the reap (`release_task` → `posix_cpu_timers_exit` →
@@ -61,7 +68,7 @@ the matching LKM and loads it; the same file can still be executed directly
    node's `__rb_parent_color` into an arbitrary target address. The payload
    uses it to clear `selinux_state.enforcing` (stage 0, an unaligned zero at
    `selinux_state-7`) and to rewrite `task_struct.cred` (stage 1).
-5. **SAFE_ABORT (v3.3.7.4; unchanged in v4.0.0.0)**: the payload never `release_task()`s a task whose
+5. **SAFE_ABORT (v3.3.7.4; unchanged in v4.1.0)**: the payload never `release_task()`s a task whose
    timer tree references a page it does not own. If it cannot prove ownership
    it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes the
    status file `/data/local/tmp/o3p_safe_abort` (mode 0600), and holds the
@@ -87,12 +94,26 @@ the matching LKM and loads it; the same file can still be executed directly
    init patch): `policycap` stays clean, so KernelSU's own `setenforce(1)` is
    harmless (`O3P_CODEPATCH=1` restores the legacy patch). It writes
    `/data/local/tmp/o3p_ksu.ko` and `insmod`s it from a forked `/system/bin/sh`.
-   On analyzed O1 kernels the app enables `O3P_O1_SHADOW=1`: the payload first
-   neutralises the LKM's `sys_enter` tracepoint registration, loads the LKM, then
+   On analyzed O1 kernels the app enables `O3P_O1_SHADOW=1` and passes the
+   module mode through `O3P_KSU_FORK`: **Traditional** (default) forces `tiann`
+   (the v3.3.7.2 design); **Adaptive** uses the fork matching the installed
+   manager, or a validated custom `.ko` via `O3P_CUSTOM_KO`. The shadow flow
+   then neutralises the LKM's `sys_enter` tracepoint registration, loads the LKM, then
    loads the shadow shim, which redirects `invoke_syscall` through a private
    copy of the syscall table and registers KernelSU's handler when that table
    is live — see `docs/O1_KERNELSU_SHADOW.md`.
-8. **rootd**: forks a detached root daemon; the parent execs the payload with
+8. **Status companion (v4.0.1; upgraded in v4.1.0)**: when the app stages it
+   (`O3P_COMPANION_KO`, parameters from `O3P_COMPANION_PARAM`, default
+   `min_uid=10000`), the payload loads the companion with `finit_module` after
+   the root proof and **before** KernelSU. Companion v4 (`assets/o3selhide.ko`,
+   222,256 B) fakes the SELinux status page, hides itself from `/proc/modules`
+   and `/sys/module` (`hide_self`) and filters KernelSU-policy probe writes
+   (`filter_ksu`: kprobe redirect of `selinux_transaction_write`'s write-op
+   calls; app-uid ≥ 10000 `context`/`access` writes containing "ksu" return
+   `EINVAL`). Loading before KSU is what makes it effective under the official
+   KernelSU LKM; the companion is not a KernelSU fork and is independent of the
+   fork choice.
+9. **rootd**: forks a detached root daemon; the parent execs the payload with
    `--rootd`, which listens on the abstract unix socket `@o3p_rootd` and only
    accepts peers with uid 0 or 2000 (SO_PEERCRED). Clients: `--shell "<cmd>"`.
 
@@ -119,9 +140,11 @@ unset.
 | `O3P_O1_SHADOW` | `1` | O1 shadow mode (the app enables it automatically on analyzed O1 kernels): before `insmod` the payload NOPs the stock tiann LKM's `sys_enter` tracepoint registration, loads the LKM, then loads the shadow shim, which registers KernelSU's handler only after the shadow syscall table is live. The real `sys_call_table` is never written. |
 | `O3P_SHADOW_KO` | path | shadow shim module path (default `/data/local/tmp/o3ksu_shadow.ko`; the app stages it from its assets). |
 | `O3P_O1_SHADOW_UID` | uid | KernelSU manager uid (auto-detected from known manager dirs; the app passes it too). |
+| `O3P_COMPANION_KO` | path | status companion module path (the app stages `assets/o3selhide.ko` and passes `/data/local/tmp/o3selhide.ko`); loaded with `finit_module` after the root proof and before KernelSU. Unset = skip. |
+| `O3P_COMPANION_PARAM` | string | companion module parameters; default `min_uid=10000` (the app passes it explicitly). |
 | `O3P_RELINK_ONLY` | `1` | bypass `/proc/kallsyms`; relink with the embedded 248-symbol table + slide. |
 | `O3P_KSU_FORK` | `tiann` / `next` / `sukisu` / `sukisu-nova`\|`nova` | force one embedded LKM instead of manager-based selection (`sukisu` = legacy Ultra, `sukisu-nova`/`nova` = SukiSU-Nova). |
-| `O3P_CUSTOM_KO` | path | load this user-supplied `.ko` instead of the embedded blob (v3.1). The payload validates it first (ELF64 AArch64 `ET_REL`, `.modinfo` `name=kernelsu`, same kernel series); an unreadable/rejected file or a failed `insmod` falls back to the embedded adaptive LKM automatically. |
+| `O3P_CUSTOM_KO` | path | load this user-supplied `.ko` instead of the embedded blob (v3.1). The payload validates it first (ELF64 AArch64 `ET_REL`, `.modinfo` `name=kernelsu`, same kernel series); an unreadable/rejected file or a failed `insmod` falls back to the embedded adaptive LKM automatically. On O1 shadow mode the app additionally runs `O1LkmValidator` (OK/WARN/FAIL; a FAIL verdict can be force-tried). |
 | `O3P_D3` | `1` | lab demo of the three-timerqueue single reap (D); no KernelSU, shell domain only. |
 | `O3P_D3V3` | `1` | **unsafe**: single-reap cred+enforcing+no-op experiment (v3a–v3c); panics on this kernel. |
 | `O3P_SDLOG` | `1` | mirror progress to `/sdcard/o3p_sd.log` (debugging; FUSE writes may be lost on panic). |
@@ -139,6 +162,9 @@ unset.
 | `shadow/o3ksu_shadow.c` | O1 shadow syscall-table shim (GPL-2.0): copies the 469-entry `sys_call_table` into module memory, kprobes `invoke_syscall` to swap in the shadow table, and registers KernelSU's `sys_enter` handler after the table is live. |
 | `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,288 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
+| `companion/o3selhide.c` | SELinux status companion (GPL-2.0): status-page fake, `hide_self` from `/proc/modules` + `/sys/module`, `filter_ksu` kprobe/transaction filter; loaded before KernelSU. |
+| `companion/o3selhide.ko` | prebuilt companion for `android17-6.18` (222,256 B, sha256 `e0413879…c8561`); the app copies it into `assets/`. |
+| `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0; legacy/frozen, UAPI 5) |
@@ -157,14 +183,21 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
-- The binary did **not** change in v4.0.0.0: `libo3p.so` (2,132,836 B, sha256
-  `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`) and
-  `o3p.bin` (94,112 B, sha256
-  `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1`) are
-  byte-identical to v3.3.7.4. v4.0.0.0 only re-packages the APK (new launcher
-  icon, versionCode 40000) and freezes the success-rate optimisation at this
+- The binary changed in v4.1.0: `libo3p.so` 2,134,284 B, sha256
+  `4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`;
+  `o3p.bin` 95,560 B, sha256
+  `d565ac118d9cd7094acb35dd1e6eb7deda3114e78cda191b726314922b5fe328` — the
+  change is the status-companion staging and the O1 fork-selection plumbing;
+  the embedded LKMs and the shadow shim are unchanged. v4.0.1 shipped the same
+  payload for the status-only companion staging.
+- History: the binary did **not** change in v4.0.0.0 (`libo3p.so` 2,132,836 B,
+  sha256 `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`,
+  and `o3p.bin` 94,112 B, sha256
+  `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1` were
+  byte-identical to v3.3.7.4); v4.0.0.0 only re-packaged the APK (new launcher
+  icon, versionCode 40000) and froze the success-rate optimisation at this
   configuration.
-- The binary changed in v3.3.7.4 (`libo3p.so` 2,132,836 B, sha256
+- History: the binary changed in v3.3.7.4 (`libo3p.so` 2,132,836 B, sha256
   `9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd`;
   `o3p.bin` 94,112 B, sha256
   `fb296b0c16b7b5b5305d501183a05dc6aafbac296600adb0f2897642ce799ed1`): it adds

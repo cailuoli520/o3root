@@ -2,11 +2,16 @@
 
 > 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
 
-**适用范围：** v4.0.0.0（2026-11-17；载荷与 v3.3.7.4 逐字节相同）；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** v4.1.0（2026-11-17；O1 内核模块模式、O1 自定义 `.ko`、status companion v4）；旧 v1.7–v2.1 行为会单独标注。
 
-v4.0.0.0 是“身份/打包”版本（液氧配色新图标与 UI + 主版本号），App 门禁与载荷字节同
-v3.3.7.4，支持矩阵与威胁面不变；本文件的威胁模型、副作用与恢复清单对
-v4.0.0.0 全部适用，没有新增攻击面。
+v4.1.0 在 v4.0.1（首次把 status companion 打包进 APK）之上增加两项 O1 侧能力：
+O1 影子模式可选**传统**（默认，tiann + 影子表）或**自适应**（实验性，按已装管理器
+选 tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova），以及 O1 影子模式可经
+`O1LkmValidator` 采用自定义 `.ko`。status companion v4 增加 `hide_self` 与
+`filter_ksu`（见“status companion 的隐藏与过滤”）。这些改动**不新增本地提权面**：
+payload 的 UAF、写原语、reclaim 与 `SAFE_ABORT` 和 v4.0.1 相同，App 侧只是多了
+选择与校验；但内核里多了一个会自隐藏的模块，且自适应模式与自定义 `.ko` 尚未经
+O1 真机验证，必须按实验性能力对待。
 
 ## 先读这一节
 
@@ -31,9 +36,16 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   恶意模块能做 root 能做的一切，有 bug 的模块可能让设备 panic。
 - 自定义模块被拒绝、不可读或加载失败时，载荷会自动退回自适应内置 LKM；应用在运行前
   也会提供“退回自适应”的选项。
-- O1 影子模式（v3.3.7.2 起，v4.0.0.0 保持）下自定义 `.ko` 被禁用：影子垫片依赖内置 tiann v3.3.1 LKM
-  的符号与行为，换模块会让影子表契约失效，因此 App 直接拒绝并提示
-  `O1 影子模式不支持自定义内核模块`。
+- O1 影子模式（v3.3.7.2 起；v4.1.0 起允许**经校验**的自定义 `.ko`，默认仍用内置
+  tiann v3.3.1）的自定义模块由 `O1LkmValidator` 先做兼容性检查：ELF64/AArch64
+  `ET_REL`、`.modinfo` 中 `name=kernelsu`、五个必需**定义**符号
+  （`ksu_syscall_dispatcher` / `ksu_dispatcher_nr` / `ksu_install_fd` /
+  `ksu_sys_enter_handler` / `ksu_patch_text`）、到 `setenforce` 与
+  `tracepoint_probe_register_prio` 的 `R_AARCH64_CALL26` 调用点、
+  `ksu_install_fd` 魔数 `0x6fbb3035`、同系列 vermagic；结果分 **通过 / 警告 /
+  不通过**，**不通过仍允许“仍然尝试”强制加载**。这不是安全边界：通过校验只说明
+  模块符合影子表契约，它在内核里执行时仍能做 root 能做的一切。O1 上该路径尚未经
+  真机验证。
 - 识别到 O1 机型时，App 会在启动载荷前要求两步风险确认；这只是防止误触的
   提醒，不是安全保证。
 - v3.1.1 起选中的模块会持久化在应用专用 files 目录（外部存储 `Android/data/o3.st.root1/files`，`custom-ko.ko` +
@@ -42,7 +54,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   （长按版本行）：通过三道不可跳过的
   确认后可经 rootd socket 执行任意命令。它不新增权限（正式版本来也能启动载荷），
   但把 root 命令执行缩短到一次手势；隐藏入口不是安全边界，正式版（含 v3.3.6 /
-  v3.3.7.2 / v3.3.7.3 / v3.3.7.4 / v4.0.0.0）则完全不含控制台代码。
+  v3.3.7.2 / v3.3.7.3 / v3.3.7.4 / v4.0.0.0 / v4.0.1 / v4.1.0）则完全不含控制台代码。
 - v3.3 增加实验性 O1（XRING）内核 profile，适用 `dijun` / `jinghu` /
   `violin`；v3.3.6 起支持 O1 的**两代内核**：旧代 OS4.0.0.x
   （`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
@@ -57,7 +69,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `jinghu` / OS4.0.5.0 上**影子模式实测一次成功**（SELinux 最终 Enforcing、
   管理器显示 LKM 工作中；维护者未独立复验），v3.3.6 的双常量选择随这次运行首次
   在真机上执行。O1 的 `posix_cpu_timer_del` 是旧
-  实现，可能影响 UAF 时序。v3.3.7.2 起（v4.0.0.0 保持）增加**影子 syscall 表模式**：只在上述两个精确
+  实现，可能影响 UAF 时序。v3.3.7.2 起（v4.1.0 保持默认）增加**影子 syscall 表模式**：只在上述两个精确
   内核构建上启用，载荷先 NOP 内置 tiann v3.3.1 LKM 的 `sys_enter` 注册调用
   （`CALL26`），加载 LKM 后加载 `o3ksu_shadow.ko`，由垫片把 `sys_call_table`
   复制进模块内存、以 kprobe 把 `invoke_syscall` 分发重定向到影子表，最后才让垫片
@@ -65,17 +77,21 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `delete_module("kernelsu")` 回滚，不留 `-ENOSYS` 窗口，App 回退到 rootd 路径。
   影子模式**只有这一次社区实测成功**，维护者未独立复验，重启后复测与旧代影子模式
   均未验证。宽松内核、垫片资产缺失、
-  非 tiann 管理器或垫片失败时回退到 `O3P_NOKSU=1` + `@o3p_rootd`：不加载 LKM，
+  传统模式下非 tiann 管理器或垫片失败时回退到 `O3P_NOKSU=1` + `@o3p_rootd`：不加载 LKM，
   无管理器 / `/system/bin/su`，SELinux 终态 Permissive；影子模式成功时 SELinux 由
   载荷自己写回 `/sys/fs/selinux/enforce`（`SELINUX_RESTORE rc=0 enforce=1`）回到
   **Enforcing**（LKM late-load 的 `setenforce(true)` 已被 `KSU_SE_NOP` 中和）。
-  O1 上自定义 `.ko` 会被
-  拒绝（影子模式尤其明确禁用）。宽松门禁还接受 OS4.0.x 中
+  O1 上自定义 `.ko` 在 v4.1.0 起可经
+  `O1LkmValidator` 采用（尚未真机验证）；宽松模式仍不加载 LKM、也不接受自定义模块。宽松门禁还接受 OS4.0.x 中
   `6.18.21-android17…-4k` 系列的其他构建而不逐构建比对，沿用 O1 的
   `selinux_state` 地址；静态地址若移动，可能把内核写落到错误页。**v3.3.5 及更早
   版本在新代 OTA 上会失败**（旧 `selinux_state` 地址落在 `selinux_avc` 内部而不是
   清 enforcing），新代必须用 v3.3.6+；v3.3.6 没有影子模式，要 KernelSU 需
-  v3.3.7.2 起（当前 v4.0.0.0，载荷与 v3.3.7.4 逐字节相同）。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
+  v3.3.7.2 起（当前 v4.1.0；传统模式行为与 v4.0.1 相同，载荷在 v4.0.1 起含
+  companion 暂存）。v4.1.0 的**自适应模式**只是改变影子模式下按已装管理器选择
+  的 fork（启用前有警告弹窗 + 勾选确认，选择持久化在 `o1_adaptive`）；所选 fork
+  若不满足影子表的 5 个符号 / 可中和的 `CALL26` 契约，载荷会卸载 LKM 并回退
+  rootd 路径。该模式与自定义 `.ko` 均未在 O1 真机上验证。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
   `docs/TESTING_O1.zh-CN.md`。
 
 ## 威胁模型
@@ -110,6 +126,11 @@ root 并加载 KernelSU。
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。
    v3.3.5 / v3.3.6 没有影子模式，在 O1 上始终跳过 LKM。
+4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.1.0 版
+   222,256 B）：App 先把它从 APK `assets` 经 stdin 推到
+   `/data/local/tmp/o3selhide.ko`，载荷在取得 root 之后、加载 KernelSU **之前**
+   用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000`）。
+   它不参与提权，只做 status 层隐藏与 SELinux 写入过滤（见下文）。
 
 除了以下文件，不写磁盘：
 
@@ -124,12 +145,39 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
+- status companion：`/data/local/tmp/o3selhide.ko`（v4.1.0 版 222,256 B；App 从
+  APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - O1 影子模式专用：`/data/local/tmp/o3ksu_shadow.ko`（垫片，19,288 B）与
   `/data/local/tmp/o3shadow_report.txt`（LOAD 后写的诊断报告，含 `/proc/modules`
   与 enforce/uptime 摘要），
 - App 外部文件目录下的可选日志。
 
 ## 已知副作用
+
+### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展）
+
+v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发布 APK；v4.1.0
+的 v4 版本增加两个能力：
+
+- **`hide_self`**：模块 init 后把自己从 `/proc/modules` 与 `/sys/module` 的链表中
+  摘除（`kobject_del` + `list_del_init`），摘除后 printk。隐藏是**单向的**：摘除
+  之后不能安全 `rmmod`，只能重启清除。
+- **`filter_ksu`**：kprobe `selinux_transaction_write`，把内部写 `context` /
+  `access` 的 write-op 调用重定向到自己的分发器；对 **App uid ≥ 10000** 且写入
+  buffer 含 `"ksu"`（3 字节，大小写不敏感）的 `context`/`access` 写入返回
+  `EINVAL`，其余转发给原函数。
+- 保留 v4.0.1 的 status 页伪造：kretprobe `sel_open_handle_status` 按
+  `fake_all` / `min_uid` 给指定 uid 返回伪造的 status 内容。
+
+**边界（不要夸大）：**
+
+- 只覆盖 status 层与含 `"ksu"` 的 SELinux `context` / `access` 写入；不隐藏
+  `/data/adb`、`/proc/modules` 里的 KernelSU 自己、其它内核符号或 kallsyms。
+- `filter_ksu` 只对 App uid ≥ 10000 生效；shell / root 域不受影响。
+- 必须在 **KernelSU 之前**加载；在官方 KernelSU LKM 下同样生效，顺序反过来就无效。
+- 它是一个额外的内核模块（taint 同样计入）；`hide_self` 之后用户态无法确认或卸载它。
+- 维护者在 `yingtian` / OS4.0.21 上实测（春秋 Native check-Eros 8 → 6），属于
+  单设备单次测量，不是通用反检测保证；O1 上尚未测试。
 
 ### 旧 policycap 污染（仅 `O3P_SELDIRTY=1`）→ 开启 enforcing 时断网
 
@@ -148,7 +196,7 @@ v1.8–v2.1 会探测并告警、提供一键 `su -c setenforce 0`；v3.0 已移
 v3 默认终态是 Enforcing、MAC 开启。有三种情况会让设备停在 Permissive：旧
 `O3P_SELDIRTY=1` 路径（或手动 `setenforce 0`）下的 yingtian/lhasa；O1 的
 **rootd 回退路径**（stage 0 清掉 enforcing，且没有加载 LKM 去恢复它）；以及 O1
-影子模式失败回退后的同一次运行。v3.3.7.2 起（v4.0.0.0 保持）影子模式**成功**时，由载荷在垫片生效后
+影子模式失败回退后的同一次运行。v3.3.7.2 起（v4.1.0 保持）影子模式**成功**时，由载荷在垫片生效后
 自己写回 `/sys/fs/selinux/enforce`（`SELINUX_RESTORE rc=0 enforce=1`），把 SELinux
 拉回 **Enforcing**（与 v3.3.6 及更早的 O1 行为不同；该能力已有 2026-11-15
 `jinghu` / OS4.0.5.0 一次社区实测，维护者未独立复验）。MAC 关闭期间：
@@ -172,15 +220,18 @@ KernelSU LKM 是上游为 `android17-6.18`
 因此该 taint 不适用；但 **O1 影子模式（v3.3.7.2 起）会加载同一个重链接的 tiann LKM**
 并加装 `o3ksu_shadow.ko` 垫片（kprobe + 复制的 syscall 表），该 taint 与 ABI
 风险在影子路径上同样存在；影子模式只被社区在 `jinghu` / OS4.0.5.0 上实测过一次
-（维护者未独立复验），长期稳定性未知。v3.3.7.3 起普通路径另外内置 SukiSU-Nova LKM（tag 4，619,984 B；v4.0.0.0 仍保持），它同样经运行时重链接加载、只有静态符号检查
+（维护者未独立复验），长期稳定性未知。v3.3.7.3 起普通路径另外内置 SukiSU-Nova LKM（tag 4，619,984 B；v4.1.0 仍保持），它同样经运行时重链接加载、只有静态符号检查
 （259 个未定义符号 `missing=0`），**没有在真机上加载过**；其 ABI/taint 风险与
-tiann/Next/Ultra 相同。
+tiann/Next/Ultra 相同。v4.0.1 起还会加载 companion 模块（GPL-2.0、源码在仓库），
+它是本仓库自有代码而非内核自带模块，taint 标志同样计入。
 
-### reclaim v2 的失败安全边界（v3.3.7.4 起，v4.0.0.0 沿用）
+### reclaim v2 的失败安全边界（v3.3.7.4 起，v4.0.1 / v4.1.0 沿用）
 
 v3.3.7.4 把页回收改成多轮 reclaim（默认 socketpair skb spray，新增 pipe 引擎），
 并把“确认不了受害页归属”的结局从直接 `release_task()` 改为 **`SAFE_ABORT`**。
-v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，因此下面这些安全边界的口径完全不变：
+v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 只为 companion 暂存与
+O1 fork 选择改了载荷外层（`libo3p.so` 2,134,284 B sha256 `4af538d9…`），reclaim 与
+`SAFE_ABORT` 的实现和默认值没有变化，因此下面这些安全边界的口径完全不变：
 
 - 载荷打印 `SAFE_ABORT reason=… zombie=1 reboot_required=1`、写
   `/data/local/tmp/o3p_safe_abort`，并**抱着僵尸进程直到设备重启**。App 随即把
@@ -220,12 +271,14 @@ rootd **没有 seccomp 过滤**；`system_server`、`systemui` 与普通 App 是
 ## 恢复 / 清理清单
 
 1. 如果网络坏了，先 `setenforce 0`（或重启）。
-2. 删除测试产物：`rm -f /data/local/tmp/o3p* /data/local/tmp/o3ksu_shadow.ko
-   /data/local/tmp/o3shadow_report.txt`（需 root），卸载 APK；若 App 装过
+2. 删除测试产物：`rm -f /data/local/tmp/o3p* /data/local/tmp/o3selhide.ko
+   /data/local/tmp/o3ksu_shadow.ko /data/local/tmp/o3shadow_report.txt`（需 root），卸载 APK；若 App 装过
    KernelSU 管理器，也一并卸载。
 3. 重启：SELinux 回到 Enforcing、`selinux_state` 完好、没有 root。
    若上次以 `SAFE_ABORT` 结束：必须先重启（App 会在重启前禁止重跑），重启后
    确认 `getenforce` 与网络正常，再 `rm -f /data/local/tmp/o3p_safe_abort`。
+   `o3selhide` 已 `hide_self`，不能依赖 `rmmod` 或 `/proc/modules` 判断；重启
+   即清除（残留的 `/data/local/tmp/o3selhide.ko` 文件可手动删除）。
 4. 如果你给某些 App 授予过 KSU 超级用户，`ksud`/管理器允许列表在 `/data/adb`
    下且能跨重启保留 —— 用管理器移除，或在你安装过的情况下执行
    `rm -rf /data/adb/ksu /data/adb/modules`。
