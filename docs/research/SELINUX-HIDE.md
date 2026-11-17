@@ -245,3 +245,18 @@ uid=10387 err=java.io.FileNotFoundException: /sys/fs/selinux/status: open failed
 - 上游 `selinux_hide` 的 uid>=10000 门控适用于“能打开 selinuxfs 的 app 域”（例如系统/特权应用，或带 Shizuku/root 的检测器）；对普通 untrusted_app 来说这一路本来就读不到。
 - 我们的 companion 验证改用 uid 门控等价方式：`min_uid=2000` 时 uid 0 读真实、uid 2000 读 fake；`min_uid=10000` 时 uid 0 / uid 2000 均读真实（本轮 boot `5107de5a…`、`c9d6064f…` 等日志可复现）。
 - 若要让“普通 app 也能读到 fake status”，需要额外伪造 selinuxfs 的读取路径（VFS/LSM 层），不在本 PoC 范围。
+
+### 10.6 context/access 的进一步结论（2026-11-17 深夜）
+
+尝试把 context/access 也用“调用点 kprobe 重定向”复刻，遇到两个硬约束：
+
+1. **RANDSTRUCT**：`struct selinux_state` 标注了 `__randomize_layout`，`policy` 指针的偏移在编译期随机化（依赖构建 seed）。要按“临时把 `selinux_state.policy` 切到官方 KernelSU 的 `backup_sepolicy`、调用后再切回”的思路实现，必须取得本机 vmlinux 的 BTF/DWARF 偏移；`/sys/kernel/btf/vmlinux` 对 shell 域是 EACCES（只能在提权后的 Permissive 窗口内由 payload 复制，且本机没有 DWARF 版本的 vmlinux 可直接解析）。DDK 的 6.18.32 vmlinux 与设备 6.18.21 的 RANDSTRUCT seed 不保证一致。
+2. **符号导出面**：设备 DDK 的 `Module.symvers`（18,414 项）里 `kallsyms_*` 与 `security_context_to_sid*` 系列均不可见，无法从 companion 直接调用策略转换 API；`kallsyms_on_each_match_symbol` 是否可导入需单独用最小模块实测。
+
+因此 status-only companion 是当前可交付的稳健部分；context/access 与两个 LSM 点需要额外一步：**在 Permissive 窗口内让 payload 复制 `/sys/kernel/btf/vmlinux` 并解析出本机 `selinux_state` 布局与 `backup_sepolicy` 的模块符号地址**，再把这些偏移作为模块参数传给 companion。该项工作量明显大于 status 部分，建议作为下一阶段（单独分支/单独版本）。
+
+### 10.7 现阶段可集成的形态（建议）
+
+1. **opt-in**：App 侧新增“隐藏 SELinux 修改（实验）”开关（默认关）；开启时 `PayloadRunner` 导出 `O3P_SELHIDE=1`，payload 在加载官方 KernelSU LKM 成功后，从 APK asset 释放 `o3selhide.ko` 并 finit（参数 `min_uid=10000`，O1 影子模式可设 `min_uid=2000`）。
+2. 不改官方 KernelSU LKM、不写 `.rodata`，失败时只打印日志、不影响提权流程。
+3. 已知边界：只对“能打开 selinuxfs status 的进程”生效（untrusted_app 本身被 SELinux 拒绝，见 10.5）；context/access/LSM 三点在下一阶段补齐。
