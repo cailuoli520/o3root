@@ -231,3 +231,17 @@ o3selhide: Unresolved symbol kernel_write (err -13)
 3. **两个 LSM 点**：`selinux_setprocattr`/`selinux_inode_setxattr`，做法同理（kretprobe 包装）。
 4. **与官方开关联动**：读取官方 LKM 的 `ksu_selinux_hide_enabled` 变量（需要模块 base + 符号偏移）来跟随管理器“隐藏 SELinux 修改”开关；或者由 App 侧在开关变化时通知 companion。
 5. **打包**：companion 需嵌入 payload 容器或 APK assets，再由 payload 加载（用户此前要求：验证完成前不要内置发布包）。
+
+### 10.5 app uid 直读的额外限制（重要）
+
+为了做 app uid 端到端验证，临时构建了一个 `o3.probe`（uid `10387`）读 `/sys/fs/selinux/status`。结果：
+
+```
+uid=10387 err=java.io.FileNotFoundException: /sys/fs/selinux/status: open failed: EACCES (Permission denied)
+```
+
+即 **untrusted_app 读 selinuxfs status 本身就被 SELinux 策略拒绝**（与 companion 无关；启用了 fake 页也一样打不开）。因此：
+
+- 上游 `selinux_hide` 的 uid>=10000 门控适用于“能打开 selinuxfs 的 app 域”（例如系统/特权应用，或带 Shizuku/root 的检测器）；对普通 untrusted_app 来说这一路本来就读不到。
+- 我们的 companion 验证改用 uid 门控等价方式：`min_uid=2000` 时 uid 0 读真实、uid 2000 读 fake；`min_uid=10000` 时 uid 0 / uid 2000 均读真实（本轮 boot `5107de5a…`、`c9d6064f…` 等日志可复现）。
+- 若要让“普通 app 也能读到 fake status”，需要额外伪造 selinuxfs 的读取路径（VFS/LSM 层），不在本 PoC 范围。
