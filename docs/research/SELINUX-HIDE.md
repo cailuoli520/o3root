@@ -1,0 +1,135 @@
+# KernelSU「隐藏 SELinux 修改」失效分析（`selinux_hide`）
+
+状态：静态分析（2026-11-17），**未修改代码、未重启设备**。
+现象来源：用户反馈 + 实机复现（SukiSU Nova 设置里开关为 ON，检测工具仍报「检测 SELinux Policy 时发现可疑问题」）。
+
+## 1. 功能本来该做什么
+
+KernelSU 的 `selinux_hide` 特性（`kernel/feature/selinux_hide.c`，tiann 3.3.1 与 SukiSU Nova 3.0.0 同源）让 **uid >= 10000 的应用**
+看到「没有被动过」的 SELinux 视图。它需要同时完成五件事：
+
+| # | 动作 | 实现 | 失败时 |
+|---|------|------|--------|
+| 1 | 伪造 `status` 页 | 复制 `selinux_state.status_page` 到 `fake_status`，late-load 下强制 `sequence=4 / policyload=1 / enforcing=1` | 只打印 `initialize_fake_status: ...`，可稍后重试 |
+| 2 | 替换 `sel_handle_status_ops.open` | `ksu_patch_text(&ops->open, my_sel_open_handle_status)` | **只打印错误，enable 继续** |
+| 3 | 替换 `write_op[SEL_CONTEXT]` | `ksu_patch_text(context_write, my_write_context)` | `goto unhook`，返回 **-ENOSYS** |
+| 4 | 替换 `write_op[SEL_ACCESS]` | `ksu_patch_text(access_write, my_write_access)` | 同上 |
+| 5 | LSM hook | `ksu_lsm_hook(selinux_setprocattr)`、`ksu_lsm_hook(selinux_inode_setxattr)` | 同上 |
+
+其中 #3/#4 的目标是 `security/selinux/selinuxfs.c` 的
+`static ssize_t (*const write_op[])(...)`（`const` → `.rodata`），#2 的目标是
+`static const struct file_operations sel_handle_status_ops`（同样 `.rodata`）。
+即：**这个功能依赖对只读内核数据的运行时代码/指针改写**。
+
+## 2. 两个真实的实现缺陷（与本机平台无关）
+
+### 2.1 开关「假 ON」
+
+`selinux_hide_feature_set()`（`selinux_hide.c:628`）：
+
+```c
+ksu_selinux_hide_enabled = enable;      // 先置位
+if (enable) {
+    ret = ksu_selinux_hide_enable();    // 再尝试安装 hook
+    if (!ret) ksu_selinux_hide_running = true;
+}
+return ret;                             // 失败时不回滚 enabled
+```
+
+而 `selinux_hide_feature_get()` 直接返回 `ksu_selinux_hide_enabled`。
+所以**任何一步安装失败，内核仍向管理器汇报「已启用」**；管理器
+`SettingsViewModel.setSelinuxHideEnabled` 也无视返回状态把 UI 置为 ON 并
+`execKsudFeatureSave()` 持久化。用户看到开关 ON、实际一个 hook 都没装上。
+
+### 2.2 第 2 步失败被吞掉
+
+`hook_selinux_status_open()`（`selinux_hide.c:678`）在
+`ksu_patch_text` 失败时只打印 `selinux_hide: init: patch_text sel_open_handle_status err: %d`
+并清空 slot，**不返回错误** → `enable()` 继续往下走并最终返回 0。
+结果是「status 页 hook 没装上，但功能报告成功」。
+
+## 3. 平台相关失败点：玄戒（XRING）的 EL2 写保护
+
+`ksu_patch_text` 的 arm64 实现在 `kernel/hook/arm64/patch_memory.c`：
+取目标物理地址 → `set_fixmap_offset(FIX_TEXT_POKE0, phy)` → `copy_to_kernel_nofault()` → `clear_fixmap()`，
+在 `stop_machine` 中执行。源码注释明确写：
+「不能直接改 PTE，否则会触发 MTK MKP（更高 EL）的保护；内核的 `aarch64_insn_write` 靠 fixmap 改内存，
+让 hypervisor 认为是正常内核行为。」
+
+这与我们在 O1（XRING）上观察到的 `sys_call_table` 写失败同源：**XRING 的 EL2/XHEE 会把这类
+对受保护内核页的写入挡掉**。@ayyya 在酷安（小米 15S Pro / 6.6.118）的帖子也明确写：
+「由于玄戒保护问题，隐藏 seLinux 直接修改是会失败的，所以沿用了大佬的四条备用挂钩，已经可成功隐藏」。
+
+### 我们自己的 O1 影子上还有一层叠加问题
+
+O1 影子模式加载的是 tiann KernelSU LKM + `payload/shadow/o3ksu_shadow.c` 垫片。
+垫片的 `o3_patch_pre` 只镜像 **`sys_call_table` 区间内**的 8 字节写入，然后 `return 0`
+让原 `ksu_patch_text` 继续执行。`write_op[]` / `sel_handle_status_ops.open` / LSM hook 槽
+都不在 `sys_call_table` 区间内 → 全部原样落到 `ksu_patch_text`，在 O1 上大概率失败；
+而失败又被 2.1/2.2 吞掉 → **开关 ON、实际无效**。
+
+## 4. 版本差异
+
+| 版本 | 目标数 | 备注 |
+|------|--------|------|
+| tiann 3.3.1（tag 1） | setprocattr + context_write + access_write + status.open | 无 inode_setxattr hook |
+| SukiSU Nova 3.0.0（tag 4） | 上述 + inode_setxattr | 多一个 setxattr 兜底，同样依赖 `backup_sepolicy` |
+
+两者都需要 `backup_sepolicy`（`apply_kernelsu_rules()` 在 late-load init 时用
+`ksu_dup_sepolicy(old_pol)` 创建），否则返回 `-EAGAIN` → 管理器提示“重启生效”。
+我们内置的两个 `.ko` 字符串都确认包含 `feature/selinux_hide.c` 与这些错误日志。
+
+## 5. 结论（按可能性排序）
+
+1. **开关假 ON 是确定的**（两份源码均如此），所以“看不到效果”和“UI 显示已开启”可以同时成立。
+2. **O1 影子模式必然失效**：垫片不接管这些写点，XRING EL2 会拒掉 `.rodata` 写入；
+   且失败被吞掉，最终只留下一个 ON 的开关。
+3. **O3（正常 KSU）也可能部分失效**：`hook_selinux_status_open` 失败不致命；
+   若 `status_page` 尚未建立（`initialize_fake_status: status_page not exist`），
+   fake status 永远不会被服务，app 读到的仍是真实 status。
+4. 玄戒参考方案「四条备用挂钩」= 在直接写失败时改用 **hook 四条入口**（status.open / setprocattr /
+   inode_setxattr / context+access 写路径）而不是改写 `.rodata`；对 O1 影子模式来说，
+   这与我们已有的 kprobe 垫片是同一思路，可扩展。
+
+## 6. 改进思路（待实现）
+
+### P0 修复“假 ON”（低风险、可先做）
+
+改自编译 LKM（Nova 3.0.0 源码在 `work/sukisu_nova/src`，tag 1 用 tiann 源码）：
+
+- `selinux_hide_feature_set()`：enable 失败时回滚 `ksu_selinux_hide_enabled = false`，返回真实错误；
+- `hook_selinux_status_open()` 失败改为返回错误（让 `enable()` 失败）；
+- 在每次 `ksu_patch_text` 后 **readback 校验**（`*slot == my_fn`），不匹配即打印具体地址并回滚；
+- 好处：即使平台不支持，管理器也会报错（虽然 UI 仍可能置 ON，但内核日志与 `Error: %d` 可诊断，
+  且下次开关关闭能正确清状态）。
+
+### P1 O1/O3 备用挂钩（需要新 LKM 或扩展垫片）
+
+两条可选路线：
+
+**A. 扩展 O1 垫片（改动小）**：在 `o3_shadow` 里增加
+- kprobe `sel_open` 相关调用点/hook 槽，把 fake status 的返回注入；
+- 对 `write_op` 的两条写路径，用“调用点 kprobe + 改寄存器”方式重定向到我们自己的 handler
+  （类似 `o3_invoke_pre` 改 `invoke_syscall` 的参数）。
+
+**B. 单独编译一版带备用挂钩的 KernelSU LKM**（改动大但通用）：
+- 在 `selinux_hide.c` 里遇到 `ksu_patch_text` 失败时，退回注册 kprobe/kretprobe：
+  `sel_write_context`、`sel_write_access`、`sel_open_handle_status`、`selinux_setprocattr`、`selinux_inode_setxattr`；
+- fake status 用 kprobe 的 pre_handler 直接改 `filp->private_data`；
+- 需要验证 kCFI 类型、stop_machine 之外 kprobe 的稳定性，以及 O1 影子的 sys_call_table 镜像不冲突。
+
+### P2 观测与验收
+
+- 内核日志：当前 shell 读不到 `dmesg`/`/proc/kallsyms`、无 su；需要管理器「内核日志导出」或
+  我们在自编 LKM 里把 `selinux_hide` 各步结果写到 `/data/local/tmp/selinux_hide_report.txt`。
+- 验收探针：一个 uid>=10000 的测试 APK 读取 `/sys/fs/selinux/status`（mmap）、`/sys/fs/selinux/context`
+  写读、`/proc/self/attr/current`，对比开关前后；同时读 `/proc/self/attr/exec` 看 setxattr 路径。
+- 平台差异矩阵：yingtian（O3）与 jinghu（O1）分别跑一遍，确认失败点落在 #2/#3/#4/#5 哪一步。
+
+## 7. 参考
+
+- 酷安 @婉曦（小米 15S Pro / 6.6.118）：“由于玄戒保护问题，隐藏 seLinux 直接修改是会失败的，
+  所以沿用了大佬的四条备用挂钩，已经可成功隐藏。”
+- GhostLock APK：临时 root 工具（CVE-2026-43499），内置官方 KernelSU 32680 管理器，不含自定义 LKM；
+  四挂钩实现仍在其 fork 的 LKM 中，待取源码。
+- 上游：tiann/KernelSU PR #3457（selinux_hide）、#3495（hide status）。
