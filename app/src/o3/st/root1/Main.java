@@ -97,6 +97,7 @@ public class Main extends Activity implements PayloadSink {
     private boolean o1ShadowActive;
     private byte[] shadowKoBytes;
     private int o1ShadowUid;
+    private byte[] companionKoBytes;
 
     static final String EXPECT_FP =
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
@@ -135,6 +136,12 @@ public class Main extends Activity implements PayloadSink {
                 o1Shadow = true;
                 append("O1 shadow build（垫片 " + shadowKoBytes.length + " B）");
             }
+        }
+        companionKoBytes = loadAsset("o3selhide.ko");
+        if (companionKoBytes == null) {
+            append("status companion：资产缺失，SELinux status 隐藏不可用");
+        } else {
+            append("status companion（" + companionKoBytes.length + " B）");
         }
         restoreCustomKo();
         checkFirmware();
@@ -1270,11 +1277,15 @@ public class Main extends Activity implements PayloadSink {
             append("boot_id=" + runBootId);
         }
         if (o1ShadowActive) {
-            new Thread(new PayloadRunner(payloadPath, this, "tiann", null, null, null,
-                    false, "o1", shadowKoBytes, true, o1ShadowUid), "payload").start();
+            PayloadRunner pr = new PayloadRunner(payloadPath, this, "tiann", null, null, null,
+                    false, "o1", shadowKoBytes, true, o1ShadowUid);
+            pr.setCompanion(companionKoBytes);
+            new Thread(pr, "payload").start();
         } else {
-            new Thread(new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
-                    customKoExtPath, customKoForced, o1Profile ? "o1" : null), "payload").start();
+            PayloadRunner pr2 = new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
+                    customKoExtPath, customKoForced, o1Profile ? "o1" : null);
+            pr2.setCompanion(companionKoBytes);
+            new Thread(pr2, "payload").start();
         }
     }
 

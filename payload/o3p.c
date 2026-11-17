@@ -1560,6 +1560,33 @@ static int o3_shadow_install(void){
   return rc;
 }
 
+static void o3_status_probe(const char*tag){
+ int fd=open("/sys/fs/selinux/status",O_RDONLY);
+ if(fd<0){printf("STAT %s open_err=%d",tag,errno);putchar(10);fflush(stdout);return;}
+ void*m=mmap(0,4096,PROT_READ,MAP_PRIVATE,fd,0);
+ if(m==MAP_FAILED){printf("STAT %s mmap_err=%d",tag,errno);putchar(10);}
+ else{unsigned int*p=(unsigned int*)m;printf("STAT %s version=%u seq=%u enf=%u pol=%u deny=%u",tag,p[0],p[1],p[2],p[3],p[4]);putchar(10);munmap(m,4096);}
+ fflush(stdout);close(fd);
+}
+static void companion_load(void){
+ const char*p=getenv("O3P_COMPANION_KO"); if(!p||!*p)return;
+ const char*par=getenv("O3P_COMPANION_PARAM"); if(!par||!*par)par="min_uid=10000";
+ int fd=open(p,O_RDONLY); if(fd<0){printf("COMPANION open_err=%d",errno);putchar(10);fflush(stdout);return;}
+ errno=0; int rc=(int)syscall(SYS_finit_module,fd,par,0); int e=errno; close(fd);
+ printf("COMPANION load rc=%d errno=%d param=%s",rc,e,par); putchar(10); fflush(stdout);
+}
+
+static int ksym_print(const char*name){
+ FILE*f=fopen("/proc/kallsyms","r"); if(!f){printf("KSYM %s fopen_err",name);putchar(10);return -1;}
+ char line[256]; unsigned long long a; char t; char sym[160]; int found=0;
+ while(fgets(line,sizeof line,f)){
+  if(sscanf(line,"%llx %c %159s",&a,&t,sym)==3 && !strcmp(sym,name)){printf("KSYM %s=0x%llx type=%c",name,a,t);putchar(10);fflush(stdout);found=1;break;}
+ }
+ fclose(f);
+ if(!found){printf("KSYM %s=NOTFOUND",name);putchar(10);}
+ return found?0:-1;
+}
+
 static void armed_tail(pid_t pid){
  printf("UIDNOW uid=%d euid=%d gid=%d\n",(int)getuid(),(int)geteuid(),(int)getgid());
  {struct __user_cap_header_struct hh;struct __user_cap_data_struct dd[2];memset(dd,0,sizeof dd);hh.version=_LINUX_CAPABILITY_VERSION_3;hh.pid=0;
@@ -1568,6 +1595,7 @@ static void armed_tail(pid_t pid){
  if(g_armed){
   root_proof();
   stage_note("ROOT_OK");
+  companion_load();
   if(g_un){
    if(!getenv("O3P_NOKSU")){
     int shadow=getenv("O3P_O1_SHADOW")?1:0;
@@ -1579,6 +1607,7 @@ static void armed_tail(pid_t pid){
     }
    }
   } else { printf("KSU_SKIP no_slide\n");fflush(stdout); }
+  ksym_print("selinux_state"); ksym_print("selinux_enforcing"); ksym_print("ksu_selinux_hide_enabled"); ksym_print("backup_sepolicy"); ksym_print("sel_write"); ksym_print("sel_write_context"); ksym_print("sel_write_access"); ksym_print("sel_open_handle_status"); ksym_print("security_hook_heads");
   if(access("/data/local/tmp/o3p_post.sh",F_OK)==0){run_sh("sh /data/local/tmp/o3p_post.sh","/data/local/tmp/o3p_post.out",25000);read_file_print("/data/local/tmp/o3p_post.out","POSTOUT");}
   rootd_start();rootd_cmd("id; echo ---; getenforce");
  }
@@ -1658,6 +1687,7 @@ static void perf_prepare(void){
 }
 
 int main(int argc,char**argv){
+ if(argc>1 && strcmp(argv[1],"--stat")==0){ o3_status_probe("cli"); return 0; }
  if(argc>1&&!strcmp(argv[1],"--rootd")){rootd_main();return 0;}
  if(argc>2&&!strcmp(argv[1],"--shell")){return rootd_client(argv[2]);}
  {ssize_t rl=readlink("/proc/self/exe",g_self,sizeof g_self-1);if(rl>0)g_self[rl]=0;}

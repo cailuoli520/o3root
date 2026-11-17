@@ -131,7 +131,7 @@ if [ -n "${NDK_CC:-}" ]; then
   log=$(mktemp)
   if bash payload/build-payload.sh >"$log" 2>&1; then
     got=$("$PY" -c "import hashlib;print(hashlib.sha256(open('payload/build/libo3p.so','rb').read()).hexdigest())")
-    want=9f174f122d474bd133665805681dea451f6aaaacc45045d0aa1555e49d8364fd
+    want=4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08
     if [ "$got" = "$want" ]; then ok "libo3p.so sha256 matches reference"; else bad "libo3p.so sha256 $got != $want"; fi
   else
     bad "payload build failed"; tail -20 "$log" | sed 's/^/        /'
@@ -148,7 +148,7 @@ if [ -n "${ANDROID_JAR:-}" ] && [ -n "${BUILD_TOOLS:-}" ] && [ -n "${SHIZUKU_JAR
     if [ -x "$BUILD_TOOLS/aapt2" ] || [ -x "$BUILD_TOOLS/aapt2.exe" ]; then
       AAPT2="$BUILD_TOOLS/aapt2"; [ -x "$AAPT2" ] || AAPT2="$BUILD_TOOLS/aapt2.exe"
       v=$("$AAPT2" dump badging app/o3root2.apk 2>/dev/null | grep -o "versionName='[^']*'" | head -1)
-      case "$v" in *"'4.0.0.0'"*) ok "APK rebuilt ($v)";; *) bad "APK version $v (expected 4.0.0.0)";; esac
+      case "$v" in *"'4.0.1'"*) ok "APK rebuilt ($v)";; *) bad "APK version $v (expected 4.0.1)";; esac
       c=$("$AAPT2" dump xmltree app/o3root2.apk --file AndroidManifest.xml 2>/dev/null | grep -c ConsoleActivity || true)
       if [ "${c:-0}" = "0" ]; then ok "stable APK has no console activity"; else bad "stable APK contains ConsoleActivity"; fi
     else
@@ -160,10 +160,10 @@ if [ -n "${ANDROID_JAR:-}" ] && [ -n "${BUILD_TOOLS:-}" ] && [ -n "${SHIZUKU_JAR
   rm -f "$log"
   if [ "${VERIFY_BETA:-0}" = "1" ]; then
     log=$(mktemp)
-    if BETA=1 BETA_VERSION=4.0.0.0-o1-test BETA_CODE=40001 bash app/build.sh >"$log" 2>&1; then
+    if BETA=1 BETA_VERSION=4.0.1-o1-test BETA_CODE=40002 bash app/build.sh >"$log" 2>&1; then
       if [ -x "$BUILD_TOOLS/aapt2" ] || [ -x "$BUILD_TOOLS/aapt2.exe" ]; then
         v=$("$AAPT2" dump badging app/o3root2.apk 2>/dev/null | grep -o "versionName='[^']*'" | head -1)
-        case "$v" in *"'4.0.0.0-o1-test'"*) ok "beta APK rebuilt ($v)";; *) bad "beta APK version $v (expected 4.0.0.0-o1-test)";; esac
+        case "$v" in *"'4.0.0.0-o1-test'"*) ok "beta APK rebuilt ($v)";; *) bad "beta APK version $v (expected 4.0.1-o1-test)";; esac
         c=$("$AAPT2" dump xmltree app/o3root2.apk --file AndroidManifest.xml 2>/dev/null | grep -c ConsoleActivity || true)
         if [ "${c:-0}" -ge 1 ]; then ok "test APK contains the console activity"; else bad "test APK is missing ConsoleActivity"; fi
       else

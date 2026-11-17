@@ -18,6 +18,8 @@ public class PayloadRunner implements Runnable {
     private final byte[] shadowKo;
     private final boolean o1Shadow;
     private final int shadowUid;
+    private byte[] companionKo;
+    private String companionParam = "min_uid=10000";
 
     public PayloadRunner(String payloadPath, PayloadSink sink) {
         this(payloadPath, sink, null, null, null, null, false);
@@ -107,6 +109,15 @@ public class PayloadRunner implements Runnable {
                     sink.onLine("custom ko: 未能推送到设备，本次使用自适应内置模块");
                 }
             }
+            if (companionKo != null && companionKo.length > 0) {
+                String compPath = stageCompanionKo(companionKo);
+                if (compPath != null) {
+                    env = env + "export O3P_COMPANION_KO='" + compPath + "'; "
+                            + "export O3P_COMPANION_PARAM='" + companionParam + "'; ";
+                } else {
+                    sink.onLine("status companion: 未能推送到设备，SELinux status 隐藏不可用");
+                }
+            }
             String bin = "/data/local/tmp/o3p_" + System.currentTimeMillis() + ".bin";
             String cmd = env + "cp '" + payloadPath + "' " + bin
                     + " && chmod 755 " + bin
@@ -176,10 +187,31 @@ public class PayloadRunner implements Runnable {
         }
     }
 
+    void setCompanion(byte[] data) {
+        setCompanion(data, null);
+    }
+
+    void setCompanion(byte[] data, String param) {
+        this.companionKo = data;
+        if (param != null && param.length() > 0) {
+            this.companionParam = param;
+        }
+    }
+
+    /* Push the selinux status companion to /data/local/tmp over stdin. */
+    private String stageCompanionKo(byte[] data) {
+        return stageKoBlob(data, "/data/local/tmp/o3selhide.ko", "companion ko");
+    }
+
     /* Push the shadow shim to /data/local/tmp over stdin (the app's private
        files are not readable by the shell uid). */
     private String stageShadowKo(byte[] data) {
-        String path = "/data/local/tmp/o3ksu_shadow.ko";
+        return stageKoBlob(data, "/data/local/tmp/o3ksu_shadow.ko", "shadow ko");
+    }
+
+    /* Push a .ko blob to /data/local/tmp over stdin (the app's private files
+       are not readable by the shell uid). */
+    private String stageKoBlob(byte[] data, String path, String label) {
         try {
             String cmd = "rm -f '" + path + "' 2>/dev/null; cat > '" + path + "'; "
                     + "chmod 644 '" + path + "'; wc -c < '" + path + "'";
@@ -198,13 +230,13 @@ public class PayloadRunner implements Runnable {
             int code = p.waitFor();
             long size = sizeOf(new String(bos.toByteArray(), "UTF-8"));
             if (code == 0 && size == data.length) {
-                sink.onLine("shadow ko -> " + path + " (" + data.length + " B)");
+                sink.onLine(label + " -> " + path + " (" + data.length + " B)");
                 return path;
             }
-            sink.onLine("shadow ko: 推送失败 rc=" + code + " size=" + size);
+            sink.onLine(label + ": 推送失败 rc=" + code + " size=" + size);
             return null;
         } catch (Throwable t) {
-            sink.onLine("shadow ko: 推送失败 " + t);
+            sink.onLine(label + ": 推送失败 " + t);
             return null;
         }
     }

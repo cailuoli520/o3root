@@ -23,8 +23,8 @@ cd "$(dirname "$0")"
 : "${KEY_PASS:?set KEY_PASS}"
 PY=${PY:-python3}
 BETA=${BETA:-0}
-BETA_VERSION=${BETA_VERSION:-3.2.1-console}
-BETA_CODE=${BETA_CODE:-18}
+BETA_VERSION=${BETA_VERSION:-4.0.1-o1-test}
+BETA_CODE=${BETA_CODE:-40002}
 SHADOW=${SHADOW:-1}
 SHADOW_KO=${SHADOW_KO:-$PWD/../payload/shadow/o3ksu_shadow.ko}
 if [ "$SHADOW" = "1" ]; then
@@ -52,6 +52,10 @@ if [ "$SHADOW" = "1" ]; then
   cp "$SHADOW_KO" build/assets/o3ksu_shadow.ko
   echo "shadow ko: $SHADOW_KO"
 fi
+COMPANION_KO=${COMPANION_KO:-$PWD/../payload/companion/o3selhide.ko}
+[ -f "$COMPANION_KO" ] || { echo "companion ko not found: $COMPANION_KO" >&2; exit 2; }
+cp "$COMPANION_KO" build/assets/o3selhide.ko
+echo "companion ko: $COMPANION_KO"
 cp "$ANDROID_JAR" build/cp/android.jar
 for a in api provider aidl shared; do cp "$SHIZUKU_JARS/$a-classes.jar" "build/cp/$a.jar"; done
 cp "$PAYLOAD" build/lib/arm64-v8a/libo3p.so
@@ -80,8 +84,8 @@ import os, sys
 src = open('AndroidManifest.xml', encoding='utf-8').read()
 code = os.environ.get('BETA_CODE', '18')
 name = os.environ.get('BETA_VERSION', '3.2.1-console')
-out = src.replace('android:versionCode="40000"', 'android:versionCode="%s"' % code)
-out = out.replace('android:versionName="4.0.0.0"', 'android:versionName="%s"' % name)
+out = src.replace('android:versionCode="40001"', 'android:versionCode="%s"' % code)
+out = out.replace('android:versionName="4.0.1"', 'android:versionName="%s"' % name)
 act = ('        <activity\n'
        '            android:name=".ConsoleActivity"\n'
        '            android:exported="false"\n'
@@ -90,7 +94,7 @@ out = out.replace('</application>', act + '</application>')
 open(sys.argv[1], 'w', encoding='utf-8').write(out)
 PY
 else
-  echo "variant: stable (no console, 4.0.0.0)"
+  echo "variant: stable (no console, 4.0.1)"
   KEEP=()
   for f in "${SRCS[@]}"; do
     case "$f" in
