@@ -2,7 +2,7 @@
 
 > English: [`PROFILES.md`](PROFILES.md).
 
-Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label，v4.0.0.0 起配液氧配色新图标与 UI；v4.0.1 起把 status companion 打包进 APK；v4.1.0 起 O1 影子模式支持传统/自适应两种内核模块模式与经校验的自定义 `.ko`；项目名仍是 O3 Root；包名仍 `o3.st.root1`，可覆盖升级）用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、
+Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label，v4.0.0.0 起配液氧配色新图标与 UI；v4.0.1 起把 status companion 打包进 APK；v4.1.0 起 O1 影子模式支持传统/自适应两种内核模块模式与经校验的自定义 `.ko`；v4.1.1 只更新 status companion（`/sys/fs/selinux/access` 响应 `seqno` 改写）；项目名仍是 O3 Root；包名仍 `o3.st.root1`，可覆盖升级）用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、
 哪条已经真机验证、以及什么时候**不要**急着拆成独立 flavor 或独立分支。
 
 ## 两条配置档
@@ -24,8 +24,8 @@ Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label，v4.0.0.0 起配�
    `SAFE_ABORT reason=… zombie=1 reboot_required=1`（安全中止，须重启设备后再试）。
 2. **O1 影子路径**：已分析内核：`KSU_TP_NOP n=1` → `KSU_MODULE LIVE` →
    `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → 管理器。
-   v4.1.0 起加载 KernelSU 之前多一行 companion（`COMPANION load rc=0 errno=0
-   param=min_uid=10000`），并使用 `O1 内核模块模式: 传统…` / `自适应…` 行；自定义
+   v4.0.1 起加载 KernelSU 之前多一行 companion（v4.1.1 为 224,496 B；`COMPANION load
+   rc=0 errno=0 param=min_uid=10000`），并使用 `O1 内核模块模式: 传统…` / `自适应…` 行；自定义
    `.ko` 时另有 `O1 自定义模块验证: 通过/警告/不通过`。
 3. **O1 回退（rootd）**：宽松系列、垫片资产缺失或 `O3SHADOW_ROLLBACK`：stage 0/1
    仍执行，`@o3p_rootd` 提供 root，无管理器，终态 Permissive。
@@ -33,14 +33,14 @@ Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label，v4.0.0.0 起配�
 
 ## 版本与发布策略
 
-- **只发一个稳定 APK**（当前 `v4.1.0`，versionCode 40100），四条路径自动判定，用户不需要选。
+- **只发一个稳定 APK**（当前 `v4.1.1`，versionCode 40101），四条路径自动判定，用户不需要选。
 - O1 的状态按路径分别写在 `README.md`、`docs/TESTING_O1.md` 和发布帖的支持表里；
   O1 影子模式目前只有一次社区实测（2026-11-15，`jinghu` / OS4.0.5.0，维护者未复验），
   不要把它描述成维护者验证或广泛验证。v4.1.0 的 O1 改动（传统/自适应模块模式、经
   `O1LkmValidator` 的自定义 `.ko`）尚未经 O1 真机验证，默认仍是自 v3.3.7.2 起未变的
-  传统模式；支持矩阵与风险面不变（O1 影子模式与两代常量逻辑未改，仍只有 `jinghu`
-  一次社区实测，维护者未独立复验）。companion 的 8 → 6 结果只是维护者单设备实测，
-  不是通用反检测保证。
+  传统模式（v4.1.1 未改 O1 路径）；支持矩阵与风险面不变（O1 影子模式与两代常量逻辑未改，仍只有 `jinghu`
+  一次社区实测，维护者未独立复验）。companion 的 8 → 6（v4.1.0）与修复前 7 → 6（v4.1.1，
+  与干净启动基线一致）都只是维护者单设备实测，不是通用反检测保证。
 - 功能分支（`o1-ksu-shadow`、`o1-shadow-integration`）合入 `main` 并打 tag 后删除；
   只保留 tag。
 - 只有测试者需要额外日志/隐藏控制台时才做 O1 专用测试包：`BETA=1 BETA_VERSION=…-o1-test

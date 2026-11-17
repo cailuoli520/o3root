@@ -260,3 +260,77 @@ uid=10387 err=java.io.FileNotFoundException: /sys/fs/selinux/status: open failed
 1. **opt-in**：App 侧新增“隐藏 SELinux 修改（实验）”开关（默认关）；开启时 `PayloadRunner` 导出 `O3P_SELHIDE=1`，payload 在加载官方 KernelSU LKM 成功后，从 APK asset 释放 `o3selhide.ko` 并 finit（参数 `min_uid=10000`，O1 影子模式可设 `min_uid=2000`）。
 2. 不改官方 KernelSU LKM、不写 `.rodata`，失败时只打印日志、不影响提权流程。
 3. 已知边界：只对“能打开 selinuxfs status 的进程”生效（untrusted_app 本身被 SELinux 拒绝，见 10.5）；context/access/LSM 三点在下一阶段补齐。
+
+## 11. Resolution (v4.1.1) — access-seqno rewrite instead of policy translation
+
+Sections 8–10 established the platform facts behind the failure: on XRING
+(`yingtian` / O3 and the O1 shadow path) every `ksu_patch_text` write to
+`.rodata` reports success but is silently dropped by EL2/XHEE, while kprobe
+text patches do land. v4.0.1/v4.1.0 therefore shipped a status-only companion
+that replaces `filp->private_data` with a fake page via
+`register_kretprobe("sel_open_handle_status")`; section 10.6 deferred
+context/access because a real policy translation needs KernelSU's
+`backup_sepolicy`.
+
+**What check-Eros still saw.** With the pre-v4.1.1 companion loaded,
+`/sys/fs/selinux/status` reported the upstream late-load values
+(version=1, sequence=4, enforcing=1, policyload=1, deny_unknown=1), but
+`/sys/fs/selinux/access` responses still came from the live policy modified by
+`apply_kernelsu_rules()`: `check-Eros 4.6.3` cross-checks the
+`status.sequence/policyload` pair against the `seqno` field of the
+`av_decision` line and flagged `status.sequence/policyload、access seqno` as the
+"检测 SELinux Policy" card (7 anomaly items in total, one more than a clean
+boot).
+
+**Why translating through the backup policy is not possible for us.** Upstream
+KernelSU computes `av_decision` against KernelSU's own pre-injection policy
+copy (`ksu_dup_sepolicy(old_pol)` → `backup_sepolicy`, seqno=1), so its access
+responses agree with the late-load status values by construction. Our external
+companion cannot reproduce that: (a) `struct selinux_state` is
+`__randomize_layout` (RANDSTRUCT), so the `policy` pointer offset is fixed per
+build seed and cannot be computed from the DDK vmlinux; (b) `backup_sepolicy`
+is a KernelSU-internal symbol, not exported to an independent module; (c) the
+device DDK `Module.symvers` does not expose the `security_context_to_sid*` /
+`kallsyms_*` conversion surface needed to rebuild a policy view. Lifting that
+would require the payload to copy `/sys/kernel/btf/vmlinux` inside the
+Permissive window and resolve the `selinux_state` layout plus the module symbol
+address — the multi-stage work noted in 10.6, not a companion-only change.
+
+**The v4.1.1 fix: rewrite the response token.** Because the detector reads the
+seqno field rather than the full policy verdict, the companion keeps the
+kprobe/call-site redirection already validated in 9.1: a kprobe on the
+`blr x8` call site inside `selinux_transaction_write` dispatches
+`SEL_CONTEXT` (5) / `SEL_ACCESS` (6) writes to the companion; for
+`SEL_ACCESS` the `av_decision` line (`"%x %x %x %x %u %x"`: allowed,
+`0xffffffff`, auditallow, auditdeny, seqno, flags) has its seqno token
+rewritten from the live policy value **2** (after KernelSU rule injection) to
+the clean-boot value **1** for app uids (≥ 10000). The fake status page, the
+app-uid `context`/`access` "ksu" filter and module self-hiding are unchanged;
+`assets/o3selhide.ko` is now 224,496 B, sha256
+`4c6eb682ca93efa851c7555b5066cb446b97c3fdb3d525e0709ec1fe7b0be213` (APK
+`release/o3root2-v4.1.1.apk` 14,456,469 B, sha256
+`8abf0f26a02902a4d7ef5be4b6eccbb07680690d88f60db9c13aa440f92a465b`,
+versionCode 40101). It changes the status/seqno view only — the av_decision
+content itself is still computed against the injected policy, and privileges
+and behaviour are untouched.
+
+**Measured before/after** (maintainer, `yingtian`, Xiaomi Pad 9 Pro Max,
+`OS4.0.21.0.XBMCNXM`, kernel
+`6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; 春秋 Native
+check-Eros 4.6.3):
+
+| state | anomaly items | "检测 SELinux Policy" card |
+|---|---|---|
+| clean boot, no KernelSU (baseline) | 6 | absent |
+| KernelSU + pre-v4.1.1 companion | 7 | present (`status.sequence/policyload、access seqno`) |
+| KernelSU + v4.1.1 companion | 6 | absent |
+
+Evidence screenshots: `work/selhide_companion_seqno/det_baseline.png` (clean
+boot, 6 items), `det_apk2.png` (KernelSU + shipped v4.1.1 companion, 6 items),
+and the earlier failing run `det_v9.png` (7 items, with the SELinux card). The
+app end-to-end flow was not re-run for v4.1.1 because only the companion asset
+changed; the shipped `assets/o3selhide.ko` was verified byte-identical inside
+the APK and loaded through the payload path. Known limits: only the seqno
+token is rewritten, only for app uids ≥ 10000, and only where the detector
+reads the status/access surface — this is not general anti-detection, and the
+ordinary `untrusted_app` domain still cannot open selinuxfs at all (10.5).

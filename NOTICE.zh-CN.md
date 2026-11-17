@@ -5,6 +5,8 @@
 本仓库是安全研究工具。请只在你本人拥有的硬件上运行。仓库内置或构建时依赖的若干
 组件属于第三方软件，各有自己的许可证与再分发条件。
 
+> v4.1.1（2026-11-18）只更新 status companion（`o3selhide.ko` 224,496 B，对 App uid 的
+> `/sys/fs/selinux/access` 响应 `seqno` 改写），不改提权路径、内置第三方组件清单与许可证范围。
 > v4.1.0（2026-11-17）起 O1 精确内核影子模式新增传统 / 自适应内核模块模式与自定义 `.ko` 校验
 > （`O1LkmValidator`），并在 v4.0.1 引入的 status companion 上升级到 v4（`o3selhide.ko`，
 > GPL-2.0，随 APK assets 分发；源码在 `payload/companion/`）；其余载荷提权路径、内置第三方组件
@@ -28,7 +30,8 @@
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。
   - `app/assets/ksu-manager.apk` —— 同一 release 的 KernelSU 管理器 APK。
-  - 发布 APK（`release/o3root2-v4.1.0.apk`；历史版本 `release/o3root2-v4.0.1.apk`、
+  - 发布 APK（`release/o3root2-v4.1.1.apk`；历史版本 `release/o3root2-v4.1.0.apk`、
+    `release/o3root2-v4.0.1.apk`、
     `release/o3root2-v4.0.0.0.apk`、`release/o3root2-v3.3.7.4.apk` 与 `release/o3root2-v3.3.7.3.apk`
     （后两者已从 `release/` 移除）、`release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
     `release/test/o3root2-v3.3.5-o1-test.apk`）
@@ -84,9 +87,9 @@
 
 - `payload/shadow/o3ksu_shadow.ko`（GPL-2.0，19,288 B，`payload/shadow/` 源码构建）——
   O1 影子 syscall 表垫片；v3.3.7.2 起随 APK assets 分发。
-- `payload/companion/o3selhide.ko`（GPL-2.0，v4.1.0：222,256 B，`payload/companion/` 源码构建）——
-  status companion（status 页伪造 + `hide_self` + `filter_ksu`）；v4.0.1 起随 APK assets 分发
-  （v4.0.1 为 status-only 版，211,440 B）。
+- `payload/companion/o3selhide.ko`（GPL-2.0，v4.1.1：224,496 B，`payload/companion/` 源码构建）——
+  status companion（status 页伪造 + `hide_self` + `filter_ksu` + `access` 响应 `seqno` 改写）；
+  v4.0.1 起随 APK assets 分发（v4.0.1 为 status-only 版 211,440 B，v4.1.0 为 222,256 B）。
 - 两者均由本仓库源码构建，源码在同一仓库内提供，满足 GPL-2.0 再分发时的源码义务；不包含第三方代码。
 
 ## Shizuku 客户端库（Apache-2.0）

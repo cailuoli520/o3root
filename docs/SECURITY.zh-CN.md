@@ -2,7 +2,7 @@
 
 > 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
 
-**适用范围：** v4.1.0（2026-11-17；O1 内核模块模式、O1 自定义 `.ko`、status companion v4）；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** v4.1.1（2026-11-18；status companion 的 access seqno 修复）；v4.1.0（2026-11-17；O1 内核模块模式、O1 自定义 `.ko`、status companion v4）的其余行为继续适用；旧 v1.7–v2.1 行为会单独标注。
 
 v4.1.0 在 v4.0.1（首次把 status companion 打包进 APK）之上增加两项 O1 侧能力：
 O1 影子模式可选**传统**（默认，tiann + 影子表）或**自适应**（实验性，按已装管理器
@@ -11,7 +11,9 @@ O1 影子模式可选**传统**（默认，tiann + 影子表）或**自适应**�
 `filter_ksu`（见“status companion 的隐藏与过滤”）。这些改动**不新增本地提权面**：
 payload 的 UAF、写原语、reclaim 与 `SAFE_ABORT` 和 v4.0.1 相同，App 侧只是多了
 选择与校验；但内核里多了一个会自隐藏的模块，且自适应模式与自定义 `.ko` 尚未经
-O1 真机验证，必须按实验性能力对待。
+O1 真机验证，必须按实验性能力对待。**v4.1.1 只更新 status companion**（对 app uid
+改写 `/sys/fs/selinux/access` 响应里的 `seqno`），不改变提权面、策略本身或其它
+副作用口径。
 
 ## 先读这一节
 
@@ -87,9 +89,10 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   `selinux_state` 地址；静态地址若移动，可能把内核写落到错误页。**v3.3.5 及更早
   版本在新代 OTA 上会失败**（旧 `selinux_state` 地址落在 `selinux_avc` 内部而不是
   清 enforcing），新代必须用 v3.3.6+；v3.3.6 没有影子模式，要 KernelSU 需
-  v3.3.7.2 起（当前 v4.1.0；传统模式行为与 v4.0.1 相同，载荷在 v4.0.1 起含
+  v3.3.7.2 起（当前 v4.1.1；传统模式行为与 v4.0.1 相同，载荷在 v4.0.1 起含
   companion 暂存）。v4.1.0 的**自适应模式**只是改变影子模式下按已装管理器选择
-  的 fork（启用前有警告弹窗 + 勾选确认，选择持久化在 `o1_adaptive`）；所选 fork
+  的 fork（启用前有警告弹窗 + 勾选确认，选择持久化在 `o1_adaptive`）；v4.1.1 未改
+  O1 路径。所选 fork
   若不满足影子表的 5 个符号 / 可中和的 `CALL26` 契约，载荷会卸载 LKM 并回退
   rootd 路径。该模式与自定义 `.ko` 均未在 O1 真机上验证。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
   `docs/TESTING_O1.zh-CN.md`。
@@ -126,11 +129,12 @@ root 并加载 KernelSU。
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。
    v3.3.5 / v3.3.6 没有影子模式，在 O1 上始终跳过 LKM。
-4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.1.0 版
-   222,256 B）：App 先把它从 APK `assets` 经 stdin 推到
+4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.1.1 版
+   224,496 B）：App 先把它从 APK `assets` 经 stdin 推到
    `/data/local/tmp/o3selhide.ko`，载荷在取得 root 之后、加载 KernelSU **之前**
    用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000`）。
-   它不参与提权，只做 status 层隐藏与 SELinux 写入过滤（见下文）。
+   它不参与提权，只做 status 层隐藏、SELinux 写入过滤与 `access` 响应 `seqno`
+   改写（见下文）。
 
 除了以下文件，不写磁盘：
 
@@ -145,7 +149,7 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
-- status companion：`/data/local/tmp/o3selhide.ko`（v4.1.0 版 222,256 B；App 从
+- status companion：`/data/local/tmp/o3selhide.ko`（v4.1.1 版 224,496 B；App 从
   APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - O1 影子模式专用：`/data/local/tmp/o3ksu_shadow.ko`（垫片，19,288 B）与
   `/data/local/tmp/o3shadow_report.txt`（LOAD 后写的诊断报告，含 `/proc/modules`
@@ -154,7 +158,7 @@ root 并加载 KernelSU。
 
 ## 已知副作用
 
-### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展）
+### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno）
 
 v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发布 APK；v4.1.0
 的 v4 版本增加两个能力：
@@ -168,6 +172,10 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
   `EINVAL`，其余转发给原函数。
 - 保留 v4.0.1 的 status 页伪造：kretprobe `sel_open_handle_status` 按
   `fake_all` / `min_uid` 给指定 uid 返回伪造的 status 内容。
+- **`access` 响应 seqno 改写（v4.1.1）**：`access` 的 write handler 返回后，对
+  App uid ≥ 10000 把 av_decision ASCII 响应的 `seqno` 字段改写为干净启动值 1
+  （KernelSU 注入规则后真实值为 2）。只改这一个 token，不改变策略判定结果、
+  `allowed` / `auditallow` / `auditdeny` / `flags` 字段与响应长度。
 
 **边界（不要夸大）：**
 
@@ -176,8 +184,9 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
 - `filter_ksu` 只对 App uid ≥ 10000 生效；shell / root 域不受影响。
 - 必须在 **KernelSU 之前**加载；在官方 KernelSU LKM 下同样生效，顺序反过来就无效。
 - 它是一个额外的内核模块（taint 同样计入）；`hide_self` 之后用户态无法确认或卸载它。
-- 维护者在 `yingtian` / OS4.0.21 上实测（春秋 Native check-Eros 8 → 6），属于
-  单设备单次测量，不是通用反检测保证；O1 上尚未测试。
+- 维护者在 `yingtian` / OS4.0.21 上实测（春秋 Native check-Eros；v4.1.0 为 8 → 6，
+  v4.1.1 为修复前 7 → 6 = 干净启动基线），属于单设备单检测器测量，不是通用反检测
+  保证；O1 上尚未测试。
 
 ### 旧 policycap 污染（仅 `O3P_SELDIRTY=1`）→ 开启 enforcing 时断网
 
@@ -196,7 +205,7 @@ v1.8–v2.1 会探测并告警、提供一键 `su -c setenforce 0`；v3.0 已移
 v3 默认终态是 Enforcing、MAC 开启。有三种情况会让设备停在 Permissive：旧
 `O3P_SELDIRTY=1` 路径（或手动 `setenforce 0`）下的 yingtian/lhasa；O1 的
 **rootd 回退路径**（stage 0 清掉 enforcing，且没有加载 LKM 去恢复它）；以及 O1
-影子模式失败回退后的同一次运行。v3.3.7.2 起（v4.1.0 保持）影子模式**成功**时，由载荷在垫片生效后
+影子模式失败回退后的同一次运行。v3.3.7.2 起（v4.1.0 / v4.1.1 保持）影子模式**成功**时，由载荷在垫片生效后
 自己写回 `/sys/fs/selinux/enforce`（`SELINUX_RESTORE rc=0 enforce=1`），把 SELinux
 拉回 **Enforcing**（与 v3.3.6 及更早的 O1 行为不同；该能力已有 2026-11-15
 `jinghu` / OS4.0.5.0 一次社区实测，维护者未独立复验）。MAC 关闭期间：
@@ -225,11 +234,11 @@ KernelSU LKM 是上游为 `android17-6.18`
 tiann/Next/Ultra 相同。v4.0.1 起还会加载 companion 模块（GPL-2.0、源码在仓库），
 它是本仓库自有代码而非内核自带模块，taint 标志同样计入。
 
-### reclaim v2 的失败安全边界（v3.3.7.4 起，v4.0.1 / v4.1.0 沿用）
+### reclaim v2 的失败安全边界（v3.3.7.4 起，v4.0.1 / v4.1.0 / v4.1.1 沿用）
 
 v3.3.7.4 把页回收改成多轮 reclaim（默认 socketpair skb spray，新增 pipe 引擎），
 并把“确认不了受害页归属”的结局从直接 `release_task()` 改为 **`SAFE_ABORT`**。
-v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 只为 companion 暂存与
+v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 / v4.1.1 只为 companion 暂存与
 O1 fork 选择改了载荷外层（`libo3p.so` 2,134,284 B sha256 `4af538d9…`），reclaim 与
 `SAFE_ABORT` 的实现和默认值没有变化，因此下面这些安全边界的口径完全不变：
 

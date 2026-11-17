@@ -11,6 +11,13 @@ v4.1.0 是**功能版本**：O1 精确内核影子模式新增**内核模块模�
 都不变，本文描述的链路与常量对 v4.1.0 全部适用；新增的两条 O1 能力与 companion
 见下方新增小节，且 **O1 新增能力尚未经真机验证**。
 
+v4.1.1 是 **companion-only 补丁**（2026-11-18）：status companion 更新为 224,496 B
+（sha256 `4c6eb682…`），对 app uid（≥ 10000）的 `/sys/fs/selinux/access` 响应
+改写 av_decision 的 `seqno`（KernelSU 注入规则后为 2 → 干净启动值 1），并保留
+伪状态页（version=1、sequence=4、enforcing=1、policyload=1、deny_unknown=1）与
+`ksu` 过滤/自隐藏。App UI、载荷 loader、利用链、门禁与内置 LKM 集合均无变化；
+本文对 v4.1.1 同样适用。
+
 ## 目标 profile
 
 | 项 | 值 |
@@ -73,11 +80,11 @@ ldr  x9, [x8, #0x10] ; 解引用 parent->rb_left
   `[N+0x10] = S` 让第二次删除落在假节点上，只产生可容忍的 `WARN`（要求
   `panic_on_warn=0`）。
 
-## 页回收（v3.3.7.4 起、v4.0.1 / v4.1.0 沿用的 reclaim v2）
+## 页回收（v3.3.7.4 起、v4.0.1 / v4.1.0 / v4.1.1 沿用的 reclaim v2）
 
 UAF 触发后需要把已释放的 `posix_timers_cache` order-1 slab 页重新拿回来。v3.3.7.4
 把它重做成多轮 reclaim，并保留原有的 socketpair skb spray 作为默认引擎；
-v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 只为 status companion
+v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 / v4.1.1 只为 status companion
 增加了暂存与 `finit_module` 调用（`libo3p.so` 2,134,284 B sha256 `4af538d9…`，
 `o3p.bin` 95,560 B sha256 `d565ac11…`），reclaim 与 `SAFE_ABORT` 的实现和默认值
 没有改动，因此下面的行为完全不变：
@@ -97,7 +104,7 @@ v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 只为 status c
   生命周期已修复，`free_slab` 统计不再失真。
 - 实测（维护者在 `yingtian` / OS4.0.21 上）：10 次冷启动 8/10 成功、2 次
   `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；完整数据见
-  `docs/research/SUCCESS-RATE.md`。v4.0.1 / v4.1.0 沿用该记录（reclaim 配置未变，未做
+  `docs/research/SUCCESS-RATE.md`。v4.0.1 / v4.1.0 / v4.1.1 沿用该记录（reclaim 配置未变，未做
   新的真机验证）；成功率优化已按该 SLUB 分析冻结，未采用任何代码改动。
 
 `SAFE_ABORT` 只把风险延后：若持有僵尸的载荷被杀（手动重启 / OOM / force-stop），
@@ -143,7 +150,7 @@ LKM。
 ## KernelSU 加载
 
 1. 预编译 LKM 以 v2 容器追加在载荷之后（每项 24 字节条目表 + `O3KSKM02`/count
-trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v4.1.0 不变）：
+trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v4.1.0 / v4.1.1 不变）：
 KernelSU v3.3.1（tag 1，375,328 B）、KernelSU-Next v3.4.2（tag 2，473,552 B）、
 旧 SukiSU-Ultra v4.2.1-r2（tag 3，569,752 B，旧管理器专用、冻结）、
 **SukiSU-Nova v3.0.0**（tag 4，619,984 B，sha256 `823a82a7…`，新管理器专用）。
@@ -180,7 +187,7 @@ KernelSU-Next v3.4.2 / 仅 SukiSU v4.2.1-r2）：每次冷启动应用都识别�
 容器切出对应 LKM（写入 `/data/local/tmp/o3p_ksu.ko` 的大小分别为 375,328 /
 473,552 / 569,752 B），模块 `Live`、SELinux 仍 Permissive（v2.x 时代）、Wi‑Fi
 正常，且对应管理器被拉到前台。
-v3.3.7.3 新增、v4.1.0 仍保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
+v3.3.7.3 新增、v4.1.0 / v4.1.1 仍保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
 兼容性检查（259 个未定义符号在三个 6.18.21 内核符号表中全部存在、`missing=0`；
 vermagic flags 与 6.18.32 一致），**未在真机上加载过**；旧 Ultra LKM 的镜像
 验证也只覆盖旧 `com.sukisu.ultra` 管理器。
@@ -291,7 +298,7 @@ skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）�
 root 只由 `@o3p_rootd` 提供，v3.3.7.2 则改用下面的影子表。测试指南见
 `docs/TESTING_O1.zh-CN.md`。
 
-### v3.3.7.2–v4.1.0 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
+### v3.3.7.2–v4.1.1 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
 
 v3.3.5 / v3.3.6 在 O1 上完全跳过 KernelSU LKM：LKM 的 `stop_machine` 页补丁写不
 进 EL2 保护的 `sys_call_table`，而它的 `sys_enter` tracepoint hook 却会把分发改
@@ -333,9 +340,10 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    `evidence/o1-shadow-success-2026-11-15/`），但**维护者未独立复验**，旧代、
    `dijun`/`violin`、重启后复测与模块安装仍未验证；不要把它写成“维护者已验证”。
    v4.0.0.0 / v4.0.1 没有改动 O1 路径、影子逻辑未改，也没有新增真机验证；
-   v4.1.0 默认传统模式保持该行为，新增的自适应模式与自定义 `.ko` 未真机验证。
+   v4.1.0 默认传统模式保持该行为，新增的自适应模式与自定义 `.ko` 未真机验证；
+   v4.1.1 只改 companion，未改 O1 路径。
 
-### v4.0.1–v4.1.0 —— status companion（`o3selhide.ko`）
+### v4.0.1–v4.1.1 —— status companion（`o3selhide.ko`）
 
 v4.0.1 把 SELinux status companion 作为独立 LKM 放进 APK `assets/`，由 App 经
 Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_module`——顺序
@@ -348,7 +356,8 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
 2. 载荷：`armed_tail()` 在 `ROOT_OK` 后调 `companion_load()`，`finit_module`
    该文件，日志 `COMPANION load rc=0 errno=0 param=min_uid=10000`；失败只打印
    rc/errno，不阻断提权与 KSU 加载。
-3. companion v4（v4.1.0，222,256 B）：`hide_self` 用
+3. companion（v4.1.0 为 v4，222,256 B；v4.1.1 为 224,496 B，sha256
+   `4c6eb682…`）：`hide_self` 用
    `kobject_del(&THIS_MODULE->mkobj.kobj)` + `list_del_init(&THIS_MODULE->list)`
    让模块从 `/proc/modules` 与 `/sys/module` 消失（不可安全卸载，只能重启恢复）；
    `filter_ksu` 解析 `selinux_transaction_write` 与 `write_op[]` 表项
@@ -356,15 +365,20 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
    调用点，kprobe pre-handler 把 `x8` 换成分发函数：连接进程 uid≥`min_uid` 且
    写入 buffer 含 `"ksu"` 时返回 `-EINVAL`，否则转原 handler；kretprobe
    `sel_open_handle_status`（v4.0.1 起）对 uid≥`min_uid` 的进程伪造
-   `/sys/fs/selinux/status` 页（`fake_all` 可放开门槛）。
+   `/sys/fs/selinux/status` 页（`fake_all` 可放开门槛）。v4.1.1 增加
+   `access` 响应 `seqno` 改写：`sel_write_access` 返回后，对 app uid ≥ 10000 把
+   av_decision ASCII 响应的第 5 个字段（`seqno`，KernelSU 注入规则后为 2）
+   改写为干净启动值 1，其余字段与策略判定不动（上游用注入前 backup policy 计算
+   `seqno=1`；我们拿不到 backup policy，只能在响应里改写）。
 4. 边界：只在 status 页与这两条写路径层面隐藏；`filter_ksu` 只对含 `"ksu"` 的
    写入且仅 app uid≥10000 生效；`hide_self` 若调用 `rmmod` 不可行，只能重启。
-   原理与真机记录见 `docs/research/SELINUX-HIDE.md`（该文件保留 PoC 阶段结论，
-   最终以 `payload/companion/o3selhide.c` 为准）。
+   原理与真机记录见 `docs/research/SELINUX-HIDE.zh-CN.md`（该文件保留 PoC 阶段
+   结论并新增 v4.1.1 解决章节，最终以 `payload/companion/o3selhide.c` 为准）。
 
-### v4.1.0 —— O1 内核模块模式与自定义 `.ko`
+### v4.1.0 / v4.1.1 —— O1 内核模块模式与自定义 `.ko`
 
-v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，载荷侧不再写死 tiann：
+v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，载荷侧不再写死 tiann
+（v4.1.1 未改 O1 路径，本节两档行为继续适用）：
 
 - **传统模式（默认）**：tiann v3.3.1 LKM + `o3ksu_shadow.ko` 影子表，行为与
   v3.3.7.2–v4.0.1 相同；`O3P_KSU_FORK=tiann`。
@@ -407,7 +421,8 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
   拉起 `sh`，把文件复制到 `/data/local/tmp/o3p_<millis>.bin` 并执行。
 - 状态探测：`grep -c kernelsu /proc/modules; getenforce; pm path
   me.weishu.kernelsu`。
-- companion 暂存（v4.0.1 起）：App 从 APK assets 读 `o3selhide.ko`，经
+- companion 暂存（v4.0.1 起；v4.1.0 升到 v4，v4.1.1 为 224,496 B）：
+  App 从 APK assets 读 `o3selhide.ko`，经
   Shizuku shell 推到 `/data/local/tmp/o3selhide.ko` 并导出
   `O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`；载荷在 KSU 之前加载它。
 - O1 内核模块模式（v4.1.0）：模块行可切“传统/自适应”，选择持久化；影子模式
@@ -421,7 +436,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（旧代）与
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（新代），两者都显示
   为“已分析构建”；其他 `6.18.21-android17…-4k` 构建走宽松路径并给出更强警告。
-  v4.1.0 的门禁与 v4.0.0.0 / v4.0.1 相同：`yingtian` 的 OS4.0.16 / 4.0.19 / 4.0.21
+  v4.1.0 的门禁与 v4.0.0.0 / v4.0.1 相同（v4.1.1 未变）：`yingtian` 的 OS4.0.16 / 4.0.19 / 4.0.21
   是同一内核 blob，`lhasa` 的 OS4.0.26.0 同 blob 同版本串、门禁通过且静态偏移
   适用（未真机验证）。v3.3.7.2 起这两条精确路径打印 `固件门禁通过（O1 影子模式：<代号> / <内核>）`，
   并启用影子模式（要求 APK 内置 `assets/o3ksu_shadow.ko`；默认传统模式要求
@@ -459,7 +474,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.1.0 保持）
+### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.1.0 / v4.1.1 保持）
 
 两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
 `SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按
@@ -474,7 +489,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
 | `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
 | 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功（`jinghu` / OS4.0.5.0），维护者未独立复验 |
-| v3.3.7.2–v4.1.0 影子模式 | 设计可用（`o3ksu_shadow.ko`，默认传统模式用 tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测）；v4.1.0 新增自适应/自定义 `.ko`，未真机验证 |
+| v3.3.7.2–v4.1.1 影子模式 | 设计可用（`o3ksu_shadow.ko`，默认传统模式用 tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测）；v4.1.0 新增自适应/自定义 `.ko`，未真机验证；v4.1.1 未改 O1 路径 |
 
 `init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
 `INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构
@@ -482,12 +497,12 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
 的实现不同（见上）。新代 `selinux_state` 的值与 yingtian 常量相同
 （`0xffffffc082959630`），但这是两个不同镜像——不要因为地址相同就跳过
 `-7` 写偏移的相邻对象复核。v3.3.7.2 的影子模式只对这两代精确构建启用（v3.3.7.4 / v4.0.0.0 / v4.0.1
-相同；v4.1.0 默认传统模式仍如此，App 侧 `O1_KERNELS` 精确命中 + 内置垫片
+相同；v4.1.0 默认传统模式仍如此、v4.1.1 未变，App 侧 `O1_KERNELS` 精确命中 + 内置垫片
 资产）；支持新一代 O1 内核时，除了
 `O1_KERNELS` / 载荷 release 串分支 / `selinux_state` 常量，还必须确认垫片所需
 符号（`ksu_syscall_dispatcher`、`ksu_dispatcher_nr`、`ksu_install_fd`、
 `ksu_patch_text`、`ksu_sys_enter_handler`）与 `CALL26` 注册点仍存在，并各自
-验证后才能启用影子模式；v4.1.0 的自适应模式/自定义 `.ko` 也以同样的符号与
+验证后才能启用影子模式；v4.1.0 的自适应模式/自定义 `.ko`（v4.1.1 未变）也以同样的符号与
 `CALL26` 约定为门禁（`O1LkmValidator`），新增 fork 必须同时满足。
 
 ### 移植到其它内核
@@ -529,7 +544,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
    由 release 字符串选择，不要把其中一个折叠或覆盖掉；门禁也要同时接受两代
    构建串。v3.3.7.2 起门禁还决定是否启用影子模式（精确内核 + APK 内置垫片），
    新增内核必须显式加入 `O1_KERNELS` 并逐项验证，否则只会走 rootd 回退。
-   v4.1.0 起的自适应模式与自定义 `.ko` 也要求目标 LKM 通过 `O1LkmValidator` 的
+   v4.1.0 起的自适应模式与自定义 `.ko`（v4.1.1 未变）也要求目标 LKM 通过 `O1LkmValidator` 的
    5 个定义符号与两处 `CALL26` 检查；companion 还要目标内核导出
    `selinux_transaction_write` 等符号——不满足时只能保留传统模式/rootd 回退。
 

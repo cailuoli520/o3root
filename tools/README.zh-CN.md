@@ -37,6 +37,8 @@ python3 tools/unpack_boot.py out/boot.img          # -> out/kernel
   分析。
 - v4.1.0 在 v4.0.1 的发布线上增加 O1 内核模块模式（传统/自适应）、O1 自定义
   `.ko` 校验与 status companion v4；`tools/` 下的脚本本次仍未改动，发布 APK 与
-  哈希见 `README.zh-CN.md` 与 `release/SHA256SUMS.txt`。
+  哈希见 `README.zh-CN.md` 与 `release/SHA256SUMS.txt`。v4.1.1 是 companion-only
+  补丁（`/sys/fs/selinux/access` 响应 `seqno` 改写），不改 `tools/` 脚本、载荷或
+  其它发布产物。
 - v4.0.0.0 是历史身份/打包版本（液氧配色新图标与 UI + 主版本号），未改动
   `tools/` 下的脚本与载荷容器布局；其载荷与 v3.3.7.4 逐字节相同。

@@ -8,10 +8,11 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-11-17)
+## Current publication state (2026-11-18)
 
-- `main` head: the v4.1.0 release commit (`git log -1`); tag `v4.1.0` → that
-  commit. Tags `v4.0.1` (previous stable; its APK stays in `release/`),
+- `main` head: the v4.1.1 release commit (`git log -1`); tag `v4.1.1` → that
+  commit. Tags `v4.1.0` (previous stable; its APK stays in `release/`),
+  `v4.0.1` (previous stable; its APK stays in `release/`),
   `v4.0.0.0` (packaging/identity release; APK stays in `release/`),
   `v3.3.7.4` (older stable; its APK was withdrawn from the tree),
   `v3.3.7.3` (withdrawn earlier), `v3.3.7.2` (withdrawn earlier), `v3.3.6`,
@@ -19,9 +20,35 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   `v3.2.1-console`, `v3.3.5-o1-test` and
   `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
   `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
-- Releases: **v4.1.0** (**Oxygen Root**) is marked **Latest** with
-  `o3root2-v4.1.0.apk` (14,456,469 B, sha256 `b21f0fa9…f976f409`) and
-  `SHA256SUMS.txt`. It adds three changes on top of v4.0.1: the O1
+- Releases: **v4.1.1** (**Oxygen Root**) is marked **Latest** with
+  `o3root2-v4.1.1.apk` (14,456,469 B, sha256 `8abf0f26…f92a465b`) and
+  `SHA256SUMS.txt`. It is a **companion-only patch** on v4.1.0: no app
+  UI/behaviour changes and no payload-loader changes. The SELinux status
+  companion (`assets/o3selhide.ko` 224,496 B, sha256 `4c6eb682…0be213`) now
+  rewrites the seqno field of `/sys/fs/selinux/access` av_decision responses
+  from the post-injection policy value (**2**, after KernelSU rule injection)
+  back to the clean-boot value **1** for app uids (≥ 10000), while keeping the
+  fake status page (version=1, sequence=4, enforcing=1, policyload=1,
+  deny_unknown=1), the app-uid `context`/`access` "ksu" filter and module
+  self-hiding. Root cause: KernelSU's own "hide SELinux modifications" is
+  non-functional on XRING kernels — `ksu_patch_text` silently fails to write
+  `.rodata` under EL2 stage-2 protection — so v4.1.0's status-only fake left
+  `access` responses carrying seqno 2 against the fake status values and
+  春秋 check-Eros flagged `status.sequence/policyload、access seqno`; upstream
+  KernelSU computes access decisions against the pre-injection backup policy
+  (seqno=1), but the companion cannot reach that backup policy, so it rewrites
+  the response token instead. Payload unchanged from v4.1.0 (`libo3p.so`
+  2,134,284 B sha256 `4af538d9…`, `o3p.bin` 95,560 B sha256 `d565ac11…`);
+  shadow shim unchanged (19,288 B sha256 `1acab527…`); reclaim/`SAFE_ABORT`
+  **frozen**. Maintainer-measured on `yingtian` / `OS4.0.21.0.XBMCNXM` /
+  kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`: with
+  KernelSU + the shipped companion, 春秋 Native check-Eros 4.6.3 shows **6**
+  anomaly items, identical to the clean-boot baseline with no KernelSU (6);
+  the "检测 SELinux Policy" card is gone (7 items before the fix). App E2E was
+  not re-run because only the companion asset changed; the shipped asset was
+  verified byte-identical inside the APK and loaded through the payload path.
+  **v4.1.0** (14,456,469 B, sha256 `b21f0fa9…f976f409`) is the previous stable
+  and adds three changes on top of v4.0.1: the O1
   **Traditional/Adaptive** module modes (Traditional default = tiann v3.3.1 +
   shadow syscall table; Adaptive experimental, picks tiann / KernelSU-Next /
   SukiSU-Ultra / SukiSU-Nova from the installed manager behind a warning plus
@@ -79,21 +106,22 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   do not re-upload it as Latest.
 - v3.3.5-o1-test is no longer the O1 testers' build: it embeds only the
   **legacy** O1 `selinux_state` constant and fails on OS4.0.5.0 / OS4.0.6.0.
-  O1 testers should run the **v4.1.0 stable APK**, which carries both O1
+  O1 testers should run the **v4.1.1 stable APK**, which carries both O1
   constants and the shadow mode for the two analysed kernels; the Traditional
-  shadow flow is unchanged from v3.3.7.3/v3.3.7.4/v4.0.1, and v4.1.0 adds the
+  shadow flow is unchanged from v3.3.7.3/v3.3.7.4/v4.0.1, and v4.1.0 added the
   experimental Adaptive module mode plus the `O1LkmValidator` custom-`.ko` path
-  (neither has an O1 hardware run) and the companion v4. The shadow staging build
+  (neither has an O1 hardware run) and the companion v4, with v4.1.1 changing
+  only the companion. The shadow staging build
   `3.3.6-o1-shadow-test` (versionCode 27) existed only on the unreleased
   `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is not a
   separate publication.
 - The v3.1.1 APK moved out of the tree (it stays in git history at tag
   `v3.1.1`); v3.0 and v2.1 keep their APKs attached to their releases.
-- `scripts/verify.sh` covers the v4.1.0 tree (release APK sha256 against
-  `SHA256SUMS.txt`, versionName `4.1.0`, versionCode 40100, no console
-  activity, payload/shim/companion hashes); with `VERIFY_BETA=1` it also
-  builds and checks a test variant (`4.1.0-o1-test`, versionCode 40101, not
-  published).
+- `scripts/verify.sh` covers the v4.1.1 tree (versionName `4.1.1`,
+  versionCode 40101, no console activity, payload/shim hashes and the new
+  companion hash, plus the release APK sha256 check); with `VERIFY_BETA=1` it
+  also builds and checks a test variant (`4.1.1-o1-test`, versionCode 40102,
+  not published).
 - The four-LKM change is **not hardware-tested**: the SukiSU-Nova LKM (259
   undefined symbols) was checked only statically against the three 6.18.21
   kernel symbol tables (all symbols present, `missing=0`; vermagic flags match
@@ -109,9 +137,10 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   reboot/stability are untested — never claim it is maintainer-verified. The
   v3.3.7.4 maintainer measurements above are for the O3 (`yingtian`) payload
   flow, not for O1; v4.0.0.0 and v4.0.1 added no O1 code, and v4.1.0's new
-  Adaptive/custom-`.ko` options have no O1 run (default remains Traditional).
-  The companion's check-Eros 8 → 6 result is a single `yingtian` measurement,
-  not O1 evidence. The other O1 hardware evidence is the legacy rootd-only
+  Adaptive/custom-`.ko` options have no O1 run (default remains Traditional),
+  and v4.1.1 changes only the companion. The companion check-Eros results
+  (8 → 6 in v4.1.0; 6 against the 6-item clean-boot baseline in v4.1.1) are
+  single `yingtian` measurements, not O1 evidence. The other O1 hardware evidence is the legacy rootd-only
   community report (`TESTING_O1.md`).
 
 ## 1. Create an empty repository
@@ -141,8 +170,9 @@ publishing target.
 
 ## 2. Publish the release
 
-The built APKs are committed at `release/o3root2-v4.1.0.apk`,
-`release/o3root2-v4.0.1.apk`, `release/o3root2-v4.0.0.0.apk`,
+The built APKs are committed at `release/o3root2-v4.1.1.apk`,
+`release/o3root2-v4.1.0.apk`, `release/o3root2-v4.0.1.apk`,
+`release/o3root2-v4.0.0.0.apk`,
 `release/o3root2-v3.3.6.apk`, `release/o3root2-v3.3.5.apk`,
 `release/o3root2-v3.3.apk`, `release/beta/o3root2-v3.2.1-console.apk` and
 `release/test/o3root2-v3.3.5-o1-test.apk` (the previous
@@ -151,34 +181,34 @@ v3.3.7.3 stay in git history at tags `v3.3.7.4` / `v3.3.7.3`), each next to its
 own `SHA256SUMS.txt`. Tag and push first:
 
 ```bash
-git tag -a v4.1.0 -m "v4.1.0: O1 traditional/adaptive modes, custom-LKM validator, companion v4"
-git push origin main v4.1.0
+git tag -a v4.1.1 -m "v4.1.1: SELinux-hide companion access-seqno fix"
+git push origin main v4.1.1
 ```
 
-Earlier tags (`v4.0.1`, `v4.0.0.0`, `v3.3.7.4`, `v3.3.7.3`, `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
+Earlier tags (`v4.1.0`, `v4.0.1`, `v4.0.0.0`, `v3.3.7.4`, `v3.3.7.3`, `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
 `v3.3.5-o1-test`, `v3.3.4-o1-test`) were pushed with their own releases and
 stay where they are. Create the new release in the web UI, or with `glab`
 (GitLab) / `gh` (a GitHub mirror, if one ever returns) — files are positional,
 and the channel flag marks it Latest/pre-release:
 
 ```bash
-glab release create v4.1.0 --name "Oxygen Root v4.1.0" --notes-file notes.md \
-  release/o3root2-v4.1.0.apk release/SHA256SUMS.txt
-# GitHub equivalent: gh release create v4.1.0 --title "Oxygen Root v4.1.0" \
+glab release create v4.1.1 --name "Oxygen Root v4.1.1" --notes-file notes.md \
+  release/o3root2-v4.1.1.apk release/SHA256SUMS.txt
+# GitHub equivalent: gh release create v4.1.1 --title "Oxygen Root v4.1.1" \
 #   --notes-file notes.md --verify-tag --latest \
-#   release/o3root2-v4.1.0.apk release/SHA256SUMS.txt
+#   release/o3root2-v4.1.1.apk release/SHA256SUMS.txt
 ```
 
 The historical `v3.3.5-o1-test` pre-release and its files under `release/test/`
 stay as they are; do not re-upload it as Latest, and do not publish the
-verify-only `4.1.0-o1-test` test build.
+verify-only `4.1.1-o1-test` test build.
 
 The test APKs have versionCode 18 (console) and 26 (O1 test), the merged
 shadow staging build had 27, the withdrawn v3.3.7.2 was 31, v3.3.7.3 was 32 and
 the withdrawn v3.3.7.4 was 33 — all are **below** v4.0.0.0 (40000) and v4.0.1
 (40001), so they do not install over those as a normal upgrade
 (`adb install -r` fails with `INSTALL_FAILED_VERSION_DOWNGRADE`). The published
-stable v4.1.0 is 40100; the verify-only `4.1.0-o1-test` variant (code 40101)
+stable v4.1.1 is 40101; the verify-only `4.1.1-o1-test` variant (code 40102)
 does install over it, but uninstall it before returning to the release build. Uninstall the stable
 build first for the older variants, or wait for the next test variant built by
 `VERIFY_BETA=1` (not published). Keeping the committed copies makes
@@ -221,37 +251,43 @@ Use it only on devices you own. The CVE is public; the README and
    历史 GitHub 链接仅作存档，不要当作发布目标。镜像说明见 `docs/MIRRORS.md`。
 2. 在目标平台建**空**仓库 `o3root`（不要初始化 README）：
    `git remote add origin <url>` → `git push -u origin main`。
-3. `git tag v4.1.0 && git push origin v4.1.0`；在 Releases 上传
-   `release/o3root2-v4.1.0.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
-   v4.1.0（**Oxygen Root**）在 v4.0.1 之上加入三项：O1 内核模块**传统/自适应**
-   模式（传统为默认：tiann v3.3.1 + 影子表；自适应为实验性：按已装管理器选择
-   tiann / KernelSU-Next / SukiSU Ultra / SukiSU Nova，需警告 + 勾选确认，
-   选择持久化到 SharedPreferences，尚未在 O1 真机验证）、O1 自定义 `.ko`
-   （新增 `O1LkmValidator`：ELF64/AArch64 `ET_REL`、`name=kernelsu`、5 个必需
-   符号、到 `setenforce` 与 `tracepoint_probe_register_prio` 的 `CALL26`、
-   `ksu_install_fd` 魔数 `0x6fbb3035`、同系列 vermagic；分 OK/WARN/FAIL，
-   FAIL 可强制尝试；`PayloadRunner` 不再硬编码 tiann）、**companion v4**
-   （`assets/o3selhide.ko` 222,256 B、`hide_self` + `filter_ksu`，在 KernelSU
-   之前加载）。载荷重建：`libo3p.so` 2,134,284 B、`o3p.bin` 95,560 B；影子
-   shim 不变（19,288 B）；reclaim / `SAFE_ABORT` 配置冻结。维护者在
-   `yingtian` / OS4.0.21 实测：冷启动仍 **8/10**；companion 使春秋 Native
-   check-Eros 检测项 **8 → 6**（`o3selhide` 不再出现在 `/proc/modules` 与
-   `/sys/module`，剩余 6 项与本项目无关）。限制：自适应模式与 O1 自定义 `.ko`
-   **尚未在 O1 真机验证**（默认仍为传统）；`filter_ksu` 只覆盖 app uid
-   ≥ 10000 且含 "ksu" 的 context/access 写入；自隐藏仍为 status-only；持锁
-   载荷被杀时 `SAFE_ABORT` 仍非绝对安全。上一版 v4.0.1（14,444,181 B、
-   sha256 `fc129599…`、code 40001）首次内置仅 status 的 companion；
-   v4.0.0.0（14,341,716 B、sha256 `0068c417…`、code 40000）为打包/身份发布
-   （载荷与 v3.3.7.4 逐字节相同，新增图标与液氧配色，成功率优化冻结）。
-   更早的 v3.3.7.4 / v3.3.7.3 已从 `release/` 撤下、仅在 git tag 中保留，
-   不要重新传成 Latest。O1 行为：默认传统模式与 v4.0.1 相同（影子模式配
-   tiann，rootd 仍是回退）；自适应/自定义 `.ko` 尚无 O1 真机运行。历史预发布
-   `v3.3.5-o1-test` 保持原样：它只带旧版 O1 `selinux_state` 常量，在
-   OS4.0.5.0 / 4.0.6.0 上会失败。不要发布 `4.1.0-o1-test` 验证构建。
+3. `git tag v4.1.1 && git push origin v4.1.1`；在 Releases 上传
+   `release/o3root2-v4.1.1.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
+   v4.1.1（**Oxygen Root**，14,456,469 B、sha256 `8abf0f26…`、code 40101）
+   是 v4.1.0 之上的**仅 companion 补丁**：不改 App UI/行为，也不改 payload
+   加载器。SELinux 隐藏 companion（`assets/o3selhide.ko` 224,496 B、
+   sha256 `4c6eb682…`）把 `/sys/fs/selinux/access` av_decision 响应中的
+   seqno 从注入后策略值 **2** 改写回干净启动值 **1**（仅 app uid ≥ 10000），
+   同时保留伪装的 status 页（version=1、sequence=4、enforcing=1、
+   policyload=1、deny_unknown=1）、app uid 的 "ksu" context/access 过滤与
+   模块自隐藏。根因：KernelSU 自带的「隐藏 SELinux 修改」在玄戒内核上失效
+   （`ksu_patch_text` 对 `.rodata` 的写入被 EL2 stage-2 保护静默丢弃），
+   v4.1.0 的 companion 只伪造 status 页，access 响应仍带注入后的 seqno 2，
+   与伪装的 status 值不一致，春秋 check-Eros 因此报
+   `status.sequence/policyload、access seqno`。上游 KernelSU 用注入前备份策略
+   （seqno=1）计算 access 决策所以自洽；我们的 companion 拿不到该备份策略，
+   因此改为改写响应 token。载荷与 v4.1.0 相同（`libo3p.so` 2,134,284 B、
+   `o3p.bin` 95,560 B）、影子 shim 不变（19,288 B）、reclaim / `SAFE_ABORT`
+   配置冻结。维护者在 `yingtian` / OS4.0.21.0.XBMCNXM 实测：KernelSU +
+   随包 companion 下春秋 Native check-Eros 4.6.3 为 **6** 项异常，与无
+   KernelSU 干净启动基线（6 项）完全一致，"检测 SELinux Policy" 卡片消失
+   （修复前为 7 项且含该卡片）。App 端到端未单独重跑（只有 companion 资产
+   变化；随包资产已在 APK 内验证逐字节一致并经 payload 路径加载）。上一版
+   v4.1.0（14,456,469 B、sha256 `b21f0fa9…`、code 40100）在 v4.0.1 之上
+   加入 O1 传统/自适应模块模式、`O1LkmValidator` 自定义 `.ko` 与
+   companion v4；v4.0.1（14,444,181 B、sha256 `fc129599…`、code 40001）
+   首次内置仅 status 的 companion；v4.0.0.0（14,341,716 B、sha256
+   `0068c417…`、code 40000）为打包/身份发布（载荷与 v3.3.7.4 逐字节相同，
+   新增图标与液氧配色，成功率优化冻结）。更早的 v3.3.7.4 / v3.3.7.3 已从
+   `release/` 撤下、仅在 git tag 中保留，不要重新传成 Latest。O1 行为：默认
+   传统模式与 v4.0.1 相同（影子模式配 tiann，rootd 仍是回退）；自适应/自定义
+   `.ko` 尚无 O1 真机运行；companion 的 check-Eros 结果只是 `yingtian` 单机
+   测量。历史预发布 `v3.3.5-o1-test` 保持原样：它只带旧版 O1 `selinux_state`
+   常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。不要发布 `4.1.1-o1-test` 验证构建。
 4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）、已撤下的
    v3.3.7.2 为 31、v3.3.7.3 为 32、已撤下的 v3.3.7.4 为 33，均低于
    v4.0.0.0 的 40000 与 v4.0.1 的 40001，不能直接 `adb install -r` 覆盖
-   升级；当前正式版 v4.1.0 为 40100，验证用 `4.1.0-o1-test`（code 40101）
+   升级；当前正式版 v4.1.1 为 40101，验证用 `4.1.1-o1-test`（code 40102）
    可升级安装，但回到正式版前需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
 5. 许可证：本项目 MIT；内置 LKM/管理器为 GPL-3.0（`NOTICE.md` 已列上游源码
    链接）；影子表 shim 与 status companion 为原创 GPL-2.0；Shizuku 库

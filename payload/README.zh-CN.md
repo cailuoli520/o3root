@@ -21,7 +21,7 @@ KernelSU-Next v3.4.2、旧 SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0）+ 每�
 24 字节的 tag 表 + `O3KSKM02`/count trailer。载荷从 `/proc/self/exe` 读
 trailer，识别已装管理器（或 `O3P_KSU_FORK` 覆盖），切出对应 LKM 再加载；
 同一个文件仍可直接执行（`./libo3p.so`）。旧的单 LKM `O3KSKO01` 布局仍可读；
-v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 与 v4.0.0.0 容器不变；v4.0.1 与 v4.1.0 起载荷外层增加 companion 暂存与 O1 fork 选择，容器仍为四种 LKM（companion 不进容器，见下）。
+v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）；v3.3.7.4 与 v4.0.0.0 容器不变；v4.0.1 起载荷外层增加 companion 暂存、v4.1.0 起增加 O1 fork 选择（v4.1.1 载荷不变，只换 companion 资源），容器仍为四种 LKM（companion 不进容器，见下）。
 
 ## 载荷做什么
 
@@ -53,7 +53,7 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
    `com.sukisu.nova`（SukiSU-Nova，tag 4）、`com.sukisu.ultra`（旧 SukiSU-Ultra，tag 3）——
    从内置 blob 里切出对应 LKM（`O3P_KSU_FORK` 可覆盖）。v4.1.0 起 O1 影子模式的
    内核模块分**传统**（默认，tiann）与**自适应**（实验性，按已装管理器选 fork），
-   `PayloadRunner` 不再硬编码 tiann；O1 自定义 `.ko` 需先经 `O1LkmValidator` 校验。两个 SukiSU 管理器同时
+   `PayloadRunner` 不再硬编码 tiann；O1 自定义 `.ko` 需先经 `O1LkmValidator` 校验（v4.1.1 未改 O1 路径）。两个 SukiSU 管理器同时
    安装时优先 Nova；SukiSU-Nova 管理器（UAPI 6）只与 Nova LKM 配对，旧 Ultra
    LKM（UAPI 5）只与旧管理器配对，两者互不兼容。随后经 `/proc/kallsyms` 解析该 LKM 的未定义符号
    （临时降低 `kptr_restrict`，结束前恢复）；`O3P_RELINK_ONLY=1` 时回退到
@@ -71,14 +71,16 @@ v3.3.7.2 及更早的容器只有三种 LKM，v3.3.7.3 起新增 Nova（tag 4）
    `g1d099fcb35e0`）与新代 `SELINUX_STATE_O1_CURRENT_STATIC
    0xffffffc082959630`（OS4.0.5.0 / 4.0.6.0，`g284297031c53`），由 `uname`
    release 字符串选择；`O3P_SELINUX_PROFILE=o1` 只标记 O1、不再强制旧常量。
-7. **status companion（v4.0.1 起；v4.1.0 扩展）**：App 把 APK `assets` 里的
+7. **status companion（v4.0.1 起；v4.1.0 扩展；v4.1.1 补 access seqno）**：App 把 APK `assets` 里的
    `o3selhide.ko` 经 stdin 推到 `/data/local/tmp/o3selhide.ko` 并导出
    `O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`；载荷在取得 root 之后、加载
    KernelSU **之前** `finit_module`（默认参数 `min_uid=10000`，日志
    `COMPANION load rc=0 errno=0 param=min_uid=10000`）。它不在 `libo3p.so`
    容器内，也不参与提权：v4.0.1 只伪造 SELinux status 页，v4.1.0 的 v4 版本增加
    `hide_self`（从 `/proc/modules` 与 `/sys/module` 隐藏自身）与 `filter_ksu`
-   （对 App uid ≥ 10000 且含 `"ksu"` 的 `context` / `access` 写入返回 `EINVAL`）。
+   （对 App uid ≥ 10000 且含 `"ksu"` 的 `context` / `access` 写入返回 `EINVAL`），
+   v4.1.1 再对 App uid ≥ 10000 把 `access` 响应 av_decision 的 `seqno` 从注入后
+   真实值 2 改写回干净启动值 1。
    必须在 KernelSU 之前加载，顺序反了无效。
 8. **rootd**：fork 一个脱离的 root 守护进程；父进程以 `--rootd` exec 载荷，后者
    监听抽象 unix socket `@o3p_rootd`，只接受 uid 0 或 2000 的对端
@@ -136,7 +138,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,288 B），影子模式下由载荷加载。 |
 | `shadow/Makefile`、`shadow/README.md` | 垫片构建方法与集成说明。 |
 | `companion/o3selhide.c` | status companion（GPL-2.0）：SELinux status 页伪造、`hide_self`、`filter_ksu`；不在 `libo3p.so` 容器内。 |
-| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.1.0：222,256 B，`sha256 e0413879…`），随 APK `assets` 分发，载荷在 KSU 之前加载。 |
+| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.1.1：224,496 B，`sha256 4c6eb682…`；v4.1.0 为 222,256 B），随 APK `assets` 分发，载荷在 KSU 之前加载。 |
 | `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
@@ -153,7 +155,7 @@ timer 树引用未拥有页面的任务，而是打印
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 `docs/SECURITY.md`。
-- 二进制为 v4.1.0 参考构建：`libo3p.so` 2,134,284 B，sha256
+- 二进制为 v4.1.0 / v4.1.1 参考构建（载荷不变）：`libo3p.so` 2,134,284 B，sha256
    `4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`；
    `o3p.bin` 95,560 B，sha256
    `d565ac118d9cd7094acb35dd1e6eb7deda3114e78cda191b726314922b5fe328` —— 包含

@@ -16,8 +16,9 @@ bash build-payload.sh
 # -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,134,284 B)
 ```
 
-These are the v4.1.0 outputs (sha256: `o3p.bin` `d565ac11…`,
-`libo3p.so` `4af538d9…`). v4.1.0 rebuilt the payload for the
+These are the v4.1.1 outputs (same payload as v4.1.0; sha256: `o3p.bin`
+`d565ac11…`, `libo3p.so` `4af538d9…`). v4.1.1 changes only the companion asset
+(the access-seqno rewrite, see below). v4.1.0 rebuilt the payload for the
 status-companion staging and the O1 fork-selection plumbing; the embedded
 four-LKM set and the shadow shim are unchanged. v4.0.1 had the same payload
 sizes (`libo3p.so` 2,134,284 B, `o3p.bin` 95,560 B) for the status-only
@@ -60,15 +61,15 @@ The status companion is **not** in this container: the app stages
    outside the skb window the payload prints
    `BAD_OFFSET_REPAIR off=0x… k=… -> pipe coverage` and switches that attempt
    to the pipe engine instead of aborting (a `BAD_OFFSET` beyond the repair
-   window still takes the SAFE_ABORT path). v4.0.1/v4.1.0 ship this reclaim-v2
-   configuration unchanged; the success-rate optimisation is frozen at it
+   window still takes the SAFE_ABORT path). v4.0.1/v4.1.0/v4.1.1 ship this
+   reclaim-v2 configuration unchanged; the success-rate optimisation is frozen at it
    (see `docs/research/SUCCESS-RATE.md`).
 4. **Write primitive**: the reap (`release_task` → `posix_cpu_timers_exit` →
    `cleanup_timerqueue` → `timerqueue_del` → `rb_erase`) writes the forged
    node's `__rb_parent_color` into an arbitrary target address. The payload
    uses it to clear `selinux_state.enforcing` (stage 0, an unaligned zero at
    `selinux_state-7`) and to rewrite `task_struct.cred` (stage 1).
-5. **SAFE_ABORT (v3.3.7.4; unchanged in v4.1.0)**: the payload never `release_task()`s a task whose
+5. **SAFE_ABORT (v3.3.7.4; unchanged in v4.1.1)**: the payload never `release_task()`s a task whose
    timer tree references a page it does not own. If it cannot prove ownership
    it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes the
    status file `/data/local/tmp/o3p_safe_abort` (mode 0600), and holds the
@@ -102,12 +103,15 @@ The status companion is **not** in this container: the app stages
    loads the shadow shim, which redirects `invoke_syscall` through a private
    copy of the syscall table and registers KernelSU's handler when that table
    is live — see `docs/O1_KERNELSU_SHADOW.md`.
-8. **Status companion (v4.0.1; upgraded in v4.1.0)**: when the app stages it
-   (`O3P_COMPANION_KO`, parameters from `O3P_COMPANION_PARAM`, default
-   `min_uid=10000`), the payload loads the companion with `finit_module` after
-   the root proof and **before** KernelSU. Companion v4 (`assets/o3selhide.ko`,
-   222,256 B) fakes the SELinux status page, hides itself from `/proc/modules`
-   and `/sys/module` (`hide_self`) and filters KernelSU-policy probe writes
+8. **Status companion (v4.0.1; upgraded in v4.1.0; access-seqno rewrite in
+   v4.1.1)**: when the app stages it (`O3P_COMPANION_KO`, parameters from
+   `O3P_COMPANION_PARAM`, default `min_uid=10000`), the payload loads the
+   companion with `finit_module` after the root proof and **before** KernelSU.
+   Companion v4 (`assets/o3selhide.ko`, 224,496 B) fakes the SELinux status
+   page, rewrites the `/sys/fs/selinux/access` av_decision seqno from the
+   post-injection policy value (2) back to the clean-boot value (1) for app
+   uids ≥ 10000 (v4.1.1), hides itself from `/proc/modules` and `/sys/module`
+   (`hide_self`) and filters KernelSU-policy probe writes
    (`filter_ksu`: kprobe redirect of `selinux_transaction_write`'s write-op
    calls; app-uid ≥ 10000 `context`/`access` writes containing "ksu" return
    `EINVAL`). Loading before KSU is what makes it effective under the official

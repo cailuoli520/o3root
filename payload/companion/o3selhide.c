@@ -9,6 +9,36 @@
 #include <linux/kobject.h>
 #include <linux/list.h>
 #include <linux/ptrace.h>
+#include <linux/string.h>
+#include <linux/stdarg.h>
+
+#define O3SH_DBG 0
+#if O3SH_DBG
+static void dbg(const char *fmt, ...)
+{
+    char b[192];
+    va_list ap;
+    int n;
+    va_start(ap, fmt);
+    n = vsnprintf(b, sizeof(b), fmt, ap);
+    va_end(ap);
+    if (n > 0)
+        __trace_puts(_THIS_IP_, b, n);
+}
+#else
+static inline void dbg(const char *fmt, ...) { }
+#endif
+
+static void buf_preview(const char *b, size_t n, char *out, int cap)
+{
+    int i, k = 0;
+
+    for (i = 0; i < (int)n && i < cap - 1; i++) {
+        char c = b ? b[i] : '!';
+        out[k++] = (c >= 32 && c < 127) ? c : '.';
+    }
+    out[k] = 0;
+}
 
 static struct page *fake_status;
 static bool fake_ready;
@@ -25,6 +55,8 @@ module_param(fake_all, int, 0644);
 MODULE_PARM_DESC(fake_all, "apply the fake status page for every uid (test only)");
 module_param(min_uid, int, 0644);
 MODULE_PARM_DESC(min_uid, "lowest uid that receives the fake status page (default 10000)");
+#define FAKE_SEQ 4u
+#define FAKE_ACCESS_SEQ 1u
 
 struct selh_inst { struct file *filp; };
 
@@ -62,13 +94,15 @@ static int selh_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
     if (!fake_ready) {
         memcpy(fp, page_address(real), PAGE_SIZE);
         p = (u32 *)fp;
+        dbg("o3selhide: real seq=%u pol=%u", p[1], p[3]);
         p[0] = 1; /* version */
-        p[1] = 4; /* sequence: match upstream late-load */
+        p[1] = FAKE_SEQ; /* sequence: match upstream late-load */
         p[2] = 1; /* enforcing */
         p[3] = 1; /* policyload: match upstream late-load */
         fake_ready = true;
     }
     f->private_data = fake_status;
+    dbg("o3selhide: swap uid=%u seq=%u", uid, FAKE_SEQ);
     swaps++;
     pr_info("o3selhide: status swapped uid=%u swaps=%d fake_all=%d\n", uid, swaps, fake_all);
     return 0;
@@ -93,6 +127,69 @@ static bool buf_has_ksu(const char *b, size_t n)
     return false;
 }
 
+/* The selinuxfs "access" transaction returns an ASCII av_decision:
+ * "%x %x %x %x %u %x" = allowed, 0xffffffff, auditallow, auditdeny, seqno, flags.
+ * Upstream KernelSU computes it against the pre-injection backup policy so the
+ * seqno matches the fake status page; without that backup we rewrite the seqno
+ * token to FAKE_SEQ (detectors compare access seqno with status sequence). */
+static int access_seqno_of(const char *buf, ssize_t rv)
+{
+    int tok = 0, i = 0, n = (int)rv;
+    unsigned long v = 0;
+
+    if (n <= 0 || n > 128)
+        return -1;
+    while (i < n) {
+        int st = i;
+        while (i < n && buf[i] != ' ')
+            i++;
+        if (tok == 4) {
+            int j;
+            for (j = st; j < i && buf[j] >= '0' && buf[j] <= '9'; j++)
+                v = v * 10 + (unsigned)(buf[j] - '0');
+            return (int)v;
+        }
+        tok++;
+        if (i < n)
+            i++;
+    }
+    return -1;
+}
+
+static ssize_t o3_fix_access_seqno(char *buf, ssize_t rv)
+{
+    char out[160];
+    int oi = 0, tok = 0, i = 0, n = (int)rv;
+
+    if (n <= 0 || n > 128)
+        return rv;
+    while (i < n && oi < (int)sizeof(out) - 16) {
+        int st = i, len;
+        while (i < n && buf[i] != ' ')
+            i++;
+        len = i - st;
+        if (tok == 4) {
+            oi += scnprintf(out + oi, sizeof(out) - oi, "%u", FAKE_ACCESS_SEQ);
+        } else if (len > 0) {
+            if (oi + len >= (int)sizeof(out))
+                return rv;
+            memcpy(out + oi, buf + st, len);
+            oi += len;
+        }
+        tok++;
+        if (i < n && buf[i] == ' ') {
+            if (oi < (int)sizeof(out) - 1)
+                out[oi++] = ' ';
+            i++;
+        }
+    }
+    if (oi <= n) {
+        memcpy(buf, out, oi);
+        return oi;
+    }
+    return rv;
+}
+
 static ssize_t o3_wr_dispatch(struct file *file, char *buf, size_t size)
 {
     unsigned long tgt = this_cpu_read(wr_target);
@@ -105,10 +202,27 @@ static ssize_t o3_wr_dispatch(struct file *file, char *buf, size_t size)
         return -EINVAL;
     }
 pass:
-    if (tgt == (unsigned long)orig_ctx)
+    if (tgt == (unsigned long)orig_ctx) {
+        if ((int)uid >= 10000) {
+            char pv[65];
+            buf_preview(buf, size, pv, sizeof(pv));
+            dbg("o3selhide: ctx uid=%u size=%zu req=%s", uid, size, pv);
+        }
         return orig_ctx(file, buf, size);
-    if (tgt == (unsigned long)orig_acc)
-        return orig_acc(file, buf, size);
+    }
+    if (tgt == (unsigned long)orig_acc) {
+        ssize_t rv = orig_acc(file, buf, size);
+        int before = access_seqno_of(buf, rv);
+        if (rv > 0 && (fake_all || (int)uid >= min_uid))
+            rv = o3_fix_access_seqno(buf, rv);
+        if ((int)uid >= 10000) {
+            char pv[65];
+            buf_preview(buf, rv > 0 ? (size_t)rv : size, pv, sizeof(pv));
+            dbg("o3selhide: acc uid=%u rv=%zd seq=%d->%d resp=%s", uid, rv, before,
+                access_seqno_of(buf, rv), pv);
+        }
+        return rv;
+    }
     return -EINVAL;
 }
 

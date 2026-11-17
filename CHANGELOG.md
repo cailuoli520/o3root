@@ -10,6 +10,14 @@
 - 实测：yingtian / OS4.0.21 10 次冷启动 8 次成功、0 次 panic；成功率冻结在 8/10。
 - 适配：yingtian / lhasa（未真机）；O1：jinghu / dijun / violin（影子模式仅两代已分析内核）。
 
+## v4.1.1 — 2026-11-18
+
+- **SELinux 隐藏修复**：companion 将 `/sys/fs/selinux/access` 响应中的 `seqno`（KSU 注入规则后真实值 2）改写回干净启动值 1，配合伪状态页的上游 late-load 数值（sequence=4 / policyload=1 / enforcing=1），春秋 check-Eros 的“检测 SELinux Policy”卡片（`status.sequence/policyload、access seqno`）消失。
+- **根因**：KernelSU 自带“隐藏 SELinux 修改”在玄戒内核上失效（`ksu_patch_text` 写 `.rodata` 被 EL2 静默丢弃）；旧 companion 只伪造 status 页，access 响应仍带注入后 seqno（2），与伪 status 的 policyload=1 不一致。上游用注入前 backup policy 计算 access（seqno=1）才自洽；我们拿不到 backup policy，改为直接改写响应字段。
+- **验证（维护者 / yingtian / OS4.0.21）**：加载 KSU + 随包 companion 后 check-Eros 为 6 项，与未加载 KSU 的干净启动基线（6 项）一致；4.1.0 时为 7 项并带 SELinux 卡片。仅 companion 变更，payload/loader/UI 行为不变。
+- **APK**：14,456,469 B sha256 `8abf0f26a02902a4d7ef5be4b6eccbb07680690d88f60db9c13aa440f92a465b`；内嵌 libo3p.so `4af538d9…`（与 4.1.0 相同）、o3selhide.ko `4c6eb682…`、o3ksu_shadow.ko `1acab527…`。
+- **已知限制**：companion 仅对 app uid>=10000 生效，只处理 status / access / context 三个 selinuxfs 面；O1 适配与 4.1.0 相同。
+
 ## v4.1.0 — 2026-11-17
 
 - **O1 传统 / 自适应模式**：精确内核影子模式新增“内核模块模式”选择——传统（默认，tiann + 影子表）/ 自适应（实验性，按已安装管理器自动选择 tiann / KernelSU-Next / SukiSU Ultra / SukiSU Nova，需警告 + 勾选确认，选择持久化）。

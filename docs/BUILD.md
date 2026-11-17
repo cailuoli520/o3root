@@ -72,10 +72,12 @@ bash payload/build-payload.sh
 `build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs are in
 `payload/lkm/` (tiann 375,328 B, KernelSU-Next 473,552 B, SukiSU-Ultra 569,752 B,
 SukiSU-Nova 619,984 B); the default output matches the reference build in
-`release/o3root2-v4.1.0.apk` (`libo3p.so` 2,134,284 B, `sha256 4af538d9…`)
+`release/o3root2-v4.1.1.apk` (`libo3p.so` 2,134,284 B, `sha256 4af538d9…`)
 and `o3p.bin` 95,560 B (`sha256 d565ac11…`). v4.1.0 rebuilt the payload for the
 status-companion staging (`O3P_COMPANION_KO`) and the O1 fork-selection
-plumbing; the four-LKM container and the shadow shim are unchanged. The
+plumbing; the four-LKM container and the shadow shim are unchanged. v4.1.1
+ships this same payload (only the companion asset changed; see
+"Reproducibility"). The
 reclaim **v2** stage is still the v3.3.7.4 one — a multi-round reclaim engine
 (`O3P_ROUNDS`, `O3P_ROUNDMS`, `O3P_CHURN_ROUND`), a pipe engine for whole-8-KiB
 page coverage (`O3P_RECLAIM=1`, `O3P_PIPES`) that is selected automatically
@@ -122,10 +124,10 @@ v3.1/v3.1.1 only add Java sources (`CustomKo`, `KoResult`, `KoChoice`,
 are unchanged. v3.2 adds `BuildInfo` (version + console switch) and
 `ClickCopyLog`, and makes the LogBox selectable/copyable. The test variant is
 built with `BETA=1` plus `BETA_VERSION`/`BETA_CODE` (defaults
-`3.2.1-console`/18; the verify-only variant is `4.1.0-o1-test`/40101), generating
+`3.2.1-console`/18; the verify-only variant is `4.1.1-o1-test`/40102), generating
 `build/gen/BuildInfo.java` and `build/AndroidManifest.xml` with a hidden
 `ConsoleActivity`; the stable build compiles the tracked `BuildInfo.java`
-(`CONSOLE=false`, `O1_SHADOW=true`, `4.1.0`) and excludes
+(`CONSOLE=false`, `O1_SHADOW=true`, `4.1.1`) and excludes
 `ConsoleActivity.java`/`ConsoleGate.java`.
 `VERIFY_BETA=1 bash scripts/verify.sh` builds and checks both variants.
 
@@ -165,10 +167,10 @@ tested only (issue #2, `jinghu`); see `docs/TESTING_O1.md`. v4.1.0 adds the
 **Traditional/Adaptive** module mode (Traditional = tiann default; Adaptive =
 fork selected from the installed manager, experimental) and the O1 custom-`.ko`
 path (`O1LkmValidator`, OK/WARN/FAIL), and stages the status companion before
-KernelSU (`O3P_COMPANION_KO`). The stable version is 4.1.0
-(versionCode 40100); the test variant is
-`BETA=1 BETA_VERSION=4.1.0-o1-test BETA_CODE=40101 bash app/build.sh`
-(versionName `4.1.0-o1-test`, versionCode 40101, hidden console).
+KernelSU (`O3P_COMPANION_KO`). The stable version is 4.1.1
+(versionCode 40101); the test variant is
+`BETA=1 BETA_VERSION=4.1.1-o1-test BETA_CODE=40102 bash app/build.sh`
+(versionName `4.1.1-o1-test`, versionCode 40102, hidden console).
 
 You can run the payload directly on the device (root/shell):
 
@@ -214,7 +216,7 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    Shizuku permission when asked.
 4. Press **Continue to UID 0** and wait. A successful run logs
    `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`, `★ KSU_MODULE LIVE`,
-   then opens the KernelSU manager. On the two analysed O1 kernels v4.1.0
+   then opens the KernelSU manager. On the two analysed O1 kernels v4.1.1
    runs the shadow mode with the **Traditional** (default) or **Adaptive**
    module mode and loads the status companion first (`COMPANION load rc=0`,
    `o3selhide:` lines), then logs `KSU_TP_NOP n=1 off=0x…`,
@@ -225,7 +227,7 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    `0x…958629` (legacy), `ENFORCE:[0]`, `★ UIDNOW uid=0`, the `@o3p_rootd`
    lines and `FULLROOT armed=1` — see `docs/TESTING_O1.md`. Two reclaim-stage
    outcomes are documented, not failures (introduced in v3.3.7.4, unchanged in
-   v4.1.0): `SAFE_ABORT reason=…
+   v4.1.1): `SAFE_ABORT reason=…
    zombie=1 reboot_required=1` (payload refused to reap an unowned timer tree;
    the app shows `重启设备后重试` and blocks runs until the reboot changes
    `boot_id`, and one abnormal reboot may appear while rebooting) and
@@ -256,7 +258,7 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 |---|---|
 | `固件门禁未通过` | kernel/fingerprint mismatch — see `docs/ARCHITECTURE.md` (kernel profile) |
 | `VERDICT NO_RECLAIM` repeatedly | race is probabilistic; press Continue again (or reboot), usually succeeds in 1–6 attempts |
-| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 `SAFE_ABORT` contract (unchanged in v4.1.0): the payload holds a zombie instead of reaping a task whose timer tree references an unowned page. Reboot, then retry — the app blocks runs (`重启设备后重试`) until `boot_id` changes; one abnormal reboot may appear while rebooting (expected) |
+| `SAFE_ABORT reason=… zombie=1 reboot_required=1` | v3.3.7.4 `SAFE_ABORT` contract (unchanged in v4.1.1): the payload holds a zombie instead of reaping a task whose timer tree references an unowned page. Reboot, then retry — the app blocks runs (`重启设备后重试`) until `boot_id` changes; one abnormal reboot may appear while rebooting (expected) |
 | `BAD_OFFSET_REPAIR … -> pipe coverage` | the forged node landed outside the skb window; the attempt switched to the pipe engine automatically — recovery, not a failure |
 | `O3SHADOW_ROLLBACK` | O1 shadow shim failed to load; KernelSU was unloaded and the run continued on the rootd-only path — check the `O3SHADOW_*` line above, reboot before retrying |
 | Network dead after loading KernelSU | only with legacy `O3P_SELDIRTY=1`: `policycap` polluted + Enforcing — `su -c setenforce 0` or reboot (v3 default keeps `policycap` clean) |
@@ -266,14 +268,14 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 
 ## Reproducibility
 
-Reference build (v4.1.0, `release/o3root2-v4.1.0.apk`):
+Reference build (v4.1.1, `release/o3root2-v4.1.1.apk`):
 
 - APK `14,456,469` bytes
-- `sha256 b21f0fa902190950fd2ce4a3d813833f71fe23678b75b786b03813c8f976f409`
-- versionCode 40100 / versionName `4.1.0`; the payload adds the
-  status-companion staging and the O1 fork-selection plumbing, the LKM
-  container and the shadow shim are unchanged, and the reclaim / `SAFE_ABORT`
-  configuration is the frozen v3.3.7.4 one
+- `sha256 8abf0f26a02902a4d7ef5be4b6eccbb07680690d88f60db9c13aa440f92a465b`
+- versionCode 40101 / versionName `4.1.1`; v4.1.1 is a companion-only patch on
+  v4.1.0 — the payload, four-LKM container, shadow shim, app and reclaim /
+  `SAFE_ABORT` configuration are unchanged, and only the status-companion
+  hash/size differ
 - payload `libo3p.so` `2,134,284` bytes (with the stock LKMs),
   `sha256 4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`;
   `o3p.bin` `95,560` bytes, `sha256
@@ -282,10 +284,11 @@ Reference build (v4.1.0, `release/o3root2-v4.1.0.apk`):
   `19,288` bytes,
   `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`.
 - status companion `assets/o3selhide.ko` (also
-  `payload/companion/o3selhide.ko`) `222,256` bytes,
-  `sha256 e0413879dc4b8e385cb35f9cc691fbd3ee22bf8ab997336fca1de197e38c8561`.
+  `payload/companion/o3selhide.ko`) `224,496` bytes,
+  `sha256 4c6eb682ca93efa851c7555b5066cb446b97c3fdb3d525e0709ec1fe7b0be213`
+  (v4.1.1: adds the `/sys/fs/selinux/access` av_decision seqno rewrite).
 The v4.0.1 build added the status-only companion (payload `libo3p.so`
-2,134,284 B / `o3p.bin` 95,560 B — same hashes as v4.1.0; companion 211,440 B,
+2,134,284 B / `o3p.bin` 95,560 B — same hashes as v4.1.0/v4.1.1; companion 211,440 B,
 `sha256 3dcbe41b…`). v4.0.0.0 (`release/o3root2-v4.0.0.0.apk`, 14,341,716 B,
 `sha256 0068c417…`) was a packaging/identity release with a byte-identical
 v3.3.7.4 payload (`libo3p.so` 2,132,836 B, `sha256 9f174f12…`; `o3p.bin`
@@ -307,8 +310,8 @@ The O1 test build (v3.3.5-o1-test, `release/test/o3root2-v3.3.5-o1-test.apk`)
 is historical: `14,247,440` B /
 `sha256 405158cc9fbbd140da1ef38a83d8590e47a09b5480265554c54c3fa18a5ee6a8`,
 and its payload only carries the legacy O1 constant, so it fails on OS4.0.5.0 /
-OS4.0.6.0. No v4.0.1/v4.1.0 test APK is published; `VERIFY_BETA=1` builds the
-next test variant (`4.1.0-o1-test`, versionCode 40101) without publishing it.
+OS4.0.6.0. No v4.0.1/v4.1.0/v4.1.1 test APK is published; `VERIFY_BETA=1` builds
+the next test variant (`4.1.1-o1-test`, versionCode 40102) without publishing it.
 The earlier O1 test build (`v3.3.4-o1-test`, `sha256 1a298929…`) stays as history.
 
 The APK hash above pins the committed artifact. `app/build.sh` re-zips with

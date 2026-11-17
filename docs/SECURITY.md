@@ -2,16 +2,19 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v4.1.0 (2026-11-17); it builds on v4.0.1 (status-only companion) and
-on v4.0.0.0, whose payload was byte-identical to v3.3.7.4 (2026-11-16); legacy
-v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v4.1.1 (2026-11-18); it builds on v4.1.0 (2026-11-17), v4.0.1
+(status-only companion) and on v4.0.0.0, whose payload was byte-identical to
+v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
 
-v4.1.0 adds the companion v4 (`hide_self` + `filter_ksu`, loaded before
-KernelSU), the O1 Traditional/Adaptive module mode and the O1 custom-`.ko`
-validator, and rebuilds the payload for the companion staging and the O1
-fork-selection plumbing. The reclaim stage / `SAFE_ABORT` configuration, the
-embedded four-LKM set and the shadow shim are unchanged, so the supported-device
-matrix and the risk profile do not change.
+v4.1.1 changes only the SELinux status companion: it now also rewrites the
+`/sys/fs/selinux/access` av_decision seqno from the post-KernelSU-injection
+policy value back to the clean-boot value for app uids (see the companion
+section). v4.1.0 added the companion v4 (`hide_self` + `filter_ksu`, loaded
+before KernelSU), the O1 Traditional/Adaptive module mode and the O1
+custom-`.ko` validator, and rebuilt the payload for the companion staging and
+the O1 fork-selection plumbing. The reclaim stage / `SAFE_ABORT` configuration,
+the embedded four-LKM set and the shadow shim are unchanged, so the
+supported-device matrix and the risk profile do not change.
 
 ## Read this first
 
@@ -51,15 +54,15 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `4.1.0-o1-test` variant) also ship a hidden root console (long press the
+  `4.1.1-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
   away; the hidden entry is not a security boundary, and the stable build
   contains no console code at all.
 - v3.3.7.3 added a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
-  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4, v4.0.1
-  and v4.1.0 ship the same four-fork set. It is checked
+  manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4, v4.0.1,
+  v4.1.0 and v4.1.1 ship the same four-fork set. It is checked
   statically only: 259 undefined symbols all resolve in the three `6.18.21`
   kernel symbol tables (`missing=0`), vermagic flags match `6.18.32`, and it
   has **not** been loaded on hardware. The legacy SukiSU-Ultra LKM (UAPI 5) and
@@ -83,8 +86,8 @@ the kernel**, so treat it as code, not data:
   those OTAs because its payload only had the stale legacy constant (the wrong
   address lands inside `selinux_avc`). The O1 `posix_cpu_timer_del` is the
   older implementation and may change UAF timing.
-- On O1, v4.1.0 keeps the two runtime shapes of v3.3.7.4 and adds the
-  experimental module-mode customisations:
+- On O1, v4.1.1 keeps v4.1.0's two runtime shapes (unchanged since v3.3.7.4)
+  and its experimental module-mode customisations:
   * **shadow mode** — only on the two analysed kernel builds. The payload
     neutralises two `CALL26` calls in the in-memory copy of the stock tiann
     v3.3.1 LKM — its `tracepoint_probe_register_prio` call (deferred to the
@@ -117,7 +120,7 @@ the kernel**, so treat it as code, not data:
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see `docs/TESTING_O1.md`.
 
-### Status companion (v4.0.1; companion v4 in v4.1.0)
+### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1)
 
 The APK embeds a second, optional module: `assets/o3selhide.ko` (companion v4,
 `payload/companion/o3selhide.c`, GPL-2.0, project code). The app stages it and
@@ -126,6 +129,11 @@ the payload loads it with `finit_module` **before** KernelSU
 `min_uid=10000`). It is **not** a KernelSU fork and loads independently of the
 Traditional/Adaptive choice.
 
+- `access seqno` (v4.1.1) rewrites the seqno token of
+  `/sys/fs/selinux/access` `av_decision` responses from the post-KernelSU
+  injection policy value (2) back to the clean-boot value (1) for app uids
+  ≥ 10000, so the fake status page and the access responses agree. It does not
+  change the policy itself and is not a general anti-forensics measure.
 - `hide_self` (default on) removes the module from `/proc/modules` and
   `/sys/module`; it does not hide the kprobe, the code pages or the SELinux
   hooks from a determined in-kernel check.
@@ -135,14 +143,18 @@ Traditional/Adaptive choice.
   (printed as `o3selhide: filtered ksu transaction uid=… size=…`); all other
   writes go to the original function.
 - Limits: the filter only covers "ksu"-containing write buffers from app uids
-  ≥ 10000, and the status-page fake remains **status-only**. This is
+  ≥ 10000, and the fake status page plus the access-seqno rewrite remain the
+  only faked surface. This is
   hardening/anti-detection work, not a security boundary: a kernel-level
   observer can still see the module and the hooks, and the companion changes
   kernel control flow (kprobe redirection) with the usual panic risk.
 - Measured (maintainer, `yingtian` / OS4.0.21, one device): the 春秋 Native
-  check-Eros result dropped from 8 to 6 flagged items, `o3selhide` absent from
-  `/proc/modules` and `/sys/module`; the remaining items are unrelated. Treat
-  it as one device's measurement, not a guarantee.
+  check-Eros result dropped from 8 to 6 flagged items with companion v4,
+  `o3selhide` absent from `/proc/modules` and `/sys/module`; with the v4.1.1
+  companion the run is 6 items — the same count as a clean boot with no
+  KernelSU — and the "检测 SELinux Policy" card is gone (7 before the fix). The
+  remaining items are unrelated. Treat these as one device's measurements, not
+  a guarantee.
 
 
 ## Threat model
@@ -176,13 +188,13 @@ The payload modifies kernel memory only:
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
    no LKM is loaded and root exists only through rootd. In the O1 shadow
-   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4 and v4.1.0) the tiann LKM *is*
+   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4, v4.1.0 and v4.1.1) the tiann LKM *is*
    loaded, but two `CALL26`
    sites in its in-memory `.init.text` copy are rewritten (`mov w0,#0` with the
    relocation cleared) — deferred `sys_enter` registration and its own
    late-load `setenforce(true)` — and the shim supplies the shadow table — see
    "O1 KernelSU shadow table" below.
-4. The reclaim stage (introduced in v3.3.7.4; unchanged in v4.1.0) is a
+4. The reclaim stage (introduced in v3.3.7.4; unchanged in v4.1.1) is a
    multi-round engine with a pipe engine for whole-8-KiB coverage; the
    optimisation is frozen at this configuration
    (`docs/research/SUCCESS-RATE.md`). If it cannot prove it owns the timer
@@ -215,9 +227,9 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged in v4.1.0)
+### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged in v4.1.1)
 
-The SAFE_ABORT contract (v3.3.7.4, unchanged in v4.1.0) exists because
+The SAFE_ABORT contract (v3.3.7.4, unchanged in v4.1.1) exists because
 reaping a task whose timer tree
 references a page the payload does not own is exactly the operation that can
 panic the kernel. On abort the payload does **not** `release_task()`; it keeps
