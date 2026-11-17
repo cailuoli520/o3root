@@ -170,3 +170,23 @@ sha256 `acb7b5e1…`），以 custom `.ko` 经 payload 加载（KALLSYMS 260/260
    `/sys/fs/selinux/status` 触发并记录命中；若 kprobe 也被 EL2 拒绝，则改走“VFS 层 kprobe 过滤 selinuxfs 读写”的方案。
 3. 完成 fallback 后做 app uid>=10000 的验收探针（读 status / 写 context / attr/current），并与检测工具对比。
 4. 最后再决定是否把修补后的 LKM 内置进发布包（当前用户要求：仅以 custom `.ko` 测试，不内置）。
+
+### 9.1 备用挂钩验证（2026-11-17 夜，yingtian / O3）
+
+在诊断 LKM 上验证了两条不依赖 `.rodata` 写的 fallback 原语，均成功：
+
+1. **status 页：kretprobe 替换 `filp->private_data`**
+   - `register_kretprobe("sel_open_handle_status")` → `rc=0`；
+   - 内核态 `filp_open("/sys/fs/selinux/status")` 触发：`KRP hits=1`，返回后 `filp->private_data`
+     由原 status 页替换为 `fake_status`（`after == fake != last_private`）。
+2. **context/access 写：`selinux_transaction_write` 间接调用点 kprobe 重定向**
+   - 运行时扫描 `selinux_transaction_write` 指令，找到 `blr x8`（`addr=...+0x7c, rn=8`），
+     `register_kprobe` → `rc=0`（说明 kprobe 的 text patch 在 O3 上可用，与 `.rodata` 被拒形成对比）；
+   - 在 pre-handler 中按 `file_inode(file)->i_ino`（`SEL_CONTEXT=5` / `SEL_ACCESS=6`）把 `blr` 目标寄存器
+     改成自定义 handler；直接走 `f_op->write` 的验证调用返回 `TW call ret=49 hits=1 called=1 data=SELH_FB_OK`
+     —— 重定向生效，且响应可通过 transaction read 读回。
+
+结论：**“四条备用挂钩”路线在 O3 可行**。kprobe 的 text patch 能落地（而 `ksu_patch_text` 对 `.rodata`
+的 fixmap 写被 EL2 丢弃），因此可以完全绕开 `ksu_patch_text`，用 kprobe/kretprobe 实现
+status、context、access 三个隐藏点；`selinux_setprocattr` / `selinux_inode_setxattr` 两个 LSM 点需要
+另外用调用点 kprobe 或 kretprobe 包装（静态调用点定位与 CFI 需进一步验证），可作为第二阶段。
