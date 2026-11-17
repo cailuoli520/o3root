@@ -10,6 +10,22 @@
 - 实测：yingtian / OS4.0.21 10 次冷启动 8 次成功、0 次 panic；成功率冻结在 8/10。
 - 适配：yingtian / lhasa（未真机）；O1：jinghu / dijun / violin（影子模式仅两代已分析内核）。
 
+## 从 v4.0.0.0 升级（4.0.0.0 → 4.1.1 累计变更）
+
+### v4.0.1（相对 4.0.0.0）
+· 首次随包内置 SELinux 状态隐藏 companion：提权时自动加载，管理器里不用再点；官方 KernelSU 下同样生效。
+
+### v4.1.0（相对 4.0.1）
+· O1（玄戒 O1）影子模式新增“传统 / 自适应”内核模块选择：传统为默认（KernelSU tiann + 影子表），自适应按已装管理器自动选 KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova（需警告确认）。
+· O1 影子模式支持自定义 KernelSU `.ko`，App 内置 O1LkmValidator 检查并给出 通过 / 警告 / 不通过。
+· SELinux 隐藏 companion 升级：从 /proc/modules 与 /sys/module 隐藏自身，并过滤 app uid 写入中含 “ksu” 的 selinuxfs 查询。
+· 维护者实测：春秋 check-Eros 异常项 8 → 6（“设备取得ROOT权限/异常模块”和“检测 SELinux Policy”卡片消失）。
+
+### v4.1.1（相对 4.1.0）
+· 修复 SELinux 隐藏的 access seqno 检测：伪造 status 页（sequence=4 / policyload=1）的同时，把 /sys/fs/selinux/access 响应里的 seqno 改写为干净启动值 1，检测器不再报 status.sequence/policyload、access seqno。
+· 只更新 companion，App 界面/载荷/功能与 4.1.0 相同；维护者实测 check-Eros 6 项，与未提权干净启动一致（SELinux 卡片消失）。
+· 包名不变（o3.st.root1），可直接覆盖安装。
+
 ## v4.1.1 — 2026-11-18
 
 - **SELinux 隐藏修复**：companion 将 `/sys/fs/selinux/access` 响应中的 `seqno`（KSU 注入规则后真实值 2）改写回干净启动值 1，配合伪状态页的上游 late-load 数值（sequence=4 / policyload=1 / enforcing=1），春秋 check-Eros 的“检测 SELinux Policy”卡片（`status.sequence/policyload、access seqno`）消失。
