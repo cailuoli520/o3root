@@ -190,3 +190,44 @@ sha256 `acb7b5e1…`），以 custom `.ko` 经 payload 加载（KALLSYMS 260/260
 的 fixmap 写被 EL2 丢弃），因此可以完全绕开 `ksu_patch_text`，用 kprobe/kretprobe 实现
 status、context、access 三个隐藏点；`selinux_setprocattr` / `selinux_inode_setxattr` 两个 LSM 点需要
 另外用调用点 kprobe 或 kretprobe 包装（静态调用点定位与 CFI 需进一步验证），可作为第二阶段。
+
+## 10. Companion LKM PoC：不写 .rodata 的 status 隐藏（2026-11-17 夜）
+
+第 8 节的失败矩阵表明：在 XRING 设备上，`ksu_patch_text` 对 `.rodata`（`write_op[]`、`sel_handle_status_ops.open`、LSM hook 槽）的写入会静默不落地。第 9.1 节已验证 kprobe/kretprobe 的 text patch 能正常工作。据此做了一版 **status-only companion LKM** 的原型，目标是在使用**官方 KernelSU LKM** 时也能真正隐藏 SELinux 修改（不要求重新编译 KernelSU）。
+
+### 10.1 设计
+
+- 模块形态：独立 `.ko`（`o3selhide`），由 payload 在官方 KernelSU LKM 加载前/后以 `finit_module` 加载；不修改、不依赖 KernelSU 内部实现。
+- 机制：`register_kretprobe("sel_open_handle_status")`，在返回时把 `filp->private_data`（真实 `selinux_state.status_page`）替换成 fake 页。fake 页在 init 时 `alloc_page(GFP_KERNEL|__GFP_ZERO)`，首次命中时从真实页 `memcpy` 整页再改字段：
+  `version=1`、`sequence=0x5e1f`、`enforcing=1`、`policyload=0xbeef`（0x5e1f/0xbeef 是测试标记，真实值应对齐官方 selinux_hide 的 late-load 补偿：sequence=4、policyload=1）。
+- uid 门控：模块参数 `min_uid`（默认 10000，对齐上游只隐藏 app uid）+ `fake_all=1` 测试开关。
+- 报告只用 `printk`（可通过 dmesg 读取），不写文件——这是第一版失败后的修正。
+
+### 10.2 第一版为什么加载失败（重要坑）
+
+第一版 companion 用 `filp_open`/`kernel_write` 写报告文件，`finit_module` 返回 `EACCES(13)`。抓 dmesg 得到：
+
+```
+o3selhide: no extended symbol version for module_layout      # 仅 warning
+o3selhide: Unresolved symbol filp_open (err -2)              # GKI 6.18 不再导出 filp_open
+o3selhide: Cannot use protected symbol kernel_write          # kernel_write 被 MODULE_SIG_PROTECT 标记
+o3selhide: Unresolved symbol kernel_write (err -13)
+```
+
+`CONFIG_MODULE_SIG_PROTECT=y`：未签名模块若引用“受保护导出符号”（`kernel_write` 在内）会直接被 `-EACCES` 拒绝。第一版还带文件 IO 的 selftest，所以整模块加载失败。改用 printk + 把测试放到 payload 的用户态后，模块（210,624 B，sha256 `4a3451e207906400216d4873f550e25095243d6ff0f7e1265e1481e4e67c3589`）正常加载。
+
+### 10.3 实测（yingtian / O3 / OS4.0.21，官方 KernelSU LKM）
+
+测试 payload 在 `armed_tail()` 里先加载 companion，再加载官方 `kernelsu.ko`；payload 内新增 mmap 探针读 `/sys/fs/selinux/status`（`COMPANION_STAT version/seq/enf/pol/deny`）。
+
+- `fake_all=1`（boot `ea5bc34c…`）：companion `finit rc=0`，dmesg `o3selhide: init ret=0 fake_all=1`、`o3selhide: status swapped uid=0 swaps=1 fake_all=1`；探针 `stock` 为真实 `1/4/1/1`，`after` 变成标记值 `1/24095/1/48879`。**status 页替换成功**。
+- `min_uid=2000`（boot `1b09044b…`）：payload 内探针以 uid 0 读取 → 真实值 `1/4/1/1`；随后 `adb shell`（uid 2000）执行同一探针 `--stat` → 标记值 `1/24095/1/48879`。**uid 门控生效**。
+- 两次 run 中官方 KernelSU LKM 均照常加载（`KSU_MODULE LIVE`、`kernelsu 192512`、Enforcing）。
+
+### 10.4 尚未完成
+
+1. **app uid（>=10000）端到端**：需要一个小探针 APK（uid 10xxx）读 status 验证；也可以临时把 `min_uid` 设为 2000 做等价验证（已完成）。
+2. **context/access 写路径**：`/sys/fs/selinux/context`、`access` 的写 handler 是 `write_op[]` 表项，需要改成对 `sel_write` 内 `blr` 调用点的 kprobe 重定向（第 9.1 节验证过该手法），且 handler 要用 KernelSU 的 `backup_sepolicy` 做策略转换（可从官方 `.ko` 的符号/段偏移取得，或等 companion 自带一份初始策略副本）。
+3. **两个 LSM 点**：`selinux_setprocattr`/`selinux_inode_setxattr`，做法同理（kretprobe 包装）。
+4. **与官方开关联动**：读取官方 LKM 的 `ksu_selinux_hide_enabled` 变量（需要模块 base + 符号偏移）来跟随管理器“隐藏 SELinux 修改”开关；或者由 App 侧在开关变化时通知 companion。
+5. **打包**：companion 需嵌入 payload 容器或 APK assets，再由 payload 加载（用户此前要求：验证完成前不要内置发布包）。
