@@ -1001,3 +1001,46 @@ versionCode 40101 and the updated companion hash), and `VERIFY_BETA=1` builds
 the local-only `4.1.1-o1-test` (versionCode 40102). v4.1.0 remains in
 `release/` as history (its record above is unchanged).
 
+
+## v4.1.2 — O1 custom-.ko picker fix (2026-11-21)
+
+v4.1.0 already shipped the O1 custom-.ko feature (validator + payload
+`O3P_CUSTOM_KO` plumbing), but a stale `pickKo()` guard left over from the
+v3.3.6 O1-shadow staging still rejected "选择 .ko" in analysed-kernel shadow
+mode, so the picker never reached `O1LkmValidator`; Traditional mode also kept
+forcing the tiann manager and `o1ShadowUid` stayed pinned to
+`me.weishu.kernelsu`. v4.1.2 removes the guard (selection now runs the
+validator flow with OK/WARN/FAIL + forced-try + fallback to the built-in blob)
+and relaxes the pairing (a selected custom `.ko` may use another installed
+manager; `o1ShadowUid` uses the actual manager package). Payload, loader,
+companion and shadow shim are unchanged from v4.1.1 (`libo3p.so` `4af538d9…`,
+`o3selhide.ko` `4c6eb682…`, shadow shim `1acab527…`). Artifacts:
+`release/o3root2-v4.1.2.apk` 14,456,469 B sha256
+`5b6db51f73cfcd49e8f943731c674e87a20dc4eb53bd43e936017706943a62b8`,
+versionCode 40102, tag `v4.1.2`. O1 Adaptive/custom-.ko remain
+hardware-unverified (no O1 hardware run).
+
+## Might-Do (archived ideas, not planned)
+
+### M1. Runtime LKM loader for same-kernel `.ko` (2026-11-21)
+
+Idea: expose the existing load path (rootd + `kallsyms_patch()` SHN_ABS
+relink + `finit_module`) as a general "load any `.ko` compiled for this exact
+kernel" tool. Analysis only; not needed now, keep as a future option.
+
+- Capability already exists in practice: four KernelSU LKM forks, the SELinux
+  companion and the shadow shim all load unsigned at runtime through this
+  route; `O3P_CUSTOM_KO` is the user-supplied entry point.
+- Same-kernel scope removes vermagic / RANDSTRUCT / BTF mismatch; remaining
+  sharp edges are KCFI (module must be built with the same clang/CFI config),
+  `MODULE_SIG_FORCE` (off on our devices), SELinux domain (`finit_module`
+  allowed from shell here), and EL2 stage-2 (modules that hook via
+  kprobe/tracepoint work; modules that patch kernel text or `.rodata` fail
+  silently).
+- The SHN_ABS relink also bypasses the loader's protected-symbol rejection
+  (observed with `kernel_write` when not relinked), so "same-version arbitrary"
+  is a packaging problem, not a loader wall.
+- If ever productised: developer-only rootd `loadko`/`lsmod`/`rmmod`
+  subcommand, validator relaxed to ELF64/AArch64/ET_REL/vermagic-series,
+  optional signature/hash whitelist, automatic `delete_module` on init failure,
+  explicit per-boot warning. Not to be shipped as a default public capability.
