@@ -1112,14 +1112,15 @@ public class Main extends Activity implements PayloadSink {
             new Thread(new ManagerInstaller(this), "installer").start();
             return;
         }
-        if (o1ShadowActive && !o1Adaptive && mgrOk && mgrFork != null
+        if (o1ShadowActive && !o1Adaptive && customKoBytes == null && mgrOk && mgrFork != null
                 && !"tiann".equals(mgrFork)) {
             append("O1 传统模式仅支持 tiann KernelSU 管理器（当前检测到 "
                     + mgrFork + "）；请安装内置管理器，或在“O1 内核模块模式”里切换为自适应");
             return;
         }
         if (o1ShadowActive) {
-            String muidPkg = (o1Adaptive && mgrPkg != null) ? mgrPkg : "me.weishu.kernelsu";
+            String muidPkg = ((o1Adaptive || customKoBytes != null) && mgrPkg != null)
+                    ? mgrPkg : "me.weishu.kernelsu";
             o1ShadowUid = managerUid(muidPkg);
             append("O1 影子模式（" + (o1Adaptive ? "自适应" : "传统") + "）：fork="
                     + (o1Adaptive && mgrFork != null ? mgrFork : "tiann")
@@ -1580,12 +1581,7 @@ public class Main extends Activity implements PayloadSink {
     // ---- custom .ko (user supplied LKM) ----
 
     void pickKo() {
-        if (o1ShadowActive) {
-            append("O1 影子模式使用内置 tiann KernelSU LKM 与影子表，不支持自定义内核模块");
-            Toast.makeText(this, "O1 影子模式不支持自定义内核模块", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (o1Profile) {
+        if (o1Profile && !o1ShadowActive) {
             append("O1 模式不支持自定义内核模块：sys_call_table 受 EL2 Stage-2 只读保护，"
                     + "KernelSU 系 LKM 的 hook 会让 pid1/zygote/adbd 的系统调用返回 -ENOSYS；"
                     + "本次 root 由 @o3p_rootd 提供");

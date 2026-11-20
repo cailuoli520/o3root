@@ -26,6 +26,16 @@
 · 只更新 companion，App 界面/载荷/功能与 4.1.0 相同；维护者实测 check-Eros 6 项，与未提权干净启动一致（SELinux 卡片消失）。
 · 包名不变（o3.st.root1），可直接覆盖安装。
 
+### v4.1.2（相对 4.1.1）
+· 修复 O1 影子模式下自定义 `.ko` 被旧 UI 拦截的问题：现在选 `.ko` 会先走 O1LkmValidator 校验（五个影子表符号、两条 CALL26、ksu_install_fd 魔数、同系列 vermagic），支持 通过/警告/不通过 + 强制尝试，失败自动回退内置模块；自定义 `.ko` 下传统模式不再强制 tiann 管理器。载荷/companion 不变。
+
+## v4.1.2 — 2026-11-21
+
+- **O1 自定义 `.ko` 选择修复**：移除 v3.3.6 O1 影子 staging 遗留的 `pickKo()` 拦截（此前 O1 影子模式下点“选择 .ko”只会提示“不支持自定义内核模块”，与 v4.1.0 已加入的 `O1LkmValidator`/载荷通路矛盾）。现在 O1 影子模式可正常选择自定义 KernelSU 系 `.ko`，并走 v4.1.0 的校验/强制尝试/自动回退流程。
+- **O1 管理器配对修正**：选择自定义 `.ko` 后，传统模式不再强制 tiann 管理器（可配已装的 Next / SukiSU Nova 等）；`o1ShadowUid` 改用实际管理器包名，不再固定 `me.weishu.kernelsu`。
+- 载荷、companion、影子垫片与 4.1.1 相同；O1 自适应与自定义 `.ko` 仍属实验性，**未在 O1 真机验证**。
+- **APK**：`o3root2-v4.1.2.apk`，14,456,469 B，sha256 `5b6db51f73cfcd49e8f943731c674e87a20dc4eb53bd43e936017706943a62b8`；versionCode 40102；包名 `o3.st.root1` 不变，可直接覆盖安装。
+
 ## v4.1.1 — 2026-11-18
 
 - **SELinux 隐藏修复**：companion 将 `/sys/fs/selinux/access` 响应中的 `seqno`（KSU 注入规则后真实值 2）改写回干净启动值 1，配合伪状态页的上游 late-load 数值（sequence=4 / policyload=1 / enforcing=1），春秋 check-Eros 的“检测 SELinux Policy”卡片（`status.sequence/policyload、access seqno`）消失。
