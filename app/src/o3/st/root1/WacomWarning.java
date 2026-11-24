@@ -27,3 +27,17 @@ class WacomEnable implements DialogInterface.OnClickListener {
         m.append("Wacom 链: 已开启（实验性；本次运行生效）");
     }
 }
+
+class WacomO1Check implements android.widget.CompoundButton.OnCheckedChangeListener {
+    private final android.widget.Button next;
+
+    WacomO1Check(android.widget.Button next) {
+        this.next = next;
+    }
+
+    public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+        if (next != null) {
+            next.setEnabled(isChecked);
+        }
+    }
+}

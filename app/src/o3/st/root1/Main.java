@@ -1240,6 +1240,8 @@ public class Main extends Activity implements PayloadSink {
                 + "极端情况需要 fastboot 或 EDL 恢复\n"
                 + "• 宽松模式的内核没有逐一比对偏移，风险更高\n"
                 + "• root 仅在本次开机有效，不写分区\n\n"
+                + (wacomChain ? "⚠ 本次启用了实验性 wacom 内核链：该链在 O1 上仅做静态标定，"
+                        + "未经真机验证，失败风险更高。\n\n" : "")
                 + "确认后才会开始提权流程（含 Shizuku 授权与载荷执行）。");
         b.setPositiveButton("继续", new O1WarnNext(this));
         b.setNegativeButton("取消", null);
@@ -1343,7 +1345,8 @@ public class Main extends Activity implements PayloadSink {
             PayloadRunner pr2 = new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
             pr2.setCompanion(companionKoBytes);
-            if (!o1Profile && wacomChain) {
+            if (wacomChain && (!o1Profile
+                    || O1Profile.supportsWacom(System.getProperty("os.version", "")))) {
                 append("Wacom 链: 本次运行使用实验性 wacom 路径（默认链不参与）");
                 pr2.setWacom(wacomBinBytes, wacomFixcredBytes, wacomFsfixBytes, wacomRelinkBytes);
             }
@@ -1362,6 +1365,10 @@ public class Main extends Activity implements PayloadSink {
             ui.post(new StatusTask(this, 2));
         }
         if (line.indexOf("WACOM_KSU_LIVE=1") >= 0) {
+            ksuOk = true;
+            ui.post(new StatusTask(this, 3));
+        }
+        if (line.indexOf("AFTER_WACOM_KSU_LIVE=1") >= 0) {
             ksuOk = true;
             ui.post(new StatusTask(this, 3));
         }
@@ -1959,7 +1966,7 @@ public class Main extends Activity implements PayloadSink {
         if (wacomModeView == null) {
             return;
         }
-        if (o1Profile) {
+        if (o1Profile && !O1Profile.supportsWacom(System.getProperty("os.version", ""))) {
             wacomModeView.setVisibility(View.GONE);
             return;
         }
@@ -1971,6 +1978,13 @@ public class Main extends Activity implements PayloadSink {
             wacomModeView.setTextColor(WARN);
             return;
         }
+        if (o1Profile) {
+            wacomModeView.setText(wacomChain
+                    ? "实验性 Wacom 内核链: 开启（O1 未经真机验证；点按关闭）"
+                    : "实验性 Wacom 内核链: 关闭（O1 未经真机验证；点按切换）");
+            wacomModeView.setTextColor(WARN);
+            return;
+        }
         wacomModeView.setText(wacomChain
                 ? "实验性 Wacom 内核链: 开启（绕过僵尸链；点按关闭）"
                 : "实验性 Wacom 内核链: 关闭（点按切换）");
@@ -1978,8 +1992,8 @@ public class Main extends Activity implements PayloadSink {
     }
 
     void onWacomModeClicked() {
-        if (o1Profile) {
-            append("Wacom 链仅支持 yingtian/lhasa（O3），O1 设备不可用");
+        if (o1Profile && !O1Profile.supportsWacom(System.getProperty("os.version", ""))) {
+            append("Wacom 链仅支持 yingtian/lhasa（O3）与 O1 当前内核，O1 旧代内核不可用");
             return;
         }
         boolean ready = wacomBinBytes != null && wacomFixcredBytes != null
@@ -2003,6 +2017,10 @@ public class Main extends Activity implements PayloadSink {
     }
 
     void showWacomWarning() {
+        if (o1Profile) {
+            showWacomO1Warning();
+            return;
+        }
         new android.app.AlertDialog.Builder(this)
                 .setTitle("实验性 Wacom 内核链")
                 .setMessage("该路径完全绕过默认的 CVE-2026-98260 链：\n"
@@ -2013,6 +2031,36 @@ public class Main extends Activity implements PayloadSink {
                 .setPositiveButton("启用", new WacomEnable(this))
                 .setNegativeButton("取消", null)
                 .show();
+    }
+
+    void showWacomO1Warning() {
+        CheckBox cb = new CheckBox(this);
+        cb.setText("我已了解：O1 上该链仅经过静态反汇编标定，未在真机验证；"
+                + "运行后若偏移或时序不匹配，可能导致重启、panic，极端情况需要 fastboot/EDL 恢复；"
+                + "我确认这台设备可以自行恢复。");
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(20);
+        box.setPadding(p, dp(4), p, 0);
+        box.addView(cb, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        b.setTitle("O1 实验性 Wacom 链（未经真机验证）");
+        b.setMessage("这是仅按 O1 当前内核放行的实验路径：\n"
+                + "• 结构体偏移已用 O1/O3 反汇编 + O3 BTF 静态核对（与 O3 一致），"
+                + "但整链时序/竞态未在 O1 硬件上跑过；\n"
+                + "• 首次运行会短暂接管内核 file_systems 并自动还原；失败可能需重启，"
+                + "不写分区、重启即恢复；\n"
+                + "• O1 上仍会走影子表模式，需要 tiann KernelSU 管理器（缺失时应用会尝试内置安装）；\n"
+                + "• 仅建议测试机使用，主力机请勿开启。\n\n"
+                + "勾选下方确认后才能启用。");
+        b.setView(box);
+        b.setPositiveButton("启用（实验）", new WacomEnable(this));
+        b.setNegativeButton("取消", null);
+        AlertDialog d = b.show();
+        Button pos = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        pos.setEnabled(false);
+        cb.setOnCheckedChangeListener(new WacomO1Check(pos));
     }
 
     void onO1ModeClicked() {

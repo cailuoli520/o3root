@@ -131,7 +131,8 @@ public class PayloadRunner implements Runnable {
                 String rlPath = stageExecBlob(wacomRelink, wd + "/ksu_relink", "ksu_relink");
                 if (o3wPath != null && fcPath != null && fsPath != null && rlPath != null) {
                     env = env + "export O3P_ROOT_CHAIN='wacom'; "
-                            + "export O3P_WACOM_DIR='" + wd + "'; ";
+                            + "export O3P_WACOM_DIR='" + wd + "'; "
+                            + "export O3P_WACOM_HANDOFF='" + payloadPath + "'; ";
                     sink.onLine("wacom chain: 本次使用实验性 wacom 路径");
                 } else {
                     sink.onLine("wacom chain: 资产推送失败，回退默认链");

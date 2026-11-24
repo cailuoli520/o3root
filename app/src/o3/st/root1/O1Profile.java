@@ -31,6 +31,14 @@ final class O1Profile {
     static final String LEGACY_KERNEL = KERNELS[0];
     static final String CURRENT_KERNEL = KERNELS[1];
 
+    /** O1 current kernel: wacom chain profile skeleton (P0 offsets pending). */
+    static final String WACOM_KERNEL = CURRENT_KERNEL;
+
+    /** True when the wacom chain skeleton may be offered for this kernel. */
+    static boolean supportsWacom(String kernelVersion) {
+        return CURRENT_KERNEL.equals(kernelVersion);
+    }
+
     private O1Profile() {
     }
 

@@ -1686,6 +1686,51 @@ static void perf_prepare(void){
  if(fd>=0&&mp&&mp!=MAP_FAILED&&kva){g_pfd=fd;g_pmap=mp;g_fakekva=kva;((volatile char*)mp)[0]=0;((volatile char*)mp)[4095]=0;}
 }
 
+static unsigned long long aw_ksym(const char *name)
+{
+ FILE *f=fopen("/proc/kallsyms","r");
+ char line[256], sym[160], t;
+ unsigned long long a, out=0;
+ if(!f) return 0;
+ while(fgets(line,sizeof line,f)){
+  if(sscanf(line,"%llx %c %159s",&a,&t,sym)==3 && !strcmp(sym,name)){out=a;break;}
+ }
+ fclose(f);
+ return out;
+}
+
+static int after_wacom_mode(void){
+ unsigned long long un, slide; int live=0;
+ printf("AFTER_WACOM start uid=%d euid=%d\n",(int)getuid(),(int)geteuid()); fflush(stdout);
+ if(getuid()!=0){printf("AFTER_WACOM_EUID_FAIL uid=%d\n",(int)getuid());fflush(stdout);return 1;}
+ un=aw_ksym("init_user_ns");
+ if(!un)un=INIT_USER_NS_STATIC;
+ g_un=un;
+ slide=un-INIT_USER_NS_STATIC;
+ printf("AFTER_WACOM kallsyms init_user_ns=%#llx slide=%#llx\n",un,slide);fflush(stdout);
+ companion_load();
+ if(getenv("O3P_O1_SHADOW")){
+  int pr=o3_shadow_prepare();
+  printf("AFTER_WACOM shadow_prepare rc=%d\n",pr);fflush(stdout);
+  {int kr=ksu_load(slide);
+   printf("AFTER_WACOM ksu_load rc=%d\n",kr);fflush(stdout);
+   if(kr==0){int ir=o3_shadow_install();
+    printf("AFTER_WACOM shadow_install rc=%d\n",ir);fflush(stdout);
+    if(ir)o3_ksu_rollback();}
+   else o3_ksu_rollback();}
+ } else {
+  int kr=ksu_load(slide);
+  printf("AFTER_WACOM ksu_load rc=%d\n",kr);fflush(stdout);
+  if(kr)o3_ksu_rollback();
+ }
+ {FILE *md=fopen("/proc/modules","r");char ln[256];
+  if(md){while(fgets(ln,sizeof ln,md))if(!strncmp(ln,"kernelsu ",9)){live=1;break;}fclose(md);}}
+ printf("AFTER_WACOM_KSU_LIVE=%d\n",live);fflush(stdout);
+ rootd_start();
+ printf("AFTER_WACOM done\n");fflush(stdout);
+ return live?0:1;
+}
+
 static int wacom_chain(void){
  const char*dir=getenv("O3P_WACOM_DIR"); if(!dir||!*dir)dir="/data/local/tmp/o3w";
  char bin[256],kpath[256],logp[256];
@@ -1709,6 +1754,7 @@ static int wacom_chain(void){
    snprintf(p2,sizeof p2,"%s/fsfix.ko",dir);setenv("O3W_FSFIX",p2,1);
    snprintf(p3,sizeof p3,"%s/ksu_relink",dir);setenv("O3W_RELINK",p3,1);
    setenv("O3W_KSU",kpath,1);setenv("O3W_LOG",logp,1);
+   {const char*h=getenv("O3P_WACOM_HANDOFF");if(h&&*h)setenv("O3W_HANDOFF_PAYLOAD",h,1);}
    {const char*c=getenv("O3P_COMPANION_KO");if(c&&*c)setenv("O3W_COMPANION",c,1);}
    {const char*r=getenv("O3P_WACOM_ROOTD");if(r&&*r)setenv("O3W_ROOTD",r,1);}
    execl(bin,"o3w","root",(char*)0);_exit(127);
@@ -1753,6 +1799,7 @@ int main(int argc,char**argv){
  if(NFILL<1)NFILL=1;if(NFILL>NFILL_MAX)NFILL=NFILL_MAX;
   if(getenv("O3P_NOSEL"))g_selmode=0;g_ntg=g_selmode?2:1;if(d3_mode())g_ntg=1;
  setvbuf(stdout,0,_IONBF,0);
+ if((getenv("O3P_AFTER_WACOM")&&!strcmp(getenv("O3P_AFTER_WACOM"),"1"))||(argc>1&&!strcmp(argv[1],"--after-wacom")))return after_wacom_mode();
  if(getenv("O3P_ROOT_CHAIN")&&!strcmp(getenv("O3P_ROOT_CHAIN"),"wacom"))return wacom_chain();
  { struct rlimit rl; rl.rlim_cur=524288; rl.rlim_max=524288; setrlimit(RLIMIT_NOFILE,&rl); }
  {char bb[96];int n=0;int fd=open("/proc/sys/kernel/random/boot_id",O_RDONLY);if(fd>=0){n=(int)read(fd,bb,95);close(fd);}if(n>0){int i2=0;while(i2<n && bb[i2]!=10 && bb[i2]!=13)i2++;fputs("BOOTID ",stdout);for(int k2=0;k2<i2;k2++)putchar(bb[k2]);putchar(10);fflush(stdout);}}
