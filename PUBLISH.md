@@ -23,7 +23,7 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
   `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
 - Releases: **v4.2.0** (**Oxygen Root**) is marked **Latest** with
-  `o3root2-v4.2.0.apk` (14,657,416 B, sha256 `8e696c3e…528b38`) and
+  `o3root2-v4.2.0.apk` (14,661,512 B, sha256 `a7e9746a…528b38`) and
   `SHA256SUMS.txt`. Its headline is a **second, optional, default-OFF
   experimental root chain** — the self-developed **wacom chain**
   (`payload/o3w/`, based on the public HID wacom use-after-free family /
@@ -38,11 +38,11 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   (one clean-boot App E2E on OS4.0.21: KernelSU live, Enforcing, `boot_id`
   unchanged, normal `/proc/filesystems`, `COMPANION_MODULE_LIVE=1`). O1 and
   `lhasa` are **not adapted**; the App toggle (**"Experimental Wacom kernel
-  chain"**) is default OFF, warning-gated and hidden on O1. The default chain
+  chain"**) is default OFF, warning-gated and hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning. The default chain
   is unchanged (same source, rebuilt: `libo3p.so` 2,135,876 B sha256
   `59b396a8…`, `o3p.bin` 97,152 B sha256 `00cea326…`; companion 224,496 B
   sha256 `4c6eb682…` and shim 19,288 B sha256 `1acab527…` unchanged;
-  reclaim/`SAFE_ABORT` frozen). Bundled wacom assets: `o3w` 31,976 B,
+  reclaim/`SAFE_ABORT` frozen). Bundled wacom assets: `o3w` 34,416 B,
   `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B.
   **v4.1.2** (14,456,469 B, sha256 `5b6db51f…943a62b8`, versionCode 40102) is
   the previous release: an app-only O1 custom-`.ko` picker fix (it removes the
@@ -141,7 +141,7 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   experimental Adaptive module mode plus the `O1LkmValidator` custom-`.ko` path
   (neither has an O1 hardware run) and the companion v4, v4.1.1 changed only
   the companion, v4.1.2 fixed the app-side custom-`.ko` picker, and v4.2.0
-  keeps O1 unchanged (the optional wacom chain is hidden on O1). The shadow staging build
+  keeps O1 unchanged (the optional wacom chain is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning). The shadow staging build
   `3.3.6-o1-shadow-test` (versionCode 27) existed only on the unreleased
   `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is not a
   separate publication.
@@ -292,7 +292,7 @@ Use it only on devices you own. The CVE is public; the README and
    `git remote add origin <url>` → `git push -u origin main`。
 3. `git tag v4.2.0 && git push origin v4.2.0`；在 Releases 上传
    `release/o3root2-v4.2.0.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
-   v4.2.0（**Oxygen Root**，14,657,416 B、sha256 `8e696c3e…`、code 40200）
+   v4.2.0（**Oxygen Root**，14,661,512 B、sha256 `a7e9746a…`、code 40200）
    的亮点是**第二条可选、默认关闭的实验性 root 链**——自研 wacom HID UAF 链
    （`payload/o3w/`，基于公开 HID wacom UAF 家族 / CVE-2026-99491 方向，
    **不是**移植公开 `exp.c`）：wacom HID UAF → 8 字节内核写 → 通过

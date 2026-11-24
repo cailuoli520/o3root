@@ -122,8 +122,8 @@ the app passes it to the payload as `O3P_COMPANION_KO`; the payload loads it
 with `finit_module` after the root proof and before KernelSU.
 
 The optional wacom-chain assets are **committed prebuilts**, not built by the
-payload script: `payload/o3w/prebuilt/` contains `o3w` (31,976 B, `sha256
-af0d21b4…`), `fixcred.ko` (192,960 B, `sha256 f4f34e53…`), `fsfix.ko`
+payload script: `payload/o3w/prebuilt/` contains `o3w` (34,416 B, `sha256
+5aeaa02b…`), `fixcred.ko` (192,960 B, `sha256 f4f34e53…`), `fsfix.ko`
 (189,280 B, `sha256 d4f618a1…`) and `ksu_relink` (11,768 B, `sha256
 5e1dffc0…`). Their source is `payload/o3w/o3w.c`; design, build history and
 the M5 result are in `docs/research/CVE-2026-99491.md`. `app/build.sh` copies
@@ -290,8 +290,8 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 
 Reference build (v4.2.0, `release/o3root2-v4.2.0.apk`):
 
-- APK `14,657,416` bytes
-- `sha256 8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`
+- APK `14,661,512` bytes
+- `sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`
 - versionCode 40200 / versionName `4.2.0`; v4.2.0 adds the optional,
   default-OFF wacom chain (`payload/o3w/`, App toggle) as a second root path.
   The default chain is the same source as v4.1.2, rebuilt: the four-LKM
@@ -309,8 +309,8 @@ Reference build (v4.2.0, `release/o3root2-v4.2.0.apk`):
   `sha256 4c6eb682ca93efa851c7555b5066cb446b97c3fdb3d525e0709ec1fe7b0be213`
   (unchanged from v4.1.1/v4.1.2).
 - wacom-chain assets, staged as `assets/o3w`, `assets/fixcred.ko`,
-  `assets/fsfix.ko` and `assets/ksu_relink`: `o3w` `31,976` bytes, `sha256
-  af0d21b4519dccee8c7a6e450b2024402358ae35e11dc7a47e43b08918f26e6a`;
+  `assets/fsfix.ko` and `assets/ksu_relink`: `o3w` `34,416` bytes, `sha256
+  5aeaa02b379c013c0a27de10bdc8a9916c593af79a4161250e3df4aeeb720b42`;
   `fixcred.ko` `192,960` bytes, `sha256
   f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`;
   `fsfix.ko` `189,280` bytes, `sha256

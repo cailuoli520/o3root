@@ -636,12 +636,12 @@ live, Enforcing, `boot_id` unchanged, normal `/proc/filesystems`,
 `COMPANION_MODULE_LIVE=1`). O1 (`dijun`/`jinghu`/`violin`) and `lhasa` are
 **not adapted** — the chain needs its own per-kernel constants/symbols (HID
 object offsets, `file_systems`, `init_task`/`task_struct`, `init_cred` and
-the relink symbol set), so the toggle is hidden on O1 and documented
+the relink symbol set), so the toggle is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning and documented
 unsupported elsewhere. Root is per-boot. Artifacts:
-`release/o3root2-v4.2.0.apk` 14,657,416 B, `sha256
-8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`,
+`release/o3root2-v4.2.0.apk` 14,661,512 B, `sha256
+a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`,
 versionCode 40200 / versionName `4.2.0`, tag `v4.2.0`; wacom assets `o3w`
-31,976 B `sha256 af0d21b4…`, `fixcred.ko` 192,960 B `sha256 f4f34e53…`,
+34,416 B `sha256 5aeaa02b…`, `fixcred.ko` 192,960 B `sha256 f4f34e53…`,
 `fsfix.ko` 189,280 B `sha256 d4f618a1…`, `ksu_relink` 11,768 B `sha256
 5e1dffc0…`; design, porting log and the M5 result are in
 `docs/research/CVE-2026-99491.md`.
@@ -687,7 +687,7 @@ alive for the rest of the boot:
   the experimental wacom chain instead of the default one. `PayloadRunner`
   stages the bundled `assets/o3w`, `fixcred.ko`, `fsfix.ko` and `ksu_relink`
   to `/data/local/tmp/o3w` and sets `O3P_ROOT_CHAIN=wacom`; if staging fails
-  the run falls back to the default chain. The row is hidden on O1 profiles
+  the run falls back to the default chain. The row is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning profiles
   (the chain is not adapted there). The toggle state is persisted in
   `SharedPreferences` (`wacom_chain`).
 - LogBox (v3.3.7.4; unchanged in v4.0.1/v4.1.0/v4.1.1/v4.1.2/v4.2.0): the three-level filter is display-only — 复制 copies the

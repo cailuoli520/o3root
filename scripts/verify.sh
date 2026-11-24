@@ -143,7 +143,7 @@ fi
 
 echo "== wacom chain assets"
 for spec in \
-  "payload/o3w/prebuilt/o3w:af0d21b4519dccee8c7a6e450b2024402358ae35e11dc7a47e43b08918f26e6a" \
+  "payload/o3w/prebuilt/o3w:5aeaa02b379c013c0a27de10bdc8a9916c593af79a4161250e3df4aeeb720b42" \
   "payload/o3w/prebuilt/ksu_relink:5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe"; do
   f=${spec%%:*}; want=${spec##*:}
   if [ -f "$f" ]; then

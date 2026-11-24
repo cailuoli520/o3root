@@ -32,7 +32,7 @@ owned by the O3 profile and described separately below.
    the App stages `o3w` + `fixcred.ko`/`fsfix.ko`/`ksu_relink`, then
    `WACOM_CHAIN rc=0` → `WACOM_KSU_LIVE=1` → manager; SELinux Enforcing and
    `/proc/filesystems` starts with `nodev sysfs` on success. Experimental,
-   default OFF, and no O1/lhasa support (the toggle is hidden on O1).
+   default OFF, and no O1/lhasa support (the toggle is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning).
 3. **O1 shadow** — analysed kernel: companion first (`COMPANION load rc=0`,
    before KernelSU) → `KSU_TP_NOP n=1` → `KSU_MODULE LIVE` →
    `O3SHADOW_PREP got=6` → `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` → manager.

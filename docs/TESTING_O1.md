@@ -17,8 +17,11 @@ warning checkbox), a custom `.ko` accepted by the new `O1LkmValidator`
 (`hide_self` + `filter_ksu`, loaded before KernelSU). v4.1.2 fixes the
 app-side O1 custom-`.ko` picker (the shadow flow now reaches the validator
 instead of a stale "not supported" interception). v4.2.0 adds the optional
-wacom chain on `yingtian` only; it is **not adapted to O1**, so its toggle is
-hidden on these devices and the O1 flow is unchanged. The shared reclaim stage
+wacom chain, hardware-verified on `yingtian` only. On the analysed O1 current
+kernel (`g284297031c53`) the app shows its toggle behind an **extra O1
+warning** — the profile is static-calibrated (O1 symbols, struct offsets
+cross-checked) but **has never run on O1 hardware**; legacy OS4.0.0.x keeps it
+hidden. Otherwise the O1 flow is unchanged. The shared reclaim stage
 and the `SAFE_ABORT` configuration are unchanged from v3.3.7.4. **Neither the
 Adaptive mode nor the custom-`.ko` path has run on O1 hardware yet** — default
 to Traditional when testing.
@@ -47,7 +50,7 @@ to Traditional when testing.
 | **Status companion v4** (`hide_self` + `filter_ksu`) | staged on every run | maintainer-measured on `yingtian` / OS4.0.21 only (check-Eros **8 → 6**, `o3selhide` absent from `/proc/modules` and `/sys/module`); **no O1 run** |
 | **Rootd-only fallback** (`O3P_NOKSU=1`, `@o3p_rootd`) | any accepted O1 build | legacy generation: community-tested **once** (`jinghu` / OS4.0.0.16, two clean boots, `uid=0` + `@o3p_rootd` in under 10 s); current generation: **no hardware run** |
 | v4.1.0 / v4.1.1 / v4.1.2 | both | v4.1.0 added Traditional/Adaptive module modes, the `O1LkmValidator` custom-`.ko` path and companion v4; v4.1.1 changed only the companion asset; v4.1.2 fixed the app-side O1 `.ko` picker — **no new O1 hardware run** for any of them |
-| v4.2.0 (optional wacom chain) | both | O1 flow unchanged; the wacom chain is not adapted to O1 and its toggle is hidden — **no O1 hardware run**, do not test the wacom chain on O1 |
+| v4.2.0 (optional wacom chain) | both | O1 flow unchanged; the wacom toggle appears only on the analysed O1 current kernel behind an extra warning (static profile, **no O1 hardware run**); legacy O1 hides it |
 | v4.0.0.0 / v4.0.1 | both | v4.0.0.0 payload byte-identical to v3.3.7.4; v4.0.1 added the status-only companion (payload sizes unchanged) — **no new O1 run** for either |
 | v3.3.7.4 (reclaim v2 + Oxygen Root UI) | both | O1 flow unchanged; the new reclaim stage (`SAFE_ABORT` / `BAD_OFFSET_REPAIR`) has **no O1 hardware run**; the 8/10 cold-boot measurement is yingtian-only |
 | v3.3.6 (both O1 `selinux_state` constants, no shadow) | both | static analysis only; not run as its own build — its fix is carried by v3.3.7.2 and later releases, and was exercised by the 2026-11-15 run |
@@ -104,8 +107,9 @@ Check yours on the device with `uname -r`.
 v4.2.0 keeps this section's flow; v4.1.0 added the module-mode/custom-`.ko`
 options and the status companion on top and rebuilt the payload for that
 plumbing (see "Payload" below), v4.1.1 changed only the companion, v4.1.2 fixed
-the app-side custom-`.ko` picker and v4.2.0 adds the optional wacom chain only
-for `yingtian` (hidden on O1), so the shared reclaim stage and the O1 flow are
+the app-side custom-`.ko` picker and v4.2.0 adds the optional wacom chain, hardware-verified only on `yingtian`
+(O1 current: shown behind an extra warning, static profile; legacy O1: hidden),
+so the shared reclaim stage and the O1 flow are
 unchanged.
 
 The O1 shadow flow and the rootd fallback are the **same as v3.3.7.3**; only the
@@ -182,8 +186,9 @@ is unchanged:
 
 v4.2.0 does not change the O1 flow: v4.1.1 changed only the companion asset,
 v4.1.2 fixed the app-side O1 `.ko` picker, and v4.2.0 adds the optional wacom
-chain as a default-off branch that is hidden on O1 (its `O3P_ROOT_CHAIN=wacom`
-path is not reachable there). The app-side O1 gates, the default-chain payload
+chain as a default-off branch: on the O1 current kernel it is shown behind an
+**extra warning** (static-calibrated profile, never run on O1 hardware) and on
+legacy O1 it stays hidden. The app-side O1 gates, the default-chain payload
 and the device matrix are otherwise identical to v4.1.0 (which kept the
 v4.0.0.0 / v3.3.7.4 gates), so the risk profile does not change. On this
 guide's scope:
@@ -229,8 +234,8 @@ the rootd path.
   shadow path the tiann KernelSU manager package `me.weishu.kernelsu` (the app
   can install the bundled manager APK); the Adaptive path expects the fork it
   will load.
-- The v4.2.0 stable APK: `release/o3root2-v4.2.0.apk`, 14,657,416 B,
-  `sha256 8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`,
+- The v4.2.0 stable APK: `release/o3root2-v4.2.0.apk`, 14,661,512 B,
+  `sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`,
   versionCode 40200.
 - **Manager/fork note (v4.1.0; unchanged in v4.1.1/v4.1.2/v4.2.0):** the APK bundles four KernelSU-family LKMs
   (tiann, KernelSU-Next, legacy SukiSU-Ultra, SukiSU-Nova). The default
@@ -259,7 +264,7 @@ the rootd path.
    adb install -r release/o3root2-v4.2.0.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
    # versionCode=40200  versionName=4.2.0
-   sha256sum release/o3root2-v4.2.0.apk   # 8e696c3e…528b38
+   sha256sum release/o3root2-v4.2.0.apk   # a7e9746a…528b38
    ```
 
    Older builds install straight over: v4.1.2 is 40102, v4.1.1 is 40101,

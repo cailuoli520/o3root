@@ -161,7 +161,7 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
 
 | 资产 | 大小 | sha256 | 来源 |
 |---|---|---|---|
-| `o3w` | 31,976 B | `af0d21b4519dccee8c7a6e…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
+| `o3w` | 34,416 B | `5aeaa02b…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
 | `fixcred.ko` | 192,960 B | `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9` | 自研内核模块：在内核上下文把当前进程的 `cred` / `real_cred` 修到一致 |
 | `fsfix.ko` | 189,280 B | `d4f618a1fec0a575e6768bbe57a3e54efcd88adb1ddffc7474c2f77ede25e6a8` | 自研内核模块：还原本链临时改写的 `file_systems` 全局 |
 | `ksu_relink` | 11,768 B | `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe` | 自研 ELF 重链接 + `finit_module` 工具 |
@@ -302,8 +302,8 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志**（v3.3.7.4 起
 
 参考构建（v4.2.0，`release/o3root2-v4.2.0.apk`）：
 
-- APK `14,657,416` 字节
-- `sha256 8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`
+- APK `14,661,512` 字节
+- `sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`
 - versionCode 40200 / versionName `4.2.0`（2026-11-25；显示名 **Oxygen Root**，
   包名仍 `o3.st.root1`，可覆盖升级；图标与 UI 与 v4.0.0.0 相同）
 - payload：`libo3p.so` `2,135,876` 字节（四种 LKM + O1 影子表加载器 + reclaim v2 +
@@ -318,8 +318,8 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志**（v3.3.7.4 起
   `sha256 4c6eb682ca93efa851c7555b5066cb446b97c3fdb3d525e0709ec1fe7b0be213`
   （未变）
 - APK 资产 wacom 链（v4.2.0 新增）：
-  `assets/o3w` `31,976` 字节 /
-  `sha256 af0d21b4519dccee8c7a6e450b2024402358ae35e11dc7a47e43b08918f26e6a`；
+  `assets/o3w` `34,416` 字节 /
+  `sha256 5aeaa02b379c013c0a27de10bdc8a9916c593af79a4161250e3df4aeeb720b42`；
   `assets/fixcred.ko` `192,960` 字节 /
   `sha256 f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`；
   `assets/fsfix.ko` `189,280` 字节 /
@@ -541,8 +541,8 @@ v3.3.7.3（versionCode 32；APK 已从 `release/` 移除）与更早的 v3.3.7.2
 ## v4.2.0 —— 可选 wacom UAF 链（2026-11-25）
 
 - 版本：`versionName 4.2.0` / `versionCode 40200`，产物
-  `release/o3root2-v4.2.0.apk`（14,657,416 B，
-  `sha256 8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`），
+  `release/o3root2-v4.2.0.apk`（14,661,512 B，
+  `sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`），
   包名仍 `o3.st.root1`，可直接覆盖安装 v4.1.x。
 - 新增：可选、实验性的**第二条提权链**（wacom HID UAF，自研；不是上游 exp.c 的
   移植）。App 增加“实验性 Wacom 内核链”开关（默认关闭 + 警告确认弹窗，O1 profile

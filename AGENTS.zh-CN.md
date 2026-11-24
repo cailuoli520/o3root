@@ -13,7 +13,7 @@
 ## 状态
 
 - 发布 **v4.2.0**（最新稳定版，2026-11-25）：`release/o3root2-v4.2.0.apk`
-  （`14,657,416 B`，`sha256 8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`，
+  （`14,661,512 B`，`sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`，
   versionCode 40200 / `4.2.0`；显示名 **Oxygen Root**，包名 `o3.st.root1` 不变、可覆盖升级）。
   **默认 CVE-2026-98260 链与全部既有行为不变**；新增**可选、实验性**的第二条提权链 **wacom UAF 链**
   （App 内“实验性 Wacom 内核链”开关，默认关闭，开启前有警告确认）：自研实现，基于公开的 HID wacom
@@ -21,15 +21,15 @@
   timer，因此没有默认链“僵尸被 init 收尸 → `rb_next` panic”的失效模式。链路：wacom HID UAF → 8 字节内核写 →
   借 `/proc/filesystems` 内核任意读 → 当前进程 `cred`/`real_cred` 指向 `init_cred` → root daemon →
   kallsyms 重链接加载内置 KernelSU LKM（`fixcred.ko` 修 `real_cred`、`fsfix.ko` 还原 `file_systems` 全局）。
-  随包资产：`o3w` 31,976 B、`fixcred.ko` 192,960 B、`fsfix.ko` 189,280 B、`ksu_relink` 11,768 B
+  随包资产：`o3w` 34,416 B、`fixcred.ko` 192,960 B、`fsfix.ko` 189,280 B、`ksu_relink` 11,768 B
   （`payload/o3w/prebuilt/`，由 `app/build.sh` 的 `WACOM_PRE` 复制进 assets）；载荷 `libo3p.so` 2,135,876 B
   （sha256 `59b396a8…`）、`o3p.bin` 97,152 B（sha256 `00cea326…`）；companion `o3selhide.ko` 不变
   （224,496 B / `4c6eb682…`）。**验证范围**：wacom 链只在 `yingtian`（OS4.0.21 / 内核
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`）真机验证——干净启动（Enforcing、无 KSU、
   未自动起 Shizuku）由 App 点一次“继续”跑通：KSU 已加载、SukiSU Nova 管理器正常、SELinux 回到
   Enforcing、设备未重启、`/proc/filesystems` 正常、`COMPANION_MODULE_LIVE=1`；另确认 wacom 链下启用
-  ADB Root 正常。O1（`dijun`/`jinghu`/`violin`）与 `lhasa` **尚未适配** wacom 链（需逐内核常量/符号）。
-  **已知限制**：wacom 链仅 yingtian、仅当前 boot、实验性、失败可能需重启；默认链不受影响。
+  ADB Root 正常。O1 仅在当前内核（`g284297031c53`）提供**静态标定** profile（符号取自 O1 内核、结构偏移经 O3 BTF/反汇编交叉核对），App 会显示该开关但多弹一层 O1 风险确认，**从未在 O1 真机运行**；旧代 OS4.0.0.x 仍隐藏/不支持。`lhasa` 尚未适配（需其内核常量/符号）。
+  **已知限制**：wacom 链仅在 yingtian 真机验证；O1 当前内核为静态标定 profile（从未在 O1 真机运行，多一层警告）；旧代 O1 与 lhasa 未适配；仅当前 boot、实验性、失败可能需重启；默认链不受影响。
 - 上一正式版 **v4.1.2**（历史，2026-11-21）：`release/o3root2-v4.1.2.apk`
   （`14,456,469 B`，`sha256 5b6db51f73cfcd49e8f943731c674e87a20dc4eb53bd43e936017706943a62b8`，
   versionCode 40102 / `4.1.2`）：**只修 O1 分析内核影子模式的自定义 `.ko` 选择**——去掉 v3.3.6 遗留的
@@ -114,9 +114,7 @@
   `c98a9ced…`）、v3.2（`14,239,248 B`，sha256 `64bbc654…`）保留在 git 历史 tag。
 - **v4.2.0 兼容性结论**：默认 CVE-2026-98260 链、App 门禁、O1 路径、companion 与内置 LKM 集合都与
   v4.1.2 相同（`libo3p.so` 2,135,876 B / `59b396a8…` 只是多了默认不启用的 `wacom_chain()` 分支）；
-  新增的 wacom 链只面向 O3 且当前只在 `yingtian`（OS4.0.21 / 内核 `…805aa6adea19…`）真机验证，
-  O1（`dijun`/`jinghu`/`violin`）与 `lhasa` 未适配（O1 profile 下 App 隐藏开关，载荷不会收到
-  `O3P_ROOT_CHAIN`）。默认链支持矩阵与风险面不变：`yingtian` 沿用 companion 实测 + 一次 wacom App E2E；
+  新增的 wacom 链当前只在 `yingtian`（OS4.0.21 / 内核 `…805aa6adea19…`）真机验证；O1 当前内核（`g284297031c53`）会显示该开关并多一层警告（profile 仅静态标定、从未在 O1 真机运行），旧代 O1（`dijun`/`jinghu`/`violin`）隐藏该开关；`lhasa` 未适配。默认链支持矩阵与风险面不变：`yingtian` 沿用 companion 实测 + 一次 wacom App E2E；
   `lhasa` 仍未实机；O1 结论见下。
 - **v4.1.2 兼容性结论**：只修 O1 分析内核影子模式的自定义 `.ko` 选择（去掉 v3.3.6 遗留守卫，选择后走
   通过/警告/不通过 + 强制尝试 + 内置 blob 回退；传统模式所选 `.ko` 不再强制 tiann，`o1ShadowUid` 用实际
@@ -253,7 +251,7 @@ NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload
 # o3p.bin 95,560 B / d565ac11…）；companion 单独构建：payload/companion/o3selhide.ko
 # 224,496 B，sha256 4c6eb682…（v4.1.1 起；4.1.0 为 222,256 B / e0413879…；v4.1.2/v4.2.0 未改；
 # 不进 libo3p.so，打包进 APK assets）。v4.2.0 另有可选 wacom 链资产：
-# payload/o3w/prebuilt/{o3w 31,976 B、fixcred.ko 192,960 B、fsfix.ko 189,280 B、
+# payload/o3w/prebuilt/{o3w 34,416 B、fixcred.ko 192,960 B、fsfix.ko 189,280 B、
 # ksu_relink 11,768 B}，app/build.sh 经 WACOM_PRE 复制进 assets。
 
 # app（需要 SDK + Shizuku jars + 你自己的 keystore；见 docs/BUILD.md）
@@ -411,7 +409,7 @@ v3.3.4 于 2026-11-05 在 yingtian 复验：65 节的 SukiSU 4.3.0 LKM 经 kalls
   `COMPANION_MODULE_LIVE=1`；另确认 wacom 链下启用 ADB Root 正常（`adb shell id` = uid 0、
   Enforcing、`kernelsu` 在 `/proc/modules`、`/proc/filesystems` 正常）。这只是 App 端到端的一次
   干净启动 PASS，不是成功率统计。
-- `scripts/verify.sh` 检查 v4.2.0 打包：APK sha256 `8e696c3e…528b38`、versionName
+- `scripts/verify.sh` 检查 v4.2.0 打包：APK sha256 `a7e9746a…528b38`、versionName
   `4.2.0`、versionCode 40200、companion hash 仍为 `4c6eb682…`。**注意**：脚本内 payload
   重建 hash 比对目前仍是 v4.1.1/v4.1.2 的旧值 `4af538d9…`，v4.2.0 参考值为 `59b396a8…`，
   需要维护者同步（本中文文档不改脚本）。

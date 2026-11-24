@@ -191,7 +191,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.1.1：224,496 B，`sha256 4c6eb682…`；v4.1.0 为 222,256 B），随 APK `assets` 分发，载荷在 KSU 之前加载。 |
 | `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `o3w/o3w.c` | 可选 wacom UAF 链实现（GPL-2.0，约 49.5 KB C）：UHID anchor 泄漏 slide、三次 UAF 写（`panic_on_oops` / SELinux permissive / `file_systems` 任意读）、cred 替换、`fixcred`/`fsfix`/companion/KSU 加载。 |
-| `o3w/prebuilt/o3w` | `android17-6.18`（yingtian 6.18.21）预编译链（31,976 B，sha256 `af0d21b4…`），随 APK `assets` 分发。 |
+| `o3w/prebuilt/o3w` | `android17-6.18`（yingtian 6.18.21）预编译链（34,416 B，sha256 `5aeaa02b…`），随 APK `assets` 分发。 |
 | `o3w/prebuilt/fixcred.ko` | 内核上下文修复 `cred`/`real_cred` 的模块（192,960 B，sha256 `f4f34e53…`），wacom 链经 memfd `finit_module` 加载。 |
 | `o3w/prebuilt/fsfix.ko` | 还原被临时改写的 `file_systems` 全局（189,280 B，sha256 `d4f618a1…`），wacom 链经 `ksu_relink` 加载并校验。 |
 | `o3w/prebuilt/ksu_relink` | ELF 重链接 + `finit_module` 工具（11,768 B，sha256 `5e1dffc0…`）；`fsfix.ko`、companion 与 KernelSU LKM 都经它加载。 |

@@ -9,7 +9,7 @@ v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 v4.2.0 keeps the default chain unchanged (same source, rebuilt) and adds a
 **second, optional, default-OFF experimental root chain**, the wacom chain
-(`payload/o3w/`, enabled by an App toggle that is hidden on O1 and
+(`payload/o3w/`, enabled by an App toggle that is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning and
 `yingtian`-only; see "Optional wacom chain" below). v4.1.2 only fixed the
 app-side O1 custom-`.ko` picker, and v4.1.1 changed only the SELinux status
 companion (it now also rewrites the `/sys/fs/selinux/access` av_decision seqno
@@ -286,7 +286,7 @@ default CVE-2026-98260 chain: the self-developed **wacom chain**
 (`payload/o3w/o3w.c`), based on the public HID wacom use-after-free family /
 CVE-2026-99491 area — it is **not** a port of the public `exp.c`. It is off
 unless the operator enables the App's **"Experimental Wacom kernel chain"**
-toggle (a warning confirmation is required; the row is hidden on O1). The
+toggle (a warning confirmation is required; the row is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning). The
 default chain, its covered devices and its risk profile are unchanged.
 
 - **Mechanics:** wacom HID UAF → controlled 8-byte kernel write →

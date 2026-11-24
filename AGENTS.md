@@ -11,8 +11,8 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
 ## State
 
 - Release **v4.2.0** (latest stable, 2026-11-25),
-  `release/o3root2-v4.2.0.apk` (`14,657,416 B`, sha256
-  `8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`,
+  `release/o3root2-v4.2.0.apk` (`14,661,512 B`, sha256
+  `a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`,
   versionCode 40200 / `4.2.0`, display name **Oxygen Root**; package id
   `o3.st.root1`, upgrades in place). Headline: a **second, optional,
   experimental root chain** — the self-developed **wacom UAF chain**
@@ -29,9 +29,9 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   `/proc/filesystems` before continuing (verified; a reboot clears everything),
   and the **default chain is unchanged** — it still runs unless the user enables
   the new App toggle (**"Experimental Wacom kernel chain"**, default **OFF**,
-  warning confirmation dialog, hidden on O1; success is detected by
-  `WACOM_CHAIN rc=0` and `WACOM_KSU_LIVE=1`). Bundled assets: `o3w` 31,976 B
-  sha256 `af0d21b4519dccee8c7a6e450b2024402358ae35e11dc7a47e43b08918f26e6a`,
+  warning confirmation dialog (hidden on legacy O1; shown on the analysed O1 current kernel behind an extra O1 warning - static profile, no O1 hardware run); success is detected by
+  `WACOM_CHAIN rc=0` and `WACOM_KSU_LIVE=1`). Bundled assets: `o3w` 34,416 B
+  sha256 `5aeaa02b379c013c0a27de10bdc8a9916c593af79a4161250e3df4aeeb720b42`,
   `fixcred.ko` 192,960 B sha256
   `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`,
   `fsfix.ko` 189,280 B sha256
@@ -47,8 +47,7 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   (Enforcing, no KernelSU, no Shizuku auto-start; toggle on, one Continue tap:
   `WACOM_CHAIN rc=0`, `WACOM_KSU_LIVE=1`, KernelSU live, Enforcing, `boot_id`
   unchanged, `/proc/filesystems` normal, `COMPANION_MODULE_LIVE=1`). O1
-  (`dijun`/`jinghu`/`violin`) and `lhasa` are **not adapted** to the wacom chain
-  (they need per-kernel constants/symbols). Known limits: experimental and
+  (`dijun`/`jinghu`/`violin`, legacy OS4.0.0.x) and `lhasa` are **not adapted** to the wacom chain; the O1 current kernel (`g284297031c53`) gets a **static-calibrated** profile (O1 vmlinux symbols, struct offsets cross-checked with O3 BTF/disassembly) behind an **extra O1 warning** and has never run on O1 hardware; `lhasa` needs per-kernel constants/symbols. Known limits: experimental and
   default OFF, per-boot root, one clean-boot E2E (not a success-rate run);
   default-chain coverage unchanged (yingtian verified, lhasa untested, O1
   shadow mode unchanged, O1 custom-`.ko` hardware-unverified). Includes
@@ -357,8 +356,7 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` (Enforcing, no KSU
   before the run; toggle on, one Continue: `WACOM_CHAIN rc=0`,
   `WACOM_KSU_LIVE=1`, KSU live, Enforcing, `boot_id` unchanged, normal
-  `/proc/filesystems`, `COMPANION_MODULE_LIVE=1`). O1 and `lhasa` are not
-  adapted; one clean boot is a single data point for this chain, not a rate.
+  `/proc/filesystems`, `COMPANION_MODULE_LIVE=1`). legacy O1 and `lhasa` are not adapted (the O1 current kernel is a static profile behind an extra warning); one clean boot is a single data point for this chain, not a rate.
 - Boot-only: a reboot removes root and KernelSU (legacy `O3P_SELDIRTY=1`
   paths also lose the permissive SELinux state; the v3 default ends in Enforcing).
 
@@ -368,7 +366,7 @@ v4.2.0 keeps the v4.0.0.0 / v3.3.7.4 default-chain gate: the app-side gates and
 device matrix are unchanged from v4.1.0 (v4.1.1 changed only the companion and
 v4.1.2 only the O1 picker), so the compatibility statement below carries over
 unchanged for the default chain. The optional wacom chain has a **narrower**
-scope — `yingtian` only; O1 and `lhasa` are not adapted:
+scope — hardware-verified on `yingtian` only; the O1 current kernel has a static-calibrated profile behind an extra warning (no O1 hardware run); legacy O1 and `lhasa` are not adapted:
 
 - **yingtian** (O3): the gate requires the kernel exactly
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; OS4.0.16, OS4.0.19
@@ -387,7 +385,7 @@ scope — `yingtian` only; O1 and `lhasa` are not adapted:
   `.ko` accepted after `O1LkmValidator`; the Traditional path has one community
   run on
   `jinghu` / OS4.0.5.0 (2026-11-15), the maintainer has not independently
-  verified O1, the adaptive/custom-`.ko` paths have no O1 hardware run, and the wacom chain is not adapted (toggle hidden on O1). Any
+  verified O1, the adaptive/custom-`.ko` paths have no O1 hardware run, and the wacom chain is not adapted on legacy O1 (toggle hidden); the O1 current kernel shows it only behind the extra static-profile warning. Any
   other `6.18.21-android17…-4k` kernel on an O1 codename falls back to the
   rootd-only "loose" profile (no KernelSU, SELinux may stay Permissive,
   best-effort offsets) — documented risk, not a v4 regression.
@@ -395,7 +393,7 @@ scope — `yingtian` only; O1 and `lhasa` are not adapted:
   own per-kernel constants/symbols (KASLR leak source, `input_dev` /
   `input_handle` / `input_handler` offsets, `file_systems`, `init_task` /
   `task_struct`, `init_cred`, `ksu_relink` symbol resolution), so O1 and
-  `lhasa` are not adapted; the App hides the toggle on O1. Never claim the
+  `lhasa` are not adapted (legacy O1 hides the toggle; O1 current shows it behind an extra warning). Never claim the
   wacom chain on a device without a clean-boot App E2E.
 - Anything else (e.g. OS3 / `6.6` kernels) is rejected by the firmware gate.
 
@@ -546,8 +544,9 @@ PAYLOAD=... BETA=1 BETA_VERSION=4.2.0-o1-test BETA_CODE=40201 bash app/build.sh
 
 12. **The wacom chain is an optional branch — keep the default path untouched.**
     `O3P_ROOT_CHAIN=wacom` is the only switch: when it is unset the payload must
-    behave exactly as v4.1.2. The App must keep the toggle default-OFF,
-    warning-gated and hidden on O1, and must fall back to the default chain when
+    behave exactly as v4.1.2. The App must keep the toggle default-OFF, warning-gated, hidden on legacy O1
+    and shown on the O1 current kernel only behind the extra static-profile
+    warning, and must fall back to the default chain when
     asset staging fails. The safety contract is load-bearing — set
     `panic_on_oops=0` + permissive before the triggers, restore `file_systems`
     with `fsfix.ko` and verify `/proc/filesystems` before continuing, and never
@@ -634,10 +633,10 @@ are unchanged — and `scripts/verify.sh` checks the v4.1.1 packaging (APK sha25
 hashes and the new companion hash `4c6eb682…`). v4.1.2 (2026-11-21) is the O1
 custom-`.ko` picker fix (APK sha256 `5b6db51f…943a62b8`, versionCode 40102;
 payload/companion/shim unchanged). v4.2.0 (2026-11-25) is the
-optional-wacom-chain release (APK sha256 `8e696c3e…528b38`, versionName `4.2.0`,
+optional-wacom-chain release (APK sha256 `a7e9746a…528b38`, versionName `4.2.0`,
 versionCode 40200; payload rebuilt `libo3p.so` `59b396a8…` / `o3p.bin`
 `00cea326…` with the default-chain code unchanged, plus the wacom assets `o3w`
-31,976 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink`
+34,416 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink`
 11,768 B; companion/shim unchanged). The status
 companion's 8→6 check-Eros result and the v4.1.1 access-seqno result (6 items =
 clean-boot baseline, SELinux-policy card gone) are **maintainer-measured
@@ -669,7 +668,7 @@ hardware, and the status companion has only the maintainer's single-device
 check-Eros measurements (no independent evidence bundle). The SukiSU-Nova LKM (v3.3.7.3,
 tag 4) is static-checked only and has never been loaded on hardware. The v4.2.0
 wacom chain has exactly one clean-boot App E2E (`yingtian`) and no independent
-reproduction; O1 / `lhasa` are not adapted and the chain is default-off. The maintainer has not reproduced issue #2 (see
+reproduction; legacy O1 / `lhasa` are not adapted (the O1 current kernel is static-only behind an extra warning) and the chain is default-off. The maintainer has not reproduced issue #2 (see
 `docs/TESTING_O1.md`); `dijun` / `violin` untested; `lhasa` hardware;
 **original Shizuku** (we use the official `dev.rikka.shizuku` API,
 but only ShizukuX 13.7 was exercised); `/system/bin/su`
@@ -800,8 +799,8 @@ Negative results — don't repeat without a new idea (details in
    OS4.0.5.0 / OS4.0.6.0**; v3.3.6 fixes the constants but has no shadow mode —
    use v4.2.0 for the shadow path (the Traditional O1 flow is unchanged from
    v3.3.7.4; v4.1.0 added the experimental Adaptive/custom-`.ko` options,
-   v4.1.2 fixed the custom-`.ko` picker, and v4.2.0 keeps that unchanged and
-   hides the wacom-chain toggle on O1). The legacy rootd path has one community
+   v4.1.2 fixed the custom-`.ko` picker, and v4.2.0 keeps that unchanged and hides the wacom-chain toggle on legacy O1
+   (the O1 current kernel shows it behind the extra static-profile warning)). The legacy rootd path has one community
    report (`jinghu`, issue #2); the shadow path succeeded once on the current
    generation (`jinghu` / OS4.0.5.0, 2026-11-15) but has not been repeated and
    is untested on the legacy generation and on `dijun`/`violin` — never claim

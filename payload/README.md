@@ -134,7 +134,7 @@ based on the public HID wacom use-after-free family / CVE-2026-99491 area and
 **not** a port of the public `exp.c`. It is optional and experimental: the
 payload only runs it when `O3P_ROOT_CHAIN=wacom`, which the App sets when the
 "Experimental Wacom kernel chain" toggle is on (default OFF, warning dialog,
-hidden on O1; `yingtian` only). The default chain is untouched when the variable
+hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning; `yingtian` only). The default chain is untouched when the variable
 is unset.
 
 - `wacom_chain()` (in `o3p.c`) reads `O3P_WACOM_DIR` (default
@@ -145,7 +145,7 @@ is unset.
   `WACOM_CHAIN rc=<n>` and, when it sees `kernelsu` in `/proc/modules`,
   `WACOM_KSU_LIVE=1` — the App treats both as the success markers.
 - The helper modules are committed prebuilts staged from the APK assets:
-  `o3w` 31,976 B (`sha256 af0d21b4…`), `fixcred.ko` 192,960 B (`sha256
+  `o3w` 34,416 B (`sha256 5aeaa02b…`), `fixcred.ko` 192,960 B (`sha256
   f4f34e53…`), `fsfix.ko` 189,280 B (`sha256 d4f618a1…`) and `ksu_relink`
   11,768 B (`sha256 5e1dffc0…`). The App (`PayloadRunner`) stages them into
   `/data/local/tmp/o3w`; if staging fails, the run falls back to the default
@@ -209,7 +209,7 @@ unset.
 | `companion/o3selhide.ko` | prebuilt companion for `android17-6.18` (224,496 B, sha256 `4c6eb682…0be213`); the app copies it into `assets/`. |
 | `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
 | `o3w/o3w.c` | optional wacom chain (v4.2.0, self-developed): HID wacom UAF → 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/`real_cred` → root daemon → relinked KernelSU LKM. Only runs with `O3P_ROOT_CHAIN=wacom`; design + M5 result in `docs/research/CVE-2026-99491.md`. |
-| `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 31,976 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
+| `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 34,416 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0; legacy/frozen, UAPI 5) |
