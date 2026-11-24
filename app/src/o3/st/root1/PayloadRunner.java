@@ -20,6 +20,10 @@ public class PayloadRunner implements Runnable {
     private final int shadowUid;
     private byte[] companionKo;
     private String companionParam = "min_uid=10000";
+    private byte[] wacomBin;
+    private byte[] wacomFixcred;
+    private byte[] wacomFsfix;
+    private byte[] wacomRelink;
 
     public PayloadRunner(String payloadPath, PayloadSink sink) {
         this(payloadPath, sink, null, null, null, null, false);
@@ -119,6 +123,21 @@ public class PayloadRunner implements Runnable {
                     sink.onLine("status companion: 未能推送到设备，SELinux status 隐藏不可用");
                 }
             }
+            if (wacomBin != null) {
+                String wd = "/data/local/tmp/o3w";
+                String o3wPath = stageExecBlob(wacomBin, wd + "/o3w", "o3w chain");
+                String fcPath = stageKoBlob(wacomFixcred, wd + "/fixcred.ko", "fixcred.ko");
+                String fsPath = stageKoBlob(wacomFsfix, wd + "/fsfix.ko", "fsfix.ko");
+                String rlPath = stageExecBlob(wacomRelink, wd + "/ksu_relink", "ksu_relink");
+                if (o3wPath != null && fcPath != null && fsPath != null && rlPath != null) {
+                    env = env + "export O3P_ROOT_CHAIN='wacom'; "
+                            + "export O3P_WACOM_DIR='" + wd + "'; ";
+                    sink.onLine("wacom chain: 本次使用实验性 wacom 路径");
+                } else {
+                    sink.onLine("wacom chain: 资产推送失败，回退默认链");
+                    wacomBin = null;
+                }
+            }
             String bin = "/data/local/tmp/o3p_" + System.currentTimeMillis() + ".bin";
             String cmd = env + "cp '" + payloadPath + "' " + bin
                     + " && chmod 755 " + bin
@@ -197,6 +216,44 @@ public class PayloadRunner implements Runnable {
         if (param != null && param.length() > 0) {
             this.companionParam = param;
         }
+    }
+
+    /* Experimental wacom chain: o3w binary + helper .ko files + ksu_relink. */
+    void setWacom(byte[] bin, byte[] fixcred, byte[] fsfix, byte[] relink) {
+        this.wacomBin = bin;
+        this.wacomFixcred = fixcred;
+        this.wacomFsfix = fsfix;
+        this.wacomRelink = relink;
+    }
+
+    private String stageExecBlob(byte[] data, String path, String label) {
+        try {
+            String dir = path.substring(0, path.lastIndexOf('/'));
+            String cmd = "mkdir -p '" + dir + "' 2>/dev/null; rm -f '" + path + "' 2>/dev/null; "
+                    + "cat > '" + path + "'; chmod 755 '" + path + "'; wc -c < '" + path + "'";
+            Process p = newProcess(new String[]{"/system/bin/sh", "-c", cmd},
+                    new String[]{}, "/data/local/tmp");
+            OutputStream in = p.getOutputStream();
+            in.write(data);
+            in.flush();
+            in.close();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[512];
+            int n;
+            while ((n = p.getInputStream().read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            int code = p.waitFor();
+            long size = sizeOf(new String(bos.toByteArray(), "UTF-8"));
+            if (code == 0 && size == data.length) {
+                sink.onLine(label + " -> " + path + " (" + data.length + " B)");
+                return path;
+            }
+            sink.onLine(label + ": 推送失败 rc=" + code + " size=" + size);
+        } catch (Throwable t) {
+            sink.onLine(label + ": 推送失败 " + t);
+        }
+        return null;
     }
 
     /* Push the selinux status companion to /data/local/tmp over stdin. */

@@ -99,6 +99,12 @@ public class Main extends Activity implements PayloadSink {
     private byte[] shadowKoBytes;
     private int o1ShadowUid;
     private byte[] companionKoBytes;
+    private boolean wacomChain;
+    private TextView wacomModeView;
+    private byte[] wacomBinBytes;
+    private byte[] wacomFixcredBytes;
+    private byte[] wacomFsfixBytes;
+    private byte[] wacomRelinkBytes;
     private TextView o1ModeView;
     private O1LkmValidator o1KoCheck;
 
@@ -147,6 +153,16 @@ public class Main extends Activity implements PayloadSink {
         } else {
             append("status companion（" + companionKoBytes.length + " B）");
         }
+        wacomBinBytes = loadAsset("o3w");
+        wacomFixcredBytes = loadAsset("fixcred.ko");
+        wacomFsfixBytes = loadAsset("fsfix.ko");
+        wacomRelinkBytes = loadAsset("ksu_relink");
+        wacomChain = getSharedPreferences(PREFS, 0).getBoolean("wacom_chain", false);
+        if (wacomBinBytes != null && wacomFixcredBytes != null && wacomFsfixBytes != null
+                && wacomRelinkBytes != null) {
+            append("wacom chain（实验性）: 资产就绪 " + wacomBinBytes.length + " B");
+        }
+        updateWacomModeView();
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
         checkFirmware();
@@ -395,6 +411,11 @@ public class Main extends Activity implements PayloadSink {
         o1ModeView.setVisibility(View.GONE);
         o1ModeView.setOnClickListener(new ClickO1Mode(this));
         root.addView(o1ModeView);
+
+        wacomModeView = text("实验性 Wacom 内核链: 关闭（点按切换；未真机验证）", 11, MUTED, false);
+        wacomModeView.setPadding(0, dp(8), 0, 0);
+        wacomModeView.setOnClickListener(new ClickWacomMode(this));
+        root.addView(wacomModeView);
 
         TextView lt = text("LogBox", 11, MUTED, false);
         logTitleView = lt;
@@ -1322,6 +1343,10 @@ public class Main extends Activity implements PayloadSink {
             PayloadRunner pr2 = new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
             pr2.setCompanion(companionKoBytes);
+            if (!o1Profile && wacomChain) {
+                append("Wacom 链: 本次运行使用实验性 wacom 路径（默认链不参与）");
+                pr2.setWacom(wacomBinBytes, wacomFixcredBytes, wacomFsfixBytes, wacomRelinkBytes);
+            }
             new Thread(pr2, "payload").start();
         }
     }
@@ -1331,6 +1356,14 @@ public class Main extends Activity implements PayloadSink {
         if (line.indexOf("UIDNOW uid=0") >= 0) {
             rootOk = true;
             ui.post(new StatusTask(this, 2));
+        }
+        if (line.indexOf("WACOM_CHAIN rc=0") >= 0) {
+            rootOk = true;
+            ui.post(new StatusTask(this, 2));
+        }
+        if (line.indexOf("WACOM_KSU_LIVE=1") >= 0) {
+            ksuOk = true;
+            ui.post(new StatusTask(this, 3));
         }
         if (line.indexOf("Permissive") >= 0) {
             ui.post(new StatusTask(this, 1));
@@ -1920,6 +1953,66 @@ public class Main extends Activity implements PayloadSink {
                 ? "O1 内核模块模式: 自适应（实验性；按已装管理器选择 fork；点按切换）"
                 : "O1 内核模块模式: 传统（tiann + 影子表；点按切换）");
         o1ModeView.setTextColor(o1Adaptive ? WARN : ACCENT);
+    }
+
+    void updateWacomModeView() {
+        if (wacomModeView == null) {
+            return;
+        }
+        if (o1Profile) {
+            wacomModeView.setVisibility(View.GONE);
+            return;
+        }
+        wacomModeView.setVisibility(View.VISIBLE);
+        boolean ready = wacomBinBytes != null && wacomFixcredBytes != null
+                && wacomFsfixBytes != null && wacomRelinkBytes != null;
+        if (!ready) {
+            wacomModeView.setText("实验性 Wacom 内核链: 资产缺失，不可用");
+            wacomModeView.setTextColor(WARN);
+            return;
+        }
+        wacomModeView.setText(wacomChain
+                ? "实验性 Wacom 内核链: 开启（绕过僵尸链；点按关闭）"
+                : "实验性 Wacom 内核链: 关闭（点按切换）");
+        wacomModeView.setTextColor(wacomChain ? WARN : MUTED);
+    }
+
+    void onWacomModeClicked() {
+        if (o1Profile) {
+            append("Wacom 链仅支持 yingtian/lhasa（O3），O1 设备不可用");
+            return;
+        }
+        boolean ready = wacomBinBytes != null && wacomFixcredBytes != null
+                && wacomFsfixBytes != null && wacomRelinkBytes != null;
+        if (!ready) {
+            append("Wacom 链资产缺失，无法开启");
+            return;
+        }
+        if (wacomChain) {
+            setWacomChain(false);
+            append("Wacom 链: 已关闭（回到默认链）");
+            return;
+        }
+        showWacomWarning();
+    }
+
+    void setWacomChain(boolean on) {
+        wacomChain = on;
+        getSharedPreferences(PREFS, 0).edit().putBoolean("wacom_chain", on).apply();
+        updateWacomModeView();
+    }
+
+    void showWacomWarning() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("实验性 Wacom 内核链")
+                .setMessage("该路径完全绕过默认的 CVE-2026-98260 链：\n"
+                        + "· 无僵尸进程、无 POSIX timer，不会出现 reap 触发的 rb_next panic；\n"
+                        + "· 首次运行会短暂接管内核 file_systems 并自动还原；\n"
+                        + "· 仍需一次冷启动机会，失败可能需重启；仅作实验选项，默认链不受影响。\n\n"
+                        + "确定要为本次运行启用吗？")
+                .setPositiveButton("启用", new WacomEnable(this))
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     void onO1ModeClicked() {

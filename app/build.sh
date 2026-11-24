@@ -56,6 +56,14 @@ COMPANION_KO=${COMPANION_KO:-$PWD/../payload/companion/o3selhide.ko}
 [ -f "$COMPANION_KO" ] || { echo "companion ko not found: $COMPANION_KO" >&2; exit 2; }
 cp "$COMPANION_KO" build/assets/o3selhide.ko
 echo "companion ko: $COMPANION_KO"
+WACOM_PRE=${WACOM_PRE:-$PWD/../payload/o3w/prebuilt}
+if [ -d "$WACOM_PRE" ]; then
+  cp "$WACOM_PRE/o3w" build/assets/o3w
+  cp "$WACOM_PRE/fixcred.ko" build/assets/fixcred.ko
+  cp "$WACOM_PRE/fsfix.ko" build/assets/fsfix.ko
+  cp "$WACOM_PRE/ksu_relink" build/assets/ksu_relink
+  echo "wacom chain assets: $WACOM_PRE"
+fi
 cp "$ANDROID_JAR" build/cp/android.jar
 for a in api provider aidl shared; do cp "$SHIZUKU_JARS/$a-classes.jar" "build/cp/$a.jar"; done
 cp "$PAYLOAD" build/lib/arm64-v8a/libo3p.so

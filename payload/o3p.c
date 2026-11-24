@@ -1686,6 +1686,42 @@ static void perf_prepare(void){
  if(fd>=0&&mp&&mp!=MAP_FAILED&&kva){g_pfd=fd;g_pmap=mp;g_fakekva=kva;((volatile char*)mp)[0]=0;((volatile char*)mp)[4095]=0;}
 }
 
+static int wacom_chain(void){
+ const char*dir=getenv("O3P_WACOM_DIR"); if(!dir||!*dir)dir="/data/local/tmp/o3w";
+ char bin[256],kpath[256],logp[256];
+ snprintf(bin,sizeof bin,"%s/o3w",dir);
+ snprintf(kpath,sizeof kpath,"%s/ksu.ko",dir);
+ snprintf(logp,sizeof logp,"%s/o3w.log",dir);
+ mkdir(dir,0755);
+ if(access(bin,F_OK)!=0){printf("WACOM bin missing %s\n",bin);fflush(stdout);return 1;}
+ if(!g_ksu_tag)ksu_detect_fork();
+ {size_t blen=0;unsigned char*blob=ksu_blob_load(&blen);
+  if(!blob||!blen){printf("WACOM ksu blob missing\n");fflush(stdout);return 1;}
+  int fd=open(kpath,O_WRONLY|O_CREAT|O_TRUNC,0755);
+  if(fd<0){printf("WACOM ksu write err=%d\n",errno);fflush(stdout);return 1;}
+  ssize_t w=write(fd,blob,blen);fsync(fd);close(fd);
+  if(w!=(ssize_t)blen){printf("WACOM ksu short write\n");fflush(stdout);return 1;}
+  printf("WACOM staging %s tag=%d len=%zu\n",bin,g_ksu_tag,blen);fflush(stdout);}
+ {pid_t p=fork();
+  if(p==0){
+   char p1[256],p2[256],p3[256];
+   snprintf(p1,sizeof p1,"%s/fixcred.ko",dir);setenv("O3W_FIXCRED",p1,1);
+   snprintf(p2,sizeof p2,"%s/fsfix.ko",dir);setenv("O3W_FSFIX",p2,1);
+   snprintf(p3,sizeof p3,"%s/ksu_relink",dir);setenv("O3W_RELINK",p3,1);
+   setenv("O3W_KSU",kpath,1);setenv("O3W_LOG",logp,1);
+   {const char*c=getenv("O3P_COMPANION_KO");if(c&&*c)setenv("O3W_COMPANION",c,1);}
+   {const char*r=getenv("O3P_WACOM_ROOTD");if(r&&*r)setenv("O3W_ROOTD",r,1);}
+   execl(bin,"o3w","root",(char*)0);_exit(127);
+  }
+  if(p<0){printf("WACOM fork err=%d\n",errno);fflush(stdout);return 1;}
+  {int st=0;waitpid(p,&st,0);int rc=WIFEXITED(st)?WEXITSTATUS(st):-1;
+   printf("WACOM_CHAIN rc=%d\n",rc);fflush(stdout);
+   {int live=0;FILE*md=fopen("/proc/modules","r");if(md){char ln[256];while(fgets(ln,sizeof ln,md))if(!strncmp(ln,"kernelsu ",9)){live=1;break;}fclose(md);}
+    printf("WACOM_KSU_LIVE=%d\n",live);fflush(stdout);
+    printf("done\n");fflush(stdout);
+    return (rc==0&&live)?0:1;}}}
+}
+
 int main(int argc,char**argv){
  if(argc>1 && strcmp(argv[1],"--stat")==0){ o3_status_probe("cli"); return 0; }
  if(argc>1&&!strcmp(argv[1],"--rootd")){rootd_main();return 0;}
@@ -1717,6 +1753,7 @@ int main(int argc,char**argv){
  if(NFILL<1)NFILL=1;if(NFILL>NFILL_MAX)NFILL=NFILL_MAX;
   if(getenv("O3P_NOSEL"))g_selmode=0;g_ntg=g_selmode?2:1;if(d3_mode())g_ntg=1;
  setvbuf(stdout,0,_IONBF,0);
+ if(getenv("O3P_ROOT_CHAIN")&&!strcmp(getenv("O3P_ROOT_CHAIN"),"wacom"))return wacom_chain();
  { struct rlimit rl; rl.rlim_cur=524288; rl.rlim_max=524288; setrlimit(RLIMIT_NOFILE,&rl); }
  {char bb[96];int n=0;int fd=open("/proc/sys/kernel/random/boot_id",O_RDONLY);if(fd>=0){n=(int)read(fd,bb,95);close(fd);}if(n>0){int i2=0;while(i2<n && bb[i2]!=10 && bb[i2]!=13)i2++;fputs("BOOTID ",stdout);for(int k2=0;k2<i2;k2++)putchar(bb[k2]);putchar(10);fflush(stdout);}}
  selinux_state_static();
