@@ -12,18 +12,20 @@ shell-domain process.
 ```bash
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
-# -> build/o3p.bin      (payload executable, 95,560 B)
-# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,134,284 B)
+# -> build/o3p.bin      (payload executable, 97,152 B)
+# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer, 2,135,876 B)
 ```
 
-These are the v4.1.1 outputs (same payload as v4.1.0; sha256: `o3p.bin`
-`d565ac11…`, `libo3p.so` `4af538d9…`). v4.1.1 changes only the companion asset
-(the access-seqno rewrite, see below). v4.1.0 rebuilt the payload for the
-status-companion staging and the O1 fork-selection plumbing; the embedded
-four-LKM set and the shadow shim are unchanged. v4.0.1 had the same payload
-sizes (`libo3p.so` 2,134,284 B, `o3p.bin` 95,560 B) for the status-only
-companion staging; v4.0.0.0 and v3.3.7.4 had `libo3p.so` 2,132,836 B /
-`o3p.bin` 94,112 B.
+These are the v4.2.0 outputs (sha256: `o3p.bin` `00cea326…`, `libo3p.so`
+`59b396a8…`). v4.1.1 and v4.1.2 shipped the v4.1.0 payload (v4.1.1 changed only
+the companion asset — the access-seqno rewrite — and v4.1.2 only the app-side O1
+`.ko` picker). v4.2.0 rebuilds the same default-chain source (no code change)
+and adds the optional wacom chain as a separate branch (`O3P_ROOT_CHAIN=wacom`,
+`payload/o3w/`, see below); the embedded four-LKM set and the shadow shim are
+unchanged. v4.1.0 rebuilt the payload for the status-companion staging and the
+O1 fork-selection plumbing; v4.0.1 had the same payload sizes (`libo3p.so`
+2,134,284 B, `o3p.bin` 95,560 B) for the status-only companion staging;
+v4.0.0.0 and v3.3.7.4 had `libo3p.so` 2,132,836 B / `o3p.bin` 94,112 B.
 
 `mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.1
 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3)
@@ -61,15 +63,17 @@ The status companion is **not** in this container: the app stages
    outside the skb window the payload prints
    `BAD_OFFSET_REPAIR off=0x… k=… -> pipe coverage` and switches that attempt
    to the pipe engine instead of aborting (a `BAD_OFFSET` beyond the repair
-   window still takes the SAFE_ABORT path). v4.0.1/v4.1.0/v4.1.1 ship this
-   reclaim-v2 configuration unchanged; the success-rate optimisation is frozen at it
+   window still takes the SAFE_ABORT path). v4.0.1/v4.1.0/v4.1.1/v4.1.2 and
+   the v4.2.0 default chain ship this reclaim-v2 configuration unchanged; the
+   success-rate optimisation is frozen at it
    (see `docs/research/SUCCESS-RATE.md`).
 4. **Write primitive**: the reap (`release_task` → `posix_cpu_timers_exit` →
    `cleanup_timerqueue` → `timerqueue_del` → `rb_erase`) writes the forged
    node's `__rb_parent_color` into an arbitrary target address. The payload
    uses it to clear `selinux_state.enforcing` (stage 0, an unaligned zero at
    `selinux_state-7`) and to rewrite `task_struct.cred` (stage 1).
-5. **SAFE_ABORT (v3.3.7.4; unchanged in v4.1.1)**: the payload never `release_task()`s a task whose
+5. **SAFE_ABORT (v3.3.7.4; unchanged through v4.1.1/v4.1.2 and on the v4.2.0
+   default chain)**: the payload never `release_task()`s a task whose
    timer tree references a page it does not own. If it cannot prove ownership
    it prints `SAFE_ABORT reason=… zombie=1 reboot_required=1`, writes the
    status file `/data/local/tmp/o3p_safe_abort` (mode 0600), and holds the
@@ -121,6 +125,39 @@ The status companion is **not** in this container: the app stages
    `--rootd`, which listens on the abstract unix socket `@o3p_rootd` and only
    accepts peers with uid 0 or 2000 (SO_PEERCRED). Clients: `--shell "<cmd>"`.
 
+## Optional wacom chain (v4.2.0, default OFF)
+
+`payload/o3w/o3w.c` is a second, self-developed root chain (HID wacom UAF →
+controlled 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/
+`real_cred` set to `init_cred` → root daemon → kallsyms-relinked KernelSU LKM),
+based on the public HID wacom use-after-free family / CVE-2026-99491 area and
+**not** a port of the public `exp.c`. It is optional and experimental: the
+payload only runs it when `O3P_ROOT_CHAIN=wacom`, which the App sets when the
+"Experimental Wacom kernel chain" toggle is on (default OFF, warning dialog,
+hidden on O1; `yingtian` only). The default chain is untouched when the variable
+is unset.
+
+- `wacom_chain()` (in `o3p.c`) reads `O3P_WACOM_DIR` (default
+  `/data/local/tmp/o3w`), writes the selected KernelSU blob to `<dir>/ksu.ko`,
+  then forks and execs `<dir>/o3w` as root, forwarding `O3W_FIXCRED`,
+  `O3W_FSFIX`, `O3W_RELINK`, `O3W_KSU`, `O3W_LOG` (default `<dir>/o3w.log`),
+  `O3W_COMPANION` and the optional `O3P_WACOM_ROOTD`. It prints
+  `WACOM_CHAIN rc=<n>` and, when it sees `kernelsu` in `/proc/modules`,
+  `WACOM_KSU_LIVE=1` — the App treats both as the success markers.
+- The helper modules are committed prebuilts staged from the APK assets:
+  `o3w` 31,976 B (`sha256 af0d21b4…`), `fixcred.ko` 192,960 B (`sha256
+  f4f34e53…`), `fsfix.ko` 189,280 B (`sha256 d4f618a1…`) and `ksu_relink`
+  11,768 B (`sha256 5e1dffc0…`). The App (`PayloadRunner`) stages them into
+  `/data/local/tmp/o3w`; if staging fails, the run falls back to the default
+  chain.
+- Safety: the chain sets `panic_on_oops=0` and SELinux permissive before
+  triggering, restores the hijacked `file_systems` global with `fsfix.ko` and
+  verifies `/proc/filesystems` (`nodev sysfs`) before continuing; a reboot
+  clears everything. It uses no zombie process and no POSIX timers, so there is
+  no `SAFE_ABORT`/`release_task()` path on this branch. Hardware-tested on
+  `yingtian` only (one clean-boot App E2E); O1 and `lhasa` are not adapted. See
+  `docs/research/CVE-2026-99491.md`.
+
 ## Environment switches
 
 All are optional; production usage (the APK or `--shell`) should leave them
@@ -146,6 +183,8 @@ unset.
 | `O3P_O1_SHADOW_UID` | uid | KernelSU manager uid (auto-detected from known manager dirs; the app passes it too). |
 | `O3P_COMPANION_KO` | path | status companion module path (the app stages `assets/o3selhide.ko` and passes `/data/local/tmp/o3selhide.ko`); loaded with `finit_module` after the root proof and before KernelSU. Unset = skip. |
 | `O3P_COMPANION_PARAM` | string | companion module parameters; default `min_uid=10000` (the app passes it explicitly). |
+| `O3P_ROOT_CHAIN` | `wacom` | **v4.2.0, optional/experimental**: run the wacom chain instead of the default CVE-2026-98260 chain. Unset/empty = default chain; any other value is ignored. The App sets it only when the "Experimental Wacom kernel chain" toggle is on (`yingtian` only, default OFF). |
+| `O3P_WACOM_DIR` | path | wacom staging directory (default `/data/local/tmp/o3w`): `o3w`, `fixcred.ko`, `fsfix.ko`, `ksu_relink`, the generated `ksu.ko` and `o3w.log`. The App stages the assets there. |
 | `O3P_RELINK_ONLY` | `1` | bypass `/proc/kallsyms`; relink with the embedded 248-symbol table + slide. |
 | `O3P_KSU_FORK` | `tiann` / `next` / `sukisu` / `sukisu-nova`\|`nova` | force one embedded LKM instead of manager-based selection (`sukisu` = legacy Ultra, `sukisu-nova`/`nova` = SukiSU-Nova). |
 | `O3P_CUSTOM_KO` | path | load this user-supplied `.ko` instead of the embedded blob (v3.1). The payload validates it first (ELF64 AArch64 `ET_REL`, `.modinfo` `name=kernelsu`, same kernel series); an unreadable/rejected file or a failed `insmod` falls back to the embedded adaptive LKM automatically. On O1 shadow mode the app additionally runs `O1LkmValidator` (OK/WARN/FAIL; a FAIL verdict can be force-tried). |
@@ -167,8 +206,10 @@ unset.
 | `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,288 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
 | `companion/o3selhide.c` | SELinux status companion (GPL-2.0): status-page fake, `hide_self` from `/proc/modules` + `/sys/module`, `filter_ksu` kprobe/transaction filter; loaded before KernelSU. |
-| `companion/o3selhide.ko` | prebuilt companion for `android17-6.18` (222,256 B, sha256 `e0413879…c8561`); the app copies it into `assets/`. |
+| `companion/o3selhide.ko` | prebuilt companion for `android17-6.18` (224,496 B, sha256 `4c6eb682…0be213`); the app copies it into `assets/`. |
 | `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
+| `o3w/o3w.c` | optional wacom chain (v4.2.0, self-developed): HID wacom UAF → 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/`real_cred` → root daemon → relinked KernelSU LKM. Only runs with `O3P_ROOT_CHAIN=wacom`; design + M5 result in `docs/research/CVE-2026-99491.md`. |
+| `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 31,976 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0; legacy/frozen, UAPI 5) |
@@ -187,6 +228,13 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see `docs/SECURITY.md`.
+- The binary changed in v4.2.0: `libo3p.so` 2,135,876 B, sha256
+  `59b396a86f69058486d9b3b6ce4d77cf1e4f4adeabbfd4d8895fba7cffbac5cd`;
+  `o3p.bin` 97,152 B, sha256
+  `00cea326195635c3b7fc304134e9b4e7c80ce2da95b5123c7f4cc0a70ca02e05` — the
+  default-chain code is unchanged (same source, rebuilt); the change is the
+  optional wacom-chain branch (`O3P_ROOT_CHAIN=wacom`, `payload/o3w/`). The
+  embedded LKMs, the status companion and the shadow shim are unchanged.
 - The binary changed in v4.1.0: `libo3p.so` 2,134,284 B, sha256
   `4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`;
   `o3p.bin` 95,560 B, sha256

@@ -16,6 +16,10 @@ licenses and redistribution terms.
   unaligned `selinux_state-7` zero are adapted from that project's write-up and
   code (ideas, re-implemented here). See `docs/PRIOR-ART.md` for the itemised
   comparison and the snapshot date.
+- **HID wacom use-after-free research / CVE-2026-99491 area** — background for
+  the optional wacom chain added in v4.2.0. That chain (`payload/o3w/`) is
+  self-developed for this project; it is not a port of the public `exp.c` and
+  bundles no third-party source or binary content.
 - KernelSU / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova — see the GPL-3.0 sections below.
 
 ## KernelSU (GPL-3.0)
@@ -26,7 +30,8 @@ licenses and redistribution terms.
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt LKM
     for GKI `android17-6.18` (release asset, aarch64).
   - `app/assets/ksu-manager.apk` — KernelSU manager APK from the same release.
-  - The release APKs (current `release/o3root2-v4.1.1.apk`; previous
+  - The release APKs (current `release/o3root2-v4.2.0.apk`; previous
+    `release/o3root2-v4.1.2.apk`, `release/o3root2-v4.1.1.apk`,
     `release/o3root2-v4.1.0.apk`, `release/o3root2-v4.0.1.apk` and
     `release/o3root2-v4.0.0.0.apk`; earlier
     `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` /
@@ -88,7 +93,8 @@ licenses and redistribution terms.
 - Artifacts: `dev.rikka.shizuku:api`, `:provider`, `:aidl`, `:shared` (13.1.5),
   fetched from Maven Central by `scripts/fetch-toolchain.sh`.
 - Not committed to this repository; compiled classes from these jars are
-  embedded in the release APKs (current `release/o3root2-v4.1.1.apk`; previous
+  embedded in the release APKs (current `release/o3root2-v4.2.0.apk`; previous
+  `release/o3root2-v4.1.2.apk`, `release/o3root2-v4.1.1.apk`,
   `release/o3root2-v4.1.0.apk`, `release/o3root2-v4.0.1.apk` and
   `release/o3root2-v4.0.0.0.apk`; earlier
   `release/o3root2-v3.3.6.apk` / `release/o3root2-v3.3.5.apk` / `release/o3root2-v3.3.apk`,
@@ -119,6 +125,12 @@ kept here:
   source or binary content and are compiled as separate modules. The companion
   is staged into the APK as `assets/o3selhide.ko` and loaded by the payload
   before KernelSU.
+- The optional wacom chain (v4.2.0) is also original project code:
+  `payload/o3w/o3w.c` plus the committed prebuilts `o3w`, `fixcred.ko`,
+  `fsfix.ko` and `ksu_relink` contain no third-party source or binary content.
+  At runtime the chain relinks the bundled upstream KernelSU LKM and loads it
+  with `finit_module`, so the GPL-3.0 terms above apply to that redistributed
+  binary.
 - This project is security research tooling for devices you own. Using it may
   violate warranties, service terms, or local law depending on jurisdiction.
   No warranty of any kind is provided.

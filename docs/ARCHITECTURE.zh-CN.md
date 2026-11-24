@@ -18,6 +18,18 @@ v4.1.1 是 **companion-only 补丁**（2026-11-18）：status companion 更新�
 `ksu` 过滤/自隐藏。App UI、载荷 loader、利用链、门禁与内置 LKM 集合均无变化；
 本文对 v4.1.1 同样适用。
 
+v4.1.2 是 **O1 自定义 `.ko` 选择修复**（2026-11-21）：去掉 `pickKo()` 里遗留的
+v3.3.6 O1 影子守卫，分析内核影子模式下选中的 KernelSU 系 `.ko` 现在会真正进入
+`O1LkmValidator` 流程（OK/WARN/FAIL + 强制尝试 + 退回内置 blob）；传统模式下
+自定义 `.ko` 不再强制 tiann 管理器，`o1ShadowUid` 使用实际管理器包名。载荷、
+loader、companion 与垫片与 v4.1.1 相同；O1 自适应/自定义 `.ko` 仍未真机验证。
+
+v4.2.0 是 **可选第二条链版本**（2026-11-25）：新增默认关闭、实验性的 **wacom
+HID UAF 链**（`payload/o3w/`，自研，针对 `yingtian` 的 6.18.21 内核），与默认
+CVE-2026-98260 链并列且互斥，由 App 开关与 `O3P_ROOT_CHAIN=wacom` 选择。默认链、
+门禁、内置 LKM 集合与 companion 都不变，未开启开关时行为与 v4.1.2 一致。新链的
+架构、安全设计与限制见下方新增小节；它**只在 yingtian 真机验证过**。
+
 ## 目标 profile
 
 | 项 | 值 |
@@ -27,6 +39,7 @@ v4.1.1 是 **companion-only 补丁**（2026-11-18）：status companion 更新�
 | 内核 | `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`，arm64，4 KB 页 |
 | bootloader | 锁定，verified boot green |
 | 入口 | **shell 模式**的 Shizuku server（`uid=2000`，`u:r:shell:s0`），由 App 驱动 |
+| 可选第二条链 | v4.2.0 起 wacom HID UAF（默认关闭）；仅本 profile 的 6.18.21 内核已适配，`lhasa` 未适配 |
 
 内核镜像的 sha256 为
 `cde87cd70206f21db4359aa1148f5f68e693ffefb11108dffde99c07c8c5ad88`
@@ -80,11 +93,11 @@ ldr  x9, [x8, #0x10] ; 解引用 parent->rb_left
   `[N+0x10] = S` 让第二次删除落在假节点上，只产生可容忍的 `WARN`（要求
   `panic_on_warn=0`）。
 
-## 页回收（v3.3.7.4 起、v4.0.1 / v4.1.0 / v4.1.1 沿用的 reclaim v2）
+## 页回收（v3.3.7.4 起、v4.0.1–v4.2.0 沿用的 reclaim v2）
 
 UAF 触发后需要把已释放的 `posix_timers_cache` order-1 slab 页重新拿回来。v3.3.7.4
 把它重做成多轮 reclaim，并保留原有的 socketpair skb spray 作为默认引擎；
-v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 / v4.1.1 只为 status companion
+v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1–v4.2.0 只为 status companion（v4.1.2 是 O1 选择器修复，v4.2.0 只加重建后的默认链与可选 wacom 分支）
 增加了暂存与 `finit_module` 调用（`libo3p.so` 2,134,284 B sha256 `4af538d9…`，
 `o3p.bin` 95,560 B sha256 `d565ac11…`），reclaim 与 `SAFE_ABORT` 的实现和默认值
 没有改动，因此下面的行为完全不变：
@@ -104,7 +117,7 @@ v4.0.0.0 的载荷与 v3.3.7.4 逐字节相同，v4.0.1 / v4.1.0 / v4.1.1 只为
   生命周期已修复，`free_slab` 统计不再失真。
 - 实测（维护者在 `yingtian` / OS4.0.21 上）：10 次冷启动 8/10 成功、2 次
   `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；完整数据见
-  `docs/research/SUCCESS-RATE.md`。v4.0.1 / v4.1.0 / v4.1.1 沿用该记录（reclaim 配置未变，未做
+  `docs/research/SUCCESS-RATE.md`。v4.0.1–v4.2.0 沿用该记录（reclaim 配置未变，v4.2.0 只重建默认链代码，未做
   新的真机验证）；成功率优化已按该 SLUB 分析冻结，未采用任何代码改动。
 
 `SAFE_ABORT` 只把风险延后：若持有僵尸的载荷被杀（手动重启 / OOM / force-stop），
@@ -150,7 +163,7 @@ LKM。
 ## KernelSU 加载
 
 1. 预编译 LKM 以 v2 容器追加在载荷之后（每项 24 字节条目表 + `O3KSKM02`/count
-trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v4.1.0 / v4.1.1 不变）：
+trailer；旧的单 LKM `O3KSKO01` trailer 仍可读）。v3.3.7.3 起容器有**四种**（v4.1.0–v4.2.0 不变）：
 KernelSU v3.3.1（tag 1，375,328 B）、KernelSU-Next v3.4.2（tag 2，473,552 B）、
 旧 SukiSU-Ultra v4.2.1-r2（tag 3，569,752 B，旧管理器专用、冻结）、
 **SukiSU-Nova v3.0.0**（tag 4，619,984 B，sha256 `823a82a7…`，新管理器专用）。
@@ -187,7 +200,7 @@ KernelSU-Next v3.4.2 / 仅 SukiSU v4.2.1-r2）：每次冷启动应用都识别�
 容器切出对应 LKM（写入 `/data/local/tmp/o3p_ksu.ko` 的大小分别为 375,328 /
 473,552 / 569,752 B），模块 `Live`、SELinux 仍 Permissive（v2.x 时代）、Wi‑Fi
 正常，且对应管理器被拉到前台。
-v3.3.7.3 新增、v4.1.0 / v4.1.1 仍保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
+v3.3.7.3 新增、v4.1.0–v4.2.0 仍保持的 SukiSU-Nova LKM（tag 4）**没有**加入上述实机验证：它只有静态
 兼容性检查（259 个未定义符号在三个 6.18.21 内核符号表中全部存在、`missing=0`；
 vermagic flags 与 6.18.32 一致），**未在真机上加载过**；旧 Ultra LKM 的镜像
 验证也只覆盖旧 `com.sukisu.ultra` 管理器。
@@ -298,7 +311,7 @@ skip-KSU rootd 路径，维护者未独立复验，`dijun` / `violin` 未测）�
 root 只由 `@o3p_rootd` 提供，v3.3.7.2 则改用下面的影子表。测试指南见
 `docs/TESTING_O1.zh-CN.md`。
 
-### v3.3.7.2–v4.1.1 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
+### v3.3.7.2–v4.2.0 —— O1 影子 syscall 表（`o3ksu_shadow.ko`）
 
 v3.3.5 / v3.3.6 在 O1 上完全跳过 KernelSU LKM：LKM 的 `stop_machine` 页补丁写不
 进 EL2 保护的 `sys_call_table`，而它的 `sys_enter` tracepoint hook 却会把分发改
@@ -341,9 +354,9 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    `dijun`/`violin`、重启后复测与模块安装仍未验证；不要把它写成“维护者已验证”。
    v4.0.0.0 / v4.0.1 没有改动 O1 路径、影子逻辑未改，也没有新增真机验证；
    v4.1.0 默认传统模式保持该行为，新增的自适应模式与自定义 `.ko` 未真机验证；
-   v4.1.1 只改 companion，未改 O1 路径。
+   v4.1.1–v4.2.0 未改 O1 路径（v4.1.2 只修自定义 `.ko` 选择器）。
 
-### v4.0.1–v4.1.1 —— status companion（`o3selhide.ko`）
+### v4.0.1–v4.2.0 —— status companion（`o3selhide.ko`）
 
 v4.0.1 把 SELinux status companion 作为独立 LKM 放进 APK `assets/`，由 App 经
 Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_module`——顺序
@@ -356,7 +369,7 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
 2. 载荷：`armed_tail()` 在 `ROOT_OK` 后调 `companion_load()`，`finit_module`
    该文件，日志 `COMPANION load rc=0 errno=0 param=min_uid=10000`；失败只打印
    rc/errno，不阻断提权与 KSU 加载。
-3. companion（v4.1.0 为 v4，222,256 B；v4.1.1 为 224,496 B，sha256
+3. companion（v4.1.0 为 v4，222,256 B；v4.1.1 起为 224,496 B，v4.1.2/v4.2.0 不变，sha256
    `4c6eb682…`）：`hide_self` 用
    `kobject_del(&THIS_MODULE->mkobj.kobj)` + `list_del_init(&THIS_MODULE->list)`
    让模块从 `/proc/modules` 与 `/sys/module` 消失（不可安全卸载，只能重启恢复）；
@@ -374,11 +387,14 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
    写入且仅 app uid≥10000 生效；`hide_self` 若调用 `rmmod` 不可行，只能重启。
    原理与真机记录见 `docs/research/SELINUX-HIDE.zh-CN.md`（该文件保留 PoC 阶段
    结论并新增 v4.1.1 解决章节，最终以 `payload/companion/o3selhide.c` 为准）。
+5. v4.1.2 与 v4.2.0 未改 companion（仍 224,496 B，sha256 `4c6eb682…`）：v4.1.2
+   只修 O1 自定义 `.ko` 选择；v4.2.0 的可选 wacom 链成功后也加载同一个
+   companion，但加载点在 wacom 链内部、`file_systems` 还原校验之后。
 
-### v4.1.0 / v4.1.1 —— O1 内核模块模式与自定义 `.ko`
+### v4.1.0–v4.1.2 —— O1 内核模块模式与自定义 `.ko`
 
 v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，载荷侧不再写死 tiann
-（v4.1.1 未改 O1 路径，本节两档行为继续适用）：
+（v4.1.1–v4.2.0 未改 O1 路径，本节两档行为继续适用）：
 
 - **传统模式（默认）**：tiann v3.3.1 LKM + `o3ksu_shadow.ko` 影子表，行为与
   v3.3.7.2–v4.0.1 相同；`O3P_KSU_FORK=tiann`。
@@ -399,6 +415,61 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
   通过 / 警告 / 不通过：缺符号、缺调用点或内核系列不同为不通过（仍可“仍然
   尝试”），同系列不同构建或缺 vermagic 为警告。校验只是兼容性门禁，不保证运行
   成功；失败时载荷自动卸载 LKM、不写分区、重启恢复。
+
+v4.1.2 的修复：上面“自定义 `.ko`”能力在 v4.1.0 就已经有载荷与校验器支持，但
+`Main.pickKo()` 里遗留了 v3.3.6 O1 影子暂存阶段的守卫，导致分析内核影子模式下
+“选择 `.ko`”被直接拒绝、根本到不了 `O1LkmValidator`；传统模式还一直强制 tiann
+管理器、`o1ShadowUid` 固定为 `me.weishu.kernelsu`。v4.1.2 去掉该守卫（选择后
+正常走校验/强制尝试/退回内置 blob 流程），并让所选 `.ko` 可以配对其它已装管理器
+（`o1ShadowUid` 用实际管理器包名）。载荷、loader、companion 与垫片未变，
+**O1 自适应/自定义 `.ko` 仍未 O1 真机验证**。
+
+## 可选第二条链：wacom HID UAF（v4.2.0，实验性）
+
+v4.2.0 新增一条默认关闭、与默认链**互斥**的提权链：它不经过 CVE-2026-98260 的
+POSIX timer / 僵尸回收路径，而是基于公开的 HID wacom use-after-free 家族
+（CVE-2026-99491 同域问题）针对 `yingtian` 的 6.18.21 内核自研实现。触发方式：
+App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告确认）→
+`PayloadRunner.setWacom()` 把 `o3w`、`fixcred.ko`、`fsfix.ko`、`ksu_relink`
+暂存到 `/data/local/tmp/o3w/`，导出 `O3P_ROOT_CHAIN=wacom` 与
+`O3P_WACOM_DIR`；`o3p.c` 在打印 boot_id 之前转入 `wacom_chain()`。
+
+链路（`payload/o3w/o3w.c`，`o3w root` 默认 mode 7）：
+
+| 阶段 | 机制 | 结果 / 关键日志 |
+|---|---|---|
+| 1 | 打开 UHID wacom pad/touch，借 `ToolSerialNumber` 越界读泄漏 anchor 地址 | `worker=… slide=…`，要求 slide 2 MB 对齐 |
+| 2 | 第一次 UAF 写 | `panic_on_oops=0`（cred 过渡窗口不会直接重启设备） |
+| 3 | 写入 `selinux_state + 1 = 1` | SELinux permissive（避免过渡态触发 SELinux hook） |
+| 4 | 把全局 `file_systems` 链表头指向 anchor 内伪造的 `file_system_type` | 借 `/proc/filesystems` 实现内核任意读 |
+| 5 | 从 `init_task` 的 tasks 链表找到当前 `task_struct` | 拿到 task 地址 |
+| 6 | 第二次 UAF 写 `task->cred = init_cred`，随即在同一进程上下文经 memfd `finit_module` 加载 `fixcred.ko` | `fixcred.ko` 把 `cred` / `real_cred` 修到一致；`verify cred=… real=… uid=0` |
+| 7 | 经 `ksu_relink` 加载 `fsfix.ko`，还原 `file_systems` 并读 `/proc/filesystems` 校验 | `FS_RESTORE OK`（失败则停止后续加载） |
+| 8 | 经 `ksu_relink` 依次加载 status companion 与内置 KernelSU LKM | `COMPANION_MODULE_LIVE=1`、`KSU_MODULE_LIVE=1`，随后 `ROOT ACHIEVED via cred overwrite` |
+
+载荷只看两个结论：`WACOM_CHAIN rc=…`（`o3w` 退出码）与 `WACOM_KSU_LIVE=…`
+（`/proc/modules` 是否有 `kernelsu`）；两者都成功才认为 root 就绪。
+
+设计上的关键点：
+
+- **无僵尸、无 POSIX timer**：默认链的失效模式是“僵尸不能被 init 收尸，否则
+  `rb_next` 解引用已释放页 panic”；wacom 链完全不创建僵尸，因此没有这个模式。
+  它的关键不变量是 anchor / holder 在写完成前保持存活。
+- **临时改动一定会被收回**：`panic_on_oops`、SELinux permissive 与
+  `file_systems` 全局都是 per-boot 临时状态；`file_systems` 由 `fsfix.ko`
+  **在加载 companion / KSU 之前**还原并校验（`FS_RESTORE OK`），失败就停在原地
+  不继续加载。重启清空一切。
+- **cred 修复在 UAF 窗口内完成**：写 `cred` 的同时会覆盖 `real_cred` 的高 2
+  字节，所以 `fixcred.ko` 必须在同一进程上下文里紧接着加载修复；这也是先把
+  `panic_on_oops=0`、SELinux 置 permissive 的原因。
+- **与默认链隔离**：`wacom_chain()` 在默认链的 stage 之前分流；未设置
+  `O3P_ROOT_CHAIN` 时不会执行任何 wacom 代码。App 在 O1 profile 下隐藏该开关并
+  拒绝开启。
+
+限制：目前只对 `yingtian`（`6.18.21-android17-5-…-4k`）做了常量/符号适配和
+一次 App E2E 验证；`lhasa` 与 O1 需要逐内核重新推导符号（见 `docs/BUILD.zh-CN.md`
+与 `docs/research/CVE-2026-99491.zh-CN.md`），尚未适配。仍是 per-boot root；
+失败通常需要一次重启。
 
 ## rootd
 
@@ -421,7 +492,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
   拉起 `sh`，把文件复制到 `/data/local/tmp/o3p_<millis>.bin` 并执行。
 - 状态探测：`grep -c kernelsu /proc/modules; getenforce; pm path
   me.weishu.kernelsu`。
-- companion 暂存（v4.0.1 起；v4.1.0 升到 v4，v4.1.1 为 224,496 B）：
+- companion 暂存（v4.0.1 起；v4.1.0 升到 v4，v4.1.1 起为 224,496 B（v4.1.2/v4.2.0 不变））：
   App 从 APK assets 读 `o3selhide.ko`，经
   Shizuku shell 推到 `/data/local/tmp/o3selhide.ko` 并导出
   `O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`；载荷在 KSU 之前加载它。
@@ -436,7 +507,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`（旧代）与
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k`（新代），两者都显示
   为“已分析构建”；其他 `6.18.21-android17…-4k` 构建走宽松路径并给出更强警告。
-  v4.1.0 的门禁与 v4.0.0.0 / v4.0.1 相同（v4.1.1 未变）：`yingtian` 的 OS4.0.16 / 4.0.19 / 4.0.21
+  v4.1.0 的门禁与 v4.0.0.0 / v4.0.1 相同（v4.1.1–v4.2.0 未变）：`yingtian` 的 OS4.0.16 / 4.0.19 / 4.0.21
   是同一内核 blob，`lhasa` 的 OS4.0.26.0 同 blob 同版本串、门禁通过且静态偏移
   适用（未真机验证）。v3.3.7.2 起这两条精确路径打印 `固件门禁通过（O1 影子模式：<代号> / <内核>）`，
   并启用影子模式（要求 APK 内置 `assets/o3ksu_shadow.ko`；默认传统模式要求
@@ -474,7 +545,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.1.0 / v4.1.1 保持）
+### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.1.0–v4.2.0 保持）
 
 两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
 `SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按
@@ -489,7 +560,7 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
 | `selinux_state` | `0xffffffc082958630` | `0xffffffc082959630` |
 | `selinux_state - 7` 的相邻对象 | 仍是 `avc_latest_notif_update.notif_lock`（已用 `neighbor_lookup.py` 验证） | 地址与 yingtian 常量相同，但尚未在真机复核相邻对象 |
 | 验证状态 | 社区一次实测（`jinghu` / OS4.0.0.16，仅 rootd 路径），维护者未复验 | 2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功（`jinghu` / OS4.0.5.0），维护者未独立复验 |
-| v3.3.7.2–v4.1.1 影子模式 | 设计可用（`o3ksu_shadow.ko`，默认传统模式用 tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测）；v4.1.0 新增自适应/自定义 `.ko`，未真机验证；v4.1.1 未改 O1 路径 |
+| v3.3.7.2–v4.2.0 影子模式 | 设计可用（`o3ksu_shadow.ko`，默认传统模式用 tiann LKM），**未真机验证** | 设计可用，**社区实测一次成功**（2026-11-15，SELinux 最终 Enforcing；重启/模块安装未测）；v4.1.0 新增自适应/自定义 `.ko`，未真机验证；v4.1.1–v4.2.0 未改 O1 路径 |
 
 `init_user_ns` 在两代中都相同（`0xffffffc0826d10d8`），所以 slide 公式与
 `INIT_USER_NS_STATIC` 对两代都有效；载荷只替换 `selinux_state` 基址。所有结构
@@ -497,12 +568,12 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
 的实现不同（见上）。新代 `selinux_state` 的值与 yingtian 常量相同
 （`0xffffffc082959630`），但这是两个不同镜像——不要因为地址相同就跳过
 `-7` 写偏移的相邻对象复核。v3.3.7.2 的影子模式只对这两代精确构建启用（v3.3.7.4 / v4.0.0.0 / v4.0.1
-相同；v4.1.0 默认传统模式仍如此、v4.1.1 未变，App 侧 `O1_KERNELS` 精确命中 + 内置垫片
+相同；v4.1.0 默认传统模式仍如此、v4.1.1–v4.2.0 未变，App 侧 `O1_KERNELS` 精确命中 + 内置垫片
 资产）；支持新一代 O1 内核时，除了
 `O1_KERNELS` / 载荷 release 串分支 / `selinux_state` 常量，还必须确认垫片所需
 符号（`ksu_syscall_dispatcher`、`ksu_dispatcher_nr`、`ksu_install_fd`、
 `ksu_patch_text`、`ksu_sys_enter_handler`）与 `CALL26` 注册点仍存在，并各自
-验证后才能启用影子模式；v4.1.0 的自适应模式/自定义 `.ko`（v4.1.1 未变）也以同样的符号与
+验证后才能启用影子模式；v4.1.0 的自适应模式/自定义 `.ko`（v4.1.1–v4.2.0 未变）也以同样的符号与
 `CALL26` 约定为门禁（`O1LkmValidator`），新增 fork 必须同时满足。
 
 ### 移植到其它内核
@@ -544,8 +615,17 @@ v4.1.0 在 App 侧把 O1 影子模式的“内核模块”来源做成两档，�
    由 release 字符串选择，不要把其中一个折叠或覆盖掉；门禁也要同时接受两代
    构建串。v3.3.7.2 起门禁还决定是否启用影子模式（精确内核 + APK 内置垫片），
    新增内核必须显式加入 `O1_KERNELS` 并逐项验证，否则只会走 rootd 回退。
-   v4.1.0 起的自适应模式与自定义 `.ko`（v4.1.1 未变）也要求目标 LKM 通过 `O1LkmValidator` 的
+   v4.1.0 起的自适应模式与自定义 `.ko`（v4.1.1–v4.2.0 未变）也要求目标 LKM 通过 `O1LkmValidator` 的
    5 个定义符号与两处 `CALL26` 检查；companion 还要目标内核导出
    `selinux_transaction_write` 等符号——不满足时只能保留传统模式/rootd 回退。
+
+若要给 v4.2.0 的可选 wacom 链适配新内核，还要：从新内核取 UHID
+`input_buf` 偏移与 `uhid_device->waitq` 偏移、6 个 link-time 符号
+（`uhid_worker`、`input_event`、`input_inject_event`、`modprobe_path`、
+`selinux_state`、`panic_on_oops`）以及 `init_task` / `init_cred` /
+`sysfs_fs_type` / `file_systems` 地址、`task_struct` 的 tasks/pid/comm/cred/
+real_cred 偏移；重编 `o3w`、`fixcred.ko`、`fsfix.ko` 后先在真机上跑 mode 8
+（只测 `file_systems` 还原）与 mode 9（kptr 探测），通过后再跑完整 mode 7。
+该链目前只在 yingtian 6.18.21 上适配过。
 
 KASLR 本身不需要按设备适配：slide 是运行时推导的。

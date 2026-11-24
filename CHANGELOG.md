@@ -2,6 +2,17 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## v4.2.0 — 2026-11-25
+
+- **新的可选自研内核链（wacom UAF，实验性）**：在原有 CVE-2026-98260 僵尸链之外，新增一条完全独立的提权路径——利用 HID wacom 驱动的 use-after-free（与 CVE-2026-99491 同类缺陷）拿到 8 字节内核写，再借 `/proc/filesystems` 实现内核任意读，最后把本进程的 `cred`/`real_cred` 指向 `init_cred` 取得 root；随后用 `ksu_relink`（kallsyms 重链接）加载内置 KernelSU LKM。全程不创建僵尸进程、不使用 POSIX timer，没有“僵尸被 init 收尸 → rb_next panic”的失效模式。
+- **使用方式**：App 新增“实验性 Wacom 内核链”开关（默认关闭，开启前有警告确认）。开启后点“继续”走新链；默认链行为与 v4.1.2 完全一致，发布包同时包含两条链。
+- **安全设计**：链内先把 `panic_on_oops=0`、SELinux 置 permissive；读原语临时改写的内核全局 `/proc/filesystems` 链表在提权后立刻由 `fsfix.ko` 还原，并用 `/proc/filesystems` 校验，失败不继续；重启即清空一切临时状态。
+- **实测**：yingtian（OS4.0.21 / kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`）干净启动（Enforcing、无 KernelSU、无 Shizuku 自动启动）由 App 点一次“继续”跑通：KernelSU 加载、SukiSU Nova 管理器正常打开、SELinux 回到 Enforcing、设备未重启、`/proc/filesystems` 正常。已知限制：仅 yingtian 真机验证；O1/lhasa 等其它机型尚未适配新链的常量/符号；wacom 链为一次性 per-boot root，不持久化。
+- **随包组件**：payload `libo3p.so` 2,135,876 B sha256 `59b396a86f69058486d9b3b6ce4d77cf1e4f4adeabbfd4d8895fba7cffbac5cd`；o3w 31,976 B sha256 `af0d21b4519dccee8c7a6e…`；fixcred.ko 192,960 B sha256 `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`；fsfix.ko 189,280 B；ksu_relink 11,768 B sha256 `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe`；companion 不变 224,496 B sha256 `4c6eb682…`。
+- **ADB Root（真机验证）**：使用 wacom 链提权后，SukiSU Nova 管理器的 ADB Root 开关可正常启用——adbd 以 root 重启，设备不挂死（`adb shell id` → `uid=0(root) ... context=u:r:ksu:s0`，Enforcing，`/proc/modules` 有 kernelsu，`/proc/filesystems` 正常）。默认僵尸链仍不可开启 ADB Root（late-load KSU 的 adbd execve 钩子会硬挂），文档已按此边界标注。
+- **APK**：`o3root2-v4.2.0.apk`，14,657,416 B，sha256 `8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`；versionCode 40200；包名 `o3.st.root1` 不变，可直接覆盖安装。
+- 本版同时包含 v4.1.2 的 O1 自定义 `.ko` 选择修复（从 v4.1.1 或更早升级时生效）。
+
 ## 从 v3.3.7.2 升级到 4.0.0.0（累计变更）
 
 - 管理：新增 SukiSU Nova 支持（com.sukisu.nova，UAPI 6，tag 4 LKM）；保留 KernelSU / KernelSU-Next / 旧 SukiSU Ultra。

@@ -5,12 +5,18 @@
 本仓库是安全研究工具。请只在你本人拥有的硬件上运行。仓库内置或构建时依赖的若干
 组件属于第三方软件，各有自己的许可证与再分发条件。
 
+> v4.2.0（2026-11-25）新增可选、实验性的 wacom UAF 提权链：随 APK assets 多分发
+> `o3w`（本仓库 GPL-2.0 源码构建，源码 `payload/o3w/o3w.c`）、`fixcred.ko` / `fsfix.ko`
+> （本仓库自有 GPL-2.0 内核模块）与 `ksu_relink`（本仓库自有重链接工具）；后三者的源码由
+> 维护者持有、不在仓库内（非第三方代码）。开关默认关闭；未开启时默认 CVE-2026-98260 链的
+> 提权路径、内置第三方组件清单与许可证范围均无变化。
+> v4.1.2（2026-11-21）修复 O1 分析内核影子模式下自定义 `.ko` 的选择守卫，并放宽自定义 `.ko`
+> 与已装管理器的配对；载荷、companion 与垫片产物同 v4.1.1，不改第三方组件清单与许可证范围。
 > v4.1.1（2026-11-18）只更新 status companion（`o3selhide.ko` 224,496 B，对 App uid 的
 > `/sys/fs/selinux/access` 响应 `seqno` 改写），不改提权路径、内置第三方组件清单与许可证范围。
 > v4.1.0（2026-11-17）起 O1 精确内核影子模式新增传统 / 自适应内核模块模式与自定义 `.ko` 校验
 > （`O1LkmValidator`），并在 v4.0.1 引入的 status companion 上升级到 v4（`o3selhide.ko`，
-> GPL-2.0，随 APK assets 分发；源码在 `payload/companion/`）；其余载荷提权路径、内置第三方组件
-> 清单与许可证范围均无变化。v4.0.0.0 起换液氧配色的新图标与 UI（App 显示名 / 启动器 label 自
+> GPL-2.0，随 APK assets 分发；源码在 `payload/companion/`）。v4.0.0.0 起换液氧配色的新图标与 UI（App 显示名 / 启动器 label 自
 > v3.3.7.4 起为 **Oxygen Root**；包名仍 `o3.st.root1`）。
 
 ## 研究先例致谢（仅思想借鉴，未内置其代码）
@@ -20,6 +26,10 @@
 - **EAEdward/xiaomi9pmroot**（MIT）—— tracepoint 测 slide、PFN 校验回收、三树一次
   三写实验、`selinux_state-7` 非对齐零写等思路来自该项目；本仓库为重新实现，
   逐项对照与快照日期见 `docs/PRIOR-ART.md`。
+- **CVE-2026-99491（wacom HID UAF 家族）** —— 公开的 wacom use-after-free 研究与
+  PoC 项目（`woshigenm/CVE-2026-99491-FANXIAOCHAO`，GPL-2.0-only）。本项目的可选
+  wacom 链（v4.2.0，`payload/o3w/`）是针对 `yingtian` 内核的独立实现，未复制其代码；
+  对比、移植日志与自研链设计见 `docs/research/CVE-2026-99491.zh-CN.md`。
 - KernelSU / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova —— 见下方各 GPL-3.0 段落。
 
 ## KernelSU（GPL-3.0）
@@ -30,7 +40,8 @@
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。
   - `app/assets/ksu-manager.apk` —— 同一 release 的 KernelSU 管理器 APK。
-  - 发布 APK（`release/o3root2-v4.1.1.apk`；历史版本 `release/o3root2-v4.1.0.apk`、
+  - 发布 APK（`release/o3root2-v4.2.0.apk`；历史版本 `release/o3root2-v4.1.2.apk`、
+    `release/o3root2-v4.1.1.apk`、`release/o3root2-v4.1.0.apk`、
     `release/o3root2-v4.0.1.apk`、
     `release/o3root2-v4.0.0.0.apk`、`release/o3root2-v3.3.7.4.apk` 与 `release/o3root2-v3.3.7.3.apk`
     （后两者已从 `release/` 移除）、`release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
@@ -87,17 +98,30 @@
 
 - `payload/shadow/o3ksu_shadow.ko`（GPL-2.0，19,288 B，`payload/shadow/` 源码构建）——
   O1 影子 syscall 表垫片；v3.3.7.2 起随 APK assets 分发。
-- `payload/companion/o3selhide.ko`（GPL-2.0，v4.1.1：224,496 B，`payload/companion/` 源码构建）——
-  status companion（status 页伪造 + `hide_self` + `filter_ksu` + `access` 响应 `seqno` 改写）；
-  v4.0.1 起随 APK assets 分发（v4.0.1 为 status-only 版 211,440 B，v4.1.0 为 222,256 B）。
-- 两者均由本仓库源码构建，源码在同一仓库内提供，满足 GPL-2.0 再分发时的源码义务；不包含第三方代码。
+- `payload/companion/o3selhide.ko`（GPL-2.0，v4.1.1 起：224,496 B，v4.1.2/v4.2.0 不变，
+  `payload/companion/` 源码构建）—— status companion（status 页伪造 + `hide_self` +
+  `filter_ksu` + `access` 响应 `seqno` 改写）；v4.0.1 起随 APK assets 分发（v4.0.1 为
+  status-only 版 211,440 B，v4.1.0 为 222,256 B）。
+- `payload/o3w/prebuilt/`（v4.2.0 可选 wacom 链，均为本仓库自有、GPL-2.0）：
+  - `o3w`（31,976 B，sha256 `af0d21b4…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
+  - `fixcred.ko`（192,960 B，sha256 `f4f34e53…`）—— 在内核上下文把当前进程的
+    `cred` / `real_cred` 修到一致；
+  - `fsfix.ko`（189,280 B，sha256 `d4f618a1…`）—— 还原被临时改写的 `file_systems` 全局；
+  - `ksu_relink`（11,768 B，sha256 `5e1dffc0…`）—— ELF 重链接 + `finit_module` 工具。
+  以上四个资产随 APK assets 分发（`o3w.c` 源码在本仓库内；其余源码由维护者持有）。
+  再分发这些二进制时请按 GPL-2.0 满足对应的源码提供义务。
+- 上述模块均为本仓库自有代码（`o3w.c` / `o3selhide.c` / `o3ksu_shadow.c` 的源码在仓库内；
+  `fixcred` / `fsfix` / `ksu_relink` 的源码由维护者持有、不在仓库内），不包含第三方代码；
+  再分发这些二进制时请按 GPL-2.0 满足相应的源码提供义务。
 
 ## Shizuku 客户端库（Apache-2.0）
 
 - 项目：Shizuku — https://github.com/RikkaApps/Shizuku-API
 - 制品：`dev.rikka.shizuku:api`、`:provider`、`:aidl`、`:shared`（13.1.5），由
   `scripts/fetch-toolchain.sh` 从 Maven Central 拉取。
-- 不提交到本仓库；发布 APK（`release/o3root2-v4.1.0.apk`；历史版本 `release/o3root2-v4.0.1.apk`、
+- 不提交到本仓库；发布 APK（`release/o3root2-v4.2.0.apk`；历史版本
+  `release/o3root2-v4.1.2.apk`、`release/o3root2-v4.1.1.apk`、`release/o3root2-v4.1.0.apk`、
+  `release/o3root2-v4.0.1.apk`、
   `release/o3root2-v4.0.0.0.apk`、`release/o3root2-v3.3.7.4.apk` 与 `release/o3root2-v3.3.7.3.apk`
   （后两者已从 `release/` 移除）、`release/o3root2-v3.3.6.apk`、`release/o3root2-v3.3.5.apk` 与测试构建
   `release/test/o3root2-v3.3.5-o1-test.apk`）中内嵌了由这些 jar 编译出的类。

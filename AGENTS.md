@@ -10,7 +10,62 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
 
 ## State
 
-- Release **v4.1.1** (latest stable, 2026-11-18),
+- Release **v4.2.0** (latest stable, 2026-11-25),
+  `release/o3root2-v4.2.0.apk` (`14,657,416 B`, sha256
+  `8e696c3ed9066e449989f56e8e45c6a5754c08ce32950caf04579def6c674e85`,
+  versionCode 40200 / `4.2.0`, display name **Oxygen Root**; package id
+  `o3.st.root1`, upgrades in place). Headline: a **second, optional,
+  experimental root chain** — the self-developed **wacom UAF chain**
+  (`payload/o3w/o3w.c`, based on the HID wacom use-after-free family /
+  CVE-2026-99491 area, **not** a port of the public `exp.c`). Chain: wacom HID
+  UAF → 8-byte kernel write → `/proc/filesystems` arbitrary read (fake
+  `file_system_type` in the uhid anchor) → `task->cred`/`real_cred` =
+  `init_cred` → root daemon → kallsyms-relinked KernelSU LKM; helpers
+  `fixcred.ko` (repairs the cred pair), `fsfix.ko` (restores the hijacked
+  `file_systems`) and `ksu_relink` (ELF relink + `finit_module`). No zombie
+  process and no POSIX timers, so the default chain's zombie-reap `rb_next`
+  panic failure mode does not exist on this path. The chain sets
+  `panic_on_oops=0` + SELinux permissive first, always restores
+  `/proc/filesystems` before continuing (verified; a reboot clears everything),
+  and the **default chain is unchanged** — it still runs unless the user enables
+  the new App toggle (**"Experimental Wacom kernel chain"**, default **OFF**,
+  warning confirmation dialog, hidden on O1; success is detected by
+  `WACOM_CHAIN rc=0` and `WACOM_KSU_LIVE=1`). Bundled assets: `o3w` 31,976 B
+  sha256 `af0d21b4519dccee8c7a6e450b2024402358ae35e11dc7a47e43b08918f26e6a`,
+  `fixcred.ko` 192,960 B sha256
+  `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`,
+  `fsfix.ko` 189,280 B sha256
+  `d4f618a1fec0a575e6768bbe57a3e54efcd88adb1ddffc7474c2f77ede25e6a8`,
+  `ksu_relink` 11,768 B sha256
+  `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe`;
+  payload `libo3p.so` 2,135,876 B sha256
+  `59b396a86f69058486d9b3b6ce4d77cf1e4f4adeabbfd4d8895fba7cffbac5cd`
+  (`o3p.bin` 97,152 B sha256 `00cea326…2e05`) — default-chain code unchanged
+  from v4.1.2, rebuilt; companion `o3selhide.ko` unchanged (224,496 B,
+  `4c6eb682…0be213`); shadow shim unchanged (19,288 B, `1acab527…`). Verified
+  scope: **`yingtian` only** for the wacom chain — clean boot + App E2E
+  (Enforcing, no KernelSU, no Shizuku auto-start; toggle on, one Continue tap:
+  `WACOM_CHAIN rc=0`, `WACOM_KSU_LIVE=1`, KernelSU live, Enforcing, `boot_id`
+  unchanged, `/proc/filesystems` normal, `COMPANION_MODULE_LIVE=1`). O1
+  (`dijun`/`jinghu`/`violin`) and `lhasa` are **not adapted** to the wacom chain
+  (they need per-kernel constants/symbols). Known limits: experimental and
+  default OFF, per-boot root, one clean-boot E2E (not a success-rate run);
+  default-chain coverage unchanged (yingtian verified, lhasa untested, O1
+  shadow mode unchanged, O1 custom-`.ko` hardware-unverified). Includes
+  v4.1.2's O1 custom-`.ko` picker fix.
+- **Previous release v4.1.2** (2026-11-21),
+  `release/o3root2-v4.1.2.apk` (`14,456,469 B`, sha256
+  `5b6db51f73cfcd49e8f943731c674e87a20dc4eb53bd43e936017706943a62b8`,
+  versionCode 40102 / `4.1.2`, display name **Oxygen Root**; package id
+  `o3.st.root1`, upgrades in place). An **O1 custom-`.ko` picker fix** over
+  v4.1.1: it removes the stale `pickKo()` interception left by the v3.3.6 O1
+  shadow staging, so the O1 shadow flow can pick a custom KernelSU-family `.ko`
+  through the v4.1.0 `O1LkmValidator` validate / forced-try / automatic-fallback
+  flow, and Traditional mode follows the selected module's actual manager
+  package (`o1ShadowUid`) instead of forcing tiann. Payload, companion, shadow
+  shim, and the experimental (still O1-hardware-unverified) Adaptive /
+  custom-`.ko` status are unchanged from v4.1.1.
+- **Previous release v4.1.1** (2026-11-18),
   `release/o3root2-v4.1.1.apk` (`14,456,469 B`, sha256
   `8abf0f26a02902a4d7ef5be4b6eccbb07680690d88f60db9c13aa440f92a465b`,
   versionCode 40101 / `4.1.1`, display name **Oxygen Root**; package id
@@ -283,8 +338,9 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   see `docs/research/SUCCESS-RATE.md`); the v4.0.1 repeat run measured the same
   **8/10** (maintainer-measured), and v4.1.0's payload rebuild only adds the
   companion staging and fork-selection plumbing, so the measurement carries
-  over unchanged. v4.1.1 ships the same payload (it changes only the companion
-  asset), so the 8/10 measurement still stands. v4.1.0 also has a
+  over unchanged. v4.1.1/v4.1.2 ship the same payload (they change only the
+  companion asset and the app picker), and v4.2.0 rebuilds the same reclaim
+  code, so the 8/10 measurement still stands for the default chain. v4.1.0 also has a
   maintainer-measured **status-companion** result on `yingtian` / OS4.0.21: the
   春秋 Native check-Eros run dropped from **8 to 6** flagged items,
   `o3selhide` is absent from `/proc/modules` and `/sys/module`, and the
@@ -296,36 +352,51 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   single-device measurements, not general anti-detection guarantees.
 - `lhasa` / `OS4.0.26.0.XPNCNXM` ships the **bit-identical kernel**
   (`sha256 cde87cd7…`); not device-tested.
+- Optional **wacom chain** (v4.2.0, default OFF): hardware-verified on
+  `yingtian` only — clean-boot App E2E on OS4.0.21 / kernel
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` (Enforcing, no KSU
+  before the run; toggle on, one Continue: `WACOM_CHAIN rc=0`,
+  `WACOM_KSU_LIVE=1`, KSU live, Enforcing, `boot_id` unchanged, normal
+  `/proc/filesystems`, `COMPANION_MODULE_LIVE=1`). O1 and `lhasa` are not
+  adapted; one clean boot is a single data point for this chain, not a rate.
 - Boot-only: a reboot removes root and KernelSU (legacy `O3P_SELDIRTY=1`
   paths also lose the permissive SELinux state; the v3 default ends in Enforcing).
 
-## Static compatibility (v4.1.1)
+## Static compatibility (v4.2.0)
 
-v4.1.1 changes only the companion asset (the `/sys/fs/selinux/access`
-av_decision seqno rewrite); the app-side gates, the payload and the device
-matrix are identical to v4.1.0, so the v4.0.0.0 / v3.3.7.4 compatibility
-statement below carries over unchanged:
+v4.2.0 keeps the v4.0.0.0 / v3.3.7.4 default-chain gate: the app-side gates and
+device matrix are unchanged from v4.1.0 (v4.1.1 changed only the companion and
+v4.1.2 only the O1 picker), so the compatibility statement below carries over
+unchanged for the default chain. The optional wacom chain has a **narrower**
+scope — `yingtian` only; O1 and `lhasa` are not adapted:
 
 - **yingtian** (O3): the gate requires the kernel exactly
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; OS4.0.16, OS4.0.19
   and OS4.0.21 all ship that same kernel blob (`sha256 cde87cd7…`), so all
-  three are supported; maintainer-tested on OS4.0.21.
+  three are supported; maintainer-tested on OS4.0.21. Also the only device hardware-tested for the optional wacom chain (clean-boot App E2E, 2026-11-25).
 - **lhasa** (Xiaomi 18 Fold, OS4.0.26.0): the same kernel blob
   (`sha256 cde87cd7…`) and the same version string → the gate passes and every
-  static offset applies; not device-tested (unchanged claim).
+  static offset applies; not device-tested (unchanged claim). The wacom chain
+  is **not adapted** to it (per-kernel constants/symbols needed).
 - **O1** (`dijun` / `jinghu` / `violin`): only the two analysed kernels (legacy
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current
   `6.18.21-android17-5-g284297031c53-abogki553682993-4k`) enable shadow mode.
-  v4.1.1 keeps v4.1.0's default **Traditional** (tiann manager + shadow table)
-  and its **Adaptive** option (experimental: tiann / KernelSU-Next /
+  v4.2.0 keeps v4.1.0's default **Traditional** (tiann manager + shadow table;
+  v4.1.2 fixed the custom-`.ko` picker) and its **Adaptive** option (experimental: tiann / KernelSU-Next /
   SukiSU-Ultra / SukiSU-Nova chosen from the installed manager) plus a custom
   `.ko` accepted after `O1LkmValidator`; the Traditional path has one community
   run on
   `jinghu` / OS4.0.5.0 (2026-11-15), the maintainer has not independently
-  verified O1, and the adaptive/custom-`.ko` paths have no O1 hardware run. Any
+  verified O1, the adaptive/custom-`.ko` paths have no O1 hardware run, and the wacom chain is not adapted (toggle hidden on O1). Any
   other `6.18.21-android17…-4k` kernel on an O1 codename falls back to the
   rootd-only "loose" profile (no KernelSU, SELinux may stay Permissive,
   best-effort offsets) — documented risk, not a v4 regression.
+- **wacom chain (v4.2.0, optional)**: `yingtian` only. The chain needs its
+  own per-kernel constants/symbols (KASLR leak source, `input_dev` /
+  `input_handle` / `input_handler` offsets, `file_systems`, `init_task` /
+  `task_struct`, `init_cred`, `ksu_relink` symbol resolution), so O1 and
+  `lhasa` are not adapted; the App hides the toggle on O1. Never claim the
+  wacom chain on a device without a clean-boot App E2E.
 - Anything else (e.g. OS3 / `6.6` kernels) is rejected by the firmware gate.
 
 ## Fast commands
@@ -336,8 +407,10 @@ bash scripts/fetch-toolchain.sh   # android.jar, build-tools r34, Shizuku jars, 
 
 # payload  (needs an NDK clang)
 NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload.sh
-# reference result: 95,560 B payload (o3p.bin, sha256 d565ac11…5fe328);
-# libo3p.so 2,134,284 B, sha256 4af538d9…1f6a08
+# reference result: 97,152 B payload (o3p.bin, sha256 00cea326…2e05);
+# libo3p.so 2,135,876 B, sha256 59b396a8…c5cd
+# (wacom assets are committed prebuilts in payload/o3w/prebuilt/ and are staged
+# into the APK by app/build.sh; no extra toolchain step)
 
 # O1 shadow shim (needs the DDK android17-6.18 kdir; app/build.sh copies it by default)
 make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \
@@ -356,21 +429,22 @@ KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... bash app/build.sh
 # test build (hidden root console; version/versionCode are overridable)
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... \
 KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... \
-PAYLOAD=... BETA=1 BETA_VERSION=4.1.1-o1-test BETA_CODE=40102 bash app/build.sh
+PAYLOAD=... BETA=1 BETA_VERSION=4.2.0-o1-test BETA_CODE=40201 bash app/build.sh
 ```
 
 ## Map
 
 | path | what lives there |
 |---|---|
-| `payload/o3p.c` | the exploit payload (C): UAF trigger, multi-round page reclaim (skb spray default + pipe engine, `O3P_RECLAIM`/`O3P_PIPES`/`O3P_ROUNDS`/`O3P_ROUNDMS`/`O3P_CHURN_ROUND`), SAFE_ABORT zombie hold, RB write primitive, two stages, KASLR slide, KernelSU runtime loader (kallsyms first, relink fallback), O1 shadow-shim loader (`O3P_O1_SHADOW`), O1 fork selection (`O3P_KSU_FORK`), legacy init patch (`O3P_CODEPATCH=1`), status-companion staging + `finit_module` load (`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`), rootd |
+| `payload/o3p.c` | the exploit payload (C): UAF trigger, multi-round page reclaim (skb spray default + pipe engine, `O3P_RECLAIM`/`O3P_PIPES`/`O3P_ROUNDS`/`O3P_ROUNDMS`/`O3P_CHURN_ROUND`), SAFE_ABORT zombie hold, RB write primitive, two stages, KASLR slide, KernelSU runtime loader (kallsyms first, relink fallback), O1 shadow-shim loader (`O3P_O1_SHADOW`), O1 fork selection (`O3P_KSU_FORK`), legacy init patch (`O3P_CODEPATCH=1`), status-companion staging + `finit_module` load (`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`), optional `O3P_ROOT_CHAIN=wacom` branch for the wacom chain, rootd |
+| `payload/o3w/` | optional self-developed wacom chain: `o3w.c` (HID wacom UAF → 8-byte writes → `file_systems` arbitrary read → `cred`/`real_cred` → root daemon), committed `prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` staged into the APK assets by `app/build.sh`; design + M5 result in `docs/research/CVE-2026-99491.md` |
 | `payload/ksu/` | `ksu_symtab.h` (union of 248 KernelSU symbols from upstream forks), `mksymtab.py` (regen single-LKM table), `relink_ksu.py` (offline relinker reference) |
 | `payload/lkm/` | official `android17-6.18` LKMs (GPL-3.0, unmodified): KernelSU v3.3.1, KernelSU-Next v3.4.2, legacy SukiSU-Ultra v4.2.1-r2 and SukiSU-Nova v3.0.0 (619,984 B) |
 | `payload/shadow/` | `o3ksu_shadow.c` (GPL-2.0 shadow syscall-table shim: kprobe redirection, KSU dispatcher slot, deferred `sys_enter` registration), `Makefile`, committed `o3ksu_shadow.ko`, `README.md` (cfg v3 + build) |
 | `payload/companion/` | `o3selhide.c` (GPL-2.0 status companion: SELinux status-page fake, `/sys/fs/selinux/access` av_decision seqno rewrite 2→1 for app uids ≥ 10000 (v4.1.1), `hide_self` from `/proc/modules` + `/sys/module`, `filter_ksu` kprobe/transaction filter), `Makefile`, committed `o3selhide.ko` (224,496 B) |
-| `app/src/o3/st/root1/` | Java: `Main` (UI/state machine, O1 shadow gate + risk dialog + Traditional/Adaptive module-mode row, custom-`.ko` adoption dialog, SAFE_ABORT reboot gate), `PayloadRunner` (stages the shadow shim, the status companion and a custom `.ko`), `CustomKo`+`KoResult` (O3 ELF/.modinfo validation), `O1LkmValidator` (O1 shadow custom-`.ko` validator: ELF/.modinfo/symbols/CALL26/magic/vermagic → OK/WARN/FAIL), `O1Warning`, `LongClearKo` (long-press clear), `StateProbe`, `RecoverRunner` (legacy guard; disabled in v3), `ManagerInstaller`, listeners; `BuildInfo` (version + console + `O1_SHADOW` switches), `ClickCopyLog`, `ClickLogFilter` (display-only verbosity cycle), `DeviceNames` (header marketing/codename/support lines), `LogShareProvider` (read-only `content://o3.st.root1.logs/…` for `导出日志`), `SafeAbortTask` (posts the reboot-required UI); beta-only `ConsoleEntry` (reflective entry), `ConsoleGate` (three-step gate), `ConsoleActivity`+`ConsoleTask` (terminal) |
+| `app/src/o3/st/root1/` | Java: `Main` (UI/state machine, O1 shadow gate + risk dialog + Traditional/Adaptive module-mode row, custom-`.ko` adoption dialog, wacom-chain toggle, SAFE_ABORT reboot gate), `PayloadRunner` (stages the shadow shim, the status companion, a custom `.ko` and the wacom assets), `WacomWarning` (wacom-chain warning dialog), `CustomKo`+`KoResult` (O3 ELF/.modinfo validation), `O1LkmValidator` (O1 shadow custom-`.ko` validator: ELF/.modinfo/symbols/CALL26/magic/vermagic → OK/WARN/FAIL), `O1Warning`, `LongClearKo` (long-press clear), `StateProbe`, `RecoverRunner` (legacy guard; disabled in v3), `ManagerInstaller`, listeners; `BuildInfo` (version + console + `O1_SHADOW` switches), `ClickCopyLog`, `ClickLogFilter` (display-only verbosity cycle), `DeviceNames` (header marketing/codename/support lines), `LogShareProvider` (read-only `content://o3.st.root1.logs/…` for `导出日志`), `SafeAbortTask` (posts the reboot-required UI); beta-only `ConsoleEntry` (reflective entry), `ConsoleGate` (three-step gate), `ConsoleActivity`+`ConsoleTask` (terminal) |
 | `app/build.sh`, `payload/build-payload.sh`, `scripts/*` | build entry points |
-| `docs/` | ARCHITECTURE (design + porting), SECURITY (risks/cleanup), BUILD, TESTING_O1 (tester guide), O1_KERNELSU_SHADOW (shadow design), PROFILES (O3/O1 release policy), APP_O3_ROOT (dev log), MIRRORS, OTA/kernel report, CVE feasibility, evidence PNGs, research notes (SUCCESS-RATE) |
+| `docs/` | ARCHITECTURE (design + porting), SECURITY (risks/cleanup), BUILD, TESTING_O1 (tester guide), O1_KERNELSU_SHADOW (shadow design), PROFILES (O3/O1 release policy), APP_O3_ROOT (dev log), MIRRORS, OTA/kernel report, wacom chain research + M5 result (`docs/research/CVE-2026-99491.md`), CVE feasibility, evidence PNGs, research notes (SUCCESS-RATE) |
 | `tools/` | OTA extraction / boot image unpack / BTF+disasm checks / `check_lkm_updates.py` |
 | `release/` | prebuilt APK + SHA256SUMS |
 
@@ -470,6 +544,16 @@ PAYLOAD=... BETA=1 BETA_VERSION=4.1.1-o1-test BETA_CODE=40102 bash app/build.sh
    filter is **display-only**: 复制 and 导出 must keep the complete log, and
    `LogShareProvider` must stay read-only/non-exported.
 
+12. **The wacom chain is an optional branch — keep the default path untouched.**
+    `O3P_ROOT_CHAIN=wacom` is the only switch: when it is unset the payload must
+    behave exactly as v4.1.2. The App must keep the toggle default-OFF,
+    warning-gated and hidden on O1, and must fall back to the default chain when
+    asset staging fails. The safety contract is load-bearing — set
+    `panic_on_oops=0` + permissive before the triggers, restore `file_systems`
+    with `fsfix.ko` and verify `/proc/filesystems` before continuing, and never
+    hold or reap a zombie (the chain has no `SAFE_ABORT` / `release_task()`
+    path).
+
 ## Verified / not verified
 
 Verified on hardware (v3.0): full cold-boot chain (`uid=0` + full caps),
@@ -547,7 +631,14 @@ activity, the payload/shim hashes and the release SHA256SUMS. v4.1.1
 (2026-11-18) is a companion-only patch over v4.1.0 — the payload, shim and app
 are unchanged — and `scripts/verify.sh` checks the v4.1.1 packaging (APK sha256
 `8abf0f26…f92a465b`, versionName `4.1.1`, versionCode 40101, the payload/shim
-hashes and the new companion hash `4c6eb682…`). The status
+hashes and the new companion hash `4c6eb682…`). v4.1.2 (2026-11-21) is the O1
+custom-`.ko` picker fix (APK sha256 `5b6db51f…943a62b8`, versionCode 40102;
+payload/companion/shim unchanged). v4.2.0 (2026-11-25) is the
+optional-wacom-chain release (APK sha256 `8e696c3e…528b38`, versionName `4.2.0`,
+versionCode 40200; payload rebuilt `libo3p.so` `59b396a8…` / `o3p.bin`
+`00cea326…` with the default-chain code unchanged, plus the wacom assets `o3w`
+31,976 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink`
+11,768 B; companion/shim unchanged). The status
 companion's 8→6 check-Eros result and the v4.1.1 access-seqno result (6 items =
 clean-boot baseline, SELinux-policy card gone) are **maintainer-measured
 single-device** runs, not independent verification; O1 hardware status is
@@ -573,10 +664,12 @@ been run as its own build (v3.3.7.2 carries it), the rootd path on the current
 generation, the shadow path on the legacy generation, `dijun`/`violin`, reboot
 stability, and manager `su`/authorization/module install remain unverified; the
 maintainer has not repeated the shadow run. The v4.1.0 Adaptive module mode and
-the O1 custom-`.ko` path (both unchanged in v4.1.1) have never been run on O1
+the O1 custom-`.ko` path (unchanged through v4.2.0) have never been run on O1
 hardware, and the status companion has only the maintainer's single-device
 check-Eros measurements (no independent evidence bundle). The SukiSU-Nova LKM (v3.3.7.3,
-tag 4) is static-checked only and has never been loaded on hardware. The maintainer has not reproduced issue #2 (see
+tag 4) is static-checked only and has never been loaded on hardware. The v4.2.0
+wacom chain has exactly one clean-boot App E2E (`yingtian`) and no independent
+reproduction; O1 / `lhasa` are not adapted and the chain is default-off. The maintainer has not reproduced issue #2 (see
 `docs/TESTING_O1.md`); `dijun` / `violin` untested; `lhasa` hardware;
 **original Shizuku** (we use the official `dev.rikka.shizuku` API,
 but only ShizukuX 13.7 was exercised); `/system/bin/su`
@@ -609,7 +702,7 @@ Negative results — don't repeat without a new idea (details in
   `O1_SHADOW=$SHADOWBOOL`, `VERSION=$BETA_VERSION`, default `3.2.1-console`) and
   a generated `build/AndroidManifest.xml` (versionCode `$BETA_CODE`, default 18,
   `ConsoleActivity` entry). The stable build compiles the tracked
-  `BuildInfo.java` (`CONSOLE=false`, `O1_SHADOW=true`, `4.1.1`) and excludes
+  `BuildInfo.java` (`CONSOLE=false`, `O1_SHADOW=true`, `4.2.0`) and excludes
   `ConsoleActivity.java`/`ConsoleGate.java`; `Main` reaches the gate only
   via `ConsoleEntry` reflection, so never link `ConsoleGate` from stable
   code.
@@ -623,10 +716,15 @@ Negative results — don't repeat without a new idea (details in
   `payload/companion/o3selhide.ko` (or `COMPANION_KO=…`) is copied to
   `build/assets/o3selhide.ko`. Keep the committed `.ko` and its source in sync
   and rebuild it with `make KDIR=…` in `payload/companion/`; removing the asset
-  is a release change, not a build cleanup.
+   is a release change, not a build cleanup.
+- `app/build.sh` stages the optional wacom assets when `payload/o3w/prebuilt`
+  exists (`WACOM_PRE=…` default): `o3w`, `fixcred.ko`, `fsfix.ko` and
+  `ksu_relink` are copied to `build/assets/`. Keep the committed prebuilts in
+  sync with the APK; if the directory is missing the build still succeeds but
+  the App reports the assets as missing and the wacom toggle is unavailable.
 - Keep the log box selectable and copyable: don't drop
   `setTextIsSelectable(true)`; auto-scroll must stay conditional on being
-  near the bottom. The v3.3.7.4 verbosity filter (unchanged in v4.1.1) is display-only —
+  near the bottom. The v3.3.7.4 verbosity filter (unchanged through v4.2.0) is display-only —
   never make it drop lines from 复制 or 导出, and keep `LogShareProvider` read-only
   (external-files-dir files only, `exported="false"`).
 
@@ -634,23 +732,30 @@ Negative results — don't repeat without a new idea (details in
 
 1. Shizuku running in shell mode: `ps -A -o UID,LABEL,ARGS | grep shizuku_plus_server`
    → `2000 u:r:shell:s0`.
-2. Install: `adb install -r release/o3root2-v4.1.1.apk`; if MIUI says
+2. Install: `adb install -r release/o3root2-v4.2.0.apk`; if MIUI says
    `INSTALL_FAILED_USER_RESTRICTED`, allow install-via-USB or, with root,
-   `pm install -r -d`. Version code 40101 installs over v4.1.0 (40100),
-   v4.0.1 (40001), v4.0.0.0 (40000), v3.3.7.4 (33) and every older build; the
-   older APKs still in `release/` are v3.3.6 (28), v3.3.5 (25) and v3.3, which
-   need an uninstall before installing them over v4.1.1. A locally built verify
-   variant (`4.1.1-o1-test`, code 40102) installs over 40101 and must be
-   uninstalled before returning to the release.
+   `pm install -r -d`. Version code 40200 installs over v4.1.2 (40102), v4.1.1
+   (40101), v4.1.0 (40100), v4.0.1 (40001), v4.0.0.0 (40000), v3.3.7.4 (33) and
+   every older build; the older APKs still in `release/` are v3.3.6 (28),
+   v3.3.5 (25) and v3.3, which need an uninstall before installing them over
+   v4.2.0. A locally built verify variant (`4.2.0-o1-test`, code 40201) installs
+   over 40200 and must be uninstalled before returning to the release.
 3. Open the app, grant Shizuku permission, press Continue; wait 20–120 s.
+   The default chain runs. The optional **Experimental Wacom kernel chain**
+   row (below the version row, default off, warning confirmation) switches
+   Continue to the wacom chain — `yingtian` only, experimental.
 4. Success markers: `★ UIDNOW uid=0`, `KSU_INSMOD_OUT:[rc=0]`,
    `★ KSU_MODULE LIVE`, manager in foreground (`am start` log + `top ->`).
    On O1 the shape depends on the path: shadow mode shows
    `KSU_TP_NOP n=1 off=0x…` → `KSU_MODULE LIVE` → `O3SHADOW_PREP got=6` →
-   `O3SHADOW_SYM got=5` → `O3SHADOW_LOAD rc=0` and opens the manager
+   `O3SHADOW_SYM got=5` →    `O3SHADOW_LOAD rc=0` and opens the manager
    (Enforcing); the status companion loads before KernelSU (`COMPANION load
    rc=0 …` plus `o3selhide:` lines); if you see `O3SHADOW_ROLLBACK`, KernelSU was unloaded again and
    success is judged on the rootd lines instead (see `docs/TESTING_O1.md`).
+   With the **Experimental Wacom kernel chain** toggle on (v4.2.0, `yingtian`
+   only) the success shape is different and shorter: `WACOM_CHAIN rc=0` then
+   `WACOM_KSU_LIVE=1`, KernelSU live, and `/proc/filesystems` must still start
+   with `nodev sysfs` (the default-chain KSU/reclaim markers do not appear).
    Two reclaim-stage outcomes are documented, not failures (introduced in
    v3.3.7.4, unchanged in v4.1.1): `SAFE_ABORT reason=…
    zombie=1 reboot_required=1` means the payload refused to reap an unowned
@@ -693,9 +798,10 @@ Negative results — don't repeat without a new idea (details in
    `/system/bin/su`; report the export even when it fails. v3.3.5 and older
    (including `v3.3.5-o1-test`) embed only the legacy constant and **fail on
    OS4.0.5.0 / OS4.0.6.0**; v3.3.6 fixes the constants but has no shadow mode —
-   use v4.1.1 for the shadow path (the Traditional O1 flow is unchanged from
-   v3.3.7.4; v4.1.0 added the experimental Adaptive/custom-`.ko` options and
-   v4.1.1 changes only the companion). The legacy rootd path has one community
+   use v4.2.0 for the shadow path (the Traditional O1 flow is unchanged from
+   v3.3.7.4; v4.1.0 added the experimental Adaptive/custom-`.ko` options,
+   v4.1.2 fixed the custom-`.ko` picker, and v4.2.0 keeps that unchanged and
+   hides the wacom-chain toggle on O1). The legacy rootd path has one community
    report (`jinghu`, issue #2); the shadow path succeeded once on the current
    generation (`jinghu` / OS4.0.5.0, 2026-11-15) but has not been repeated and
    is untested on the legacy generation and on `dijun`/`violin` — never claim
@@ -744,6 +850,10 @@ binary content.
 - **O1 shadow shim**: `payload/shadow/o3ksu_shadow.c` + `payload/o3p.c`
   `o3_shadow_*()`; build with `payload/shadow/Makefile`; design and cfg
   contract in `docs/O1_KERNELSU_SHADOW.md`.
+- **Optional wacom chain**: `payload/o3w/o3w.c` (self-contained chain) and
+  `payload/o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}`; the App toggle,
+  `WacomWarning` and staging live in `Main` / `PayloadRunner`; design + M5
+  result in `docs/research/CVE-2026-99491.md`.
 - **Open ideas / history of experiments**: `docs/AGENT_HANDOFF.md`.
 
 ### v3 (current)
@@ -776,6 +886,9 @@ v4.1.0 upgrades it to companion v4 (self-hide + ksu-transaction filter) and adds
 the O1 Traditional/Adaptive module mode plus the O1 custom-`.ko` validator,
 keeping the exploit, reclaim and `SAFE_ABORT` stages unchanged. v4.1.1 keeps
 all of that and changes only the SELinux-hide companion (the access-seqno
-rewrite), so the exploit, reclaim, O1 and loader behaviour are unchanged. See
+rewrite), so the exploit, reclaim, O1 and loader behaviour are unchanged.
+v4.1.2 fixes the O1 custom-`.ko` picker (app-only change; payload/companion
+unchanged), and v4.2.0 adds the optional wacom chain as a second, default-off
+payload branch while the default chain keeps its v4.1.2 behaviour. See
 `docs/AGENT_HANDOFF.md` for the release rationale and the static compatibility
 summary.

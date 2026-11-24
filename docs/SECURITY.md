@@ -2,19 +2,22 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v4.1.1 (2026-11-18); it builds on v4.1.0 (2026-11-17), v4.0.1
+**Scope:** v4.2.0 (2026-11-25); it builds on v4.1.2 (2026-11-21, app-only O1
+custom-`.ko` picker fix), v4.1.1 (2026-11-18), v4.1.0 (2026-11-17), v4.0.1
 (status-only companion) and on v4.0.0.0, whose payload was byte-identical to
 v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
 
-v4.1.1 changes only the SELinux status companion: it now also rewrites the
-`/sys/fs/selinux/access` av_decision seqno from the post-KernelSU-injection
-policy value back to the clean-boot value for app uids (see the companion
-section). v4.1.0 added the companion v4 (`hide_self` + `filter_ksu`, loaded
-before KernelSU), the O1 Traditional/Adaptive module mode and the O1
-custom-`.ko` validator, and rebuilt the payload for the companion staging and
-the O1 fork-selection plumbing. The reclaim stage / `SAFE_ABORT` configuration,
-the embedded four-LKM set and the shadow shim are unchanged, so the
-supported-device matrix and the risk profile do not change.
+v4.2.0 keeps the default chain unchanged (same source, rebuilt) and adds a
+**second, optional, default-OFF experimental root chain**, the wacom chain
+(`payload/o3w/`, enabled by an App toggle that is hidden on O1 and
+`yingtian`-only; see "Optional wacom chain" below). v4.1.2 only fixed the
+app-side O1 custom-`.ko` picker, and v4.1.1 changed only the SELinux status
+companion (it now also rewrites the `/sys/fs/selinux/access` av_decision seqno
+from the post-KernelSU-injection policy value back to the clean-boot value for
+app uids). The reclaim stage / `SAFE_ABORT` configuration, the embedded
+four-LKM set and the shadow shim are unchanged, so the supported-device matrix
+and the default-chain risk profile do not change — but the optional wacom chain
+has its own risk profile, documented below.
 
 ## Read this first
 
@@ -25,7 +28,11 @@ understand/repair it.
 
 - Only run it on devices **you own** and are willing to wipe/reset.
 - Do not use it on shared, corporate or third-party devices.
-- The exploit is **not persistent**: a reboot removes everything it did.
+- The exploit is **not persistent**: a reboot removes everything it did. This
+  includes the optional wacom chain (v4.2.0), which is per-boot and default OFF.
+- The v4.2.0 **wacom chain** is a second, default-OFF experimental path with
+  its own kernel-write risk profile; read "Optional wacom chain" below before
+  enabling the App toggle.
 - Nothing here writes to partitions, changes `vbmeta`, or unlocks the
   bootloader. The device's verified boot state is not modified.
 
@@ -54,7 +61,7 @@ the kernel**, so treat it as code, not data:
   launch, so a module you once selected is executed again — clear the row
   (long press) after trying an untrusted build.
 - The test builds (v3.2.1-console, v3.3.5-o1-test, and the verify-only
-  `4.1.1-o1-test` variant) also ship a hidden root console (long press the
+  `4.2.0-o1-test` variant) also ship a hidden root console (long press the
   version row): after three non-skippable confirmations it runs arbitrary
   commands through the rootd socket. This adds no privilege (the stable build
   can start the payload anyway), but it puts root command execution one gesture
@@ -62,7 +69,7 @@ the kernel**, so treat it as code, not data:
   contains no console code at all.
 - v3.3.7.3 added a fourth bundled LKM, **SukiSU-Nova v3.0.0** (tag 4), for
   manager-based selection in the regular yingtian/lhasa flow; v3.3.7.4, v4.0.1,
-  v4.1.0 and v4.1.1 ship the same four-fork set. It is checked
+  v4.1.0, v4.1.1, v4.1.2 and v4.2.0 ship the same four-fork set. It is checked
   statically only: 259 undefined symbols all resolve in the three `6.18.21`
   kernel symbol tables (`missing=0`), vermagic flags match `6.18.32`, and it
   has **not** been loaded on hardware. The legacy SukiSU-Ultra LKM (UAPI 5) and
@@ -120,7 +127,7 @@ the kernel**, so treat it as code, not data:
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see `docs/TESTING_O1.md`.
 
-### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1)
+### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; unchanged in v4.1.2/v4.2.0)
 
 The APK embeds a second, optional module: `assets/o3selhide.ko` (companion v4,
 `payload/companion/o3selhide.c`, GPL-2.0, project code). The app stages it and
@@ -188,13 +195,14 @@ The payload modifies kernel memory only:
    legacy patch (which then needs the old dirty-write caveats below). On O1
    (v3.3.5+) the rootd-only fallback skips this step entirely (`O3P_NOKSU=1`):
    no LKM is loaded and root exists only through rootd. In the O1 shadow
-   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4, v4.1.0 and v4.1.1) the tiann LKM *is*
-   loaded, but two `CALL26`
+   mode (introduced in v3.3.7.2; unchanged in v3.3.7.4, v4.1.0, v4.1.1 and
+   v4.1.2, and on the v4.2.0 default chain) the tiann LKM *is* loaded, but two `CALL26`
    sites in its in-memory `.init.text` copy are rewritten (`mov w0,#0` with the
    relocation cleared) — deferred `sys_enter` registration and its own
    late-load `setenforce(true)` — and the shim supplies the shadow table — see
    "O1 KernelSU shadow table" below.
-4. The reclaim stage (introduced in v3.3.7.4; unchanged in v4.1.1) is a
+4. The reclaim stage (introduced in v3.3.7.4; unchanged through
+   v4.1.1/v4.1.2 and on the v4.2.0 default chain) is a
    multi-round engine with a pipe engine for whole-8-KiB coverage; the
    optimisation is frozen at this configuration
    (`docs/research/SUCCESS-RATE.md`). If it cannot prove it owns the timer
@@ -217,6 +225,9 @@ Nothing is written to disk except:
 - v4.0.1+ also stages the status companion as `/data/local/tmp/o3selhide.ko`
   (mode 0644, embedded as `assets/o3selhide.ko`; loaded with `finit_module`
   before KernelSU),
+- v4.2.0 with the wacom toggle on also creates `/data/local/tmp/o3w/`: the
+  staged `o3w` binary, `fixcred.ko`, `fsfix.ko`, `ksu_relink`, the `ksu.ko`
+  written from the selected KernelSU blob, and `o3w.log`,
 - `/data/local/tmp/o3p_rootd.log` (mode 0600) and the proof file
   `/data/local/tmp/o3p_proof.txt` (written through `sh` redirection, so mode
   0666 before umask), plus `/data/local/tmp/o3p_stage.txt` (mode 0644),
@@ -227,9 +238,10 @@ Nothing is written to disk except:
   `o3p_sd.log`, `o3p_post.sh` / `o3p_post.out`,
 - optional app logs under the app's external files dir.
 
-### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged in v4.1.1)
+### SAFE_ABORT: a held zombie, not a cleared failure (v3.3.7.4; unchanged through v4.1.1/v4.1.2 and on the v4.2.0 default chain)
 
-The SAFE_ABORT contract (v3.3.7.4, unchanged in v4.1.1) exists because
+The SAFE_ABORT contract (v3.3.7.4, unchanged through v4.1.1/v4.1.2 and on the
+v4.2.0 default chain) exists because
 reaping a task whose timer tree
 references a page the payload does not own is exactly the operation that can
 panic the kernel. On abort the payload does **not** `release_task()`; it keeps
@@ -267,6 +279,52 @@ independently repeated it and the legacy generation, reboot-retest and manager
 call it verified. Evidence:
 `evidence/o1-shadow-success-2026-11-15/`.
 
+## Optional wacom chain (v4.2.0, default OFF)
+
+v4.2.0 adds a second, **optional, experimental** root chain alongside the
+default CVE-2026-98260 chain: the self-developed **wacom chain**
+(`payload/o3w/o3w.c`), based on the public HID wacom use-after-free family /
+CVE-2026-99491 area — it is **not** a port of the public `exp.c`. It is off
+unless the operator enables the App's **"Experimental Wacom kernel chain"**
+toggle (a warning confirmation is required; the row is hidden on O1). The
+default chain, its covered devices and its risk profile are unchanged.
+
+- **Mechanics:** wacom HID UAF → controlled 8-byte kernel write →
+  `/proc/filesystems` arbitrary read (a fake `file_system_type` planted in the
+  uhid anchor) → the payload process's `cred`/`real_cred` set to `init_cred` →
+  root daemon → kallsyms-relinked KernelSU LKM load (`ksu_relink`). Two helper
+  modules run from kernel context: `fixcred.ko` repairs the `cred`/`real_cred`
+  pair after the write, and `fsfix.ko` restores the hijacked `file_systems`
+  global. The chain uses no zombie process and no POSIX timers, so the default
+  chain's zombie-reap `timerqueue_del`/`rb_erase` panic mode does not exist on
+  this path.
+- **Safety design:** before triggering, the chain sets `panic_on_oops=0` and
+  makes SELinux permissive; it verifies `/proc/filesystems` is normal again
+  (`nodev sysfs`) before continuing, so a failed attempt does not leave the
+  hijack in place. A reboot clears all kernel state. There is **no
+  SAFE_ABORT/zombie contract on this path** — a failed run is retried or the
+  device is rebooted, and a bad landing can still crash/lock up the kernel
+  (treat every run as a potential panic/boot-loop).
+- **Kernel risk:** the chain uses an 8-byte kernel write primitive and
+  temporarily corrupts a kernel global (`file_systems`) and the current task's
+  credential pointers. A wrong landing can corrupt unrelated kernel memory;
+  `panic_on_oops=0` only prevents an automatic panic on a recoverable Oops, it
+  is not a safety net against arbitrary corruption.
+- **Userspace artifact:** `/data/local/tmp/o3w/` as listed above, and the
+  `/data/local/tmp/o3p_*` files of the normal run. A reboot removes root and
+  the LKM; the staging directory can be deleted.
+- **Verification and scope:** hardware-tested on `yingtian` only (one
+  clean-boot App E2E on OS4.0.21 / kernel
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`: KSU live, Enforcing,
+  `boot_id` unchanged, `/proc/filesystems` normal, `COMPANION_MODULE_LIVE=1`).
+  O1 (`dijun`/`jinghu`/`violin`) and `lhasa` are **not adapted** and the App
+  hides the toggle on O1; do not claim support on any other device.
+- **Supply chain:** `o3w`, `fixcred.ko`, `fsfix.ko` and `ksu_relink` are
+  committed prebuilts built from this project's source (no third-party binary
+  content); the KernelSU LKM it relinks is the bundled upstream fork (GPL-3.0).
+  Loading these out-of-tree modules taints the kernel (`(O)`), like the default
+  chain.
+
 ## Known side effects
 
 ### Legacy policycap corruption (`O3P_SELDIRTY=1` only) → network loss
@@ -299,6 +357,10 @@ older build that cannot load the LKM. In shadow mode the LKM's late-load
 - Detection: `getenforce` (in the O1 rootd fallback there is no KernelSU
   manager; `getenforce` prints `Permissive` and nothing restores Enforcing
   until reboot; the shadow path restores Enforcing itself).
+
+The v4.2.0 wacom chain also makes SELinux permissive while it runs (it sets
+`panic_on_oops=0` and permissive before triggering) and restores Enforcing on
+success; a failed run leaves the device permissive until reboot.
 
 This is not a normal daily-driver posture. Reboot when done.
 

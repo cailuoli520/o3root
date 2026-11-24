@@ -8,11 +8,13 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-11-18)
+## Current publication state (2026-11-25)
 
-- `main` head: the v4.1.1 release commit (`git log -1`); tag `v4.1.1` → that
-  commit. Tags `v4.1.0` (previous stable; its APK stays in `release/`),
-  `v4.0.1` (previous stable; its APK stays in `release/`),
+- `main` head: the v4.2.0 release commit (`git log -1`); tag `v4.2.0` → that
+  commit. Tags `v4.1.2` (previous release; its APK stays in `release/`),
+  `v4.1.1` (previous release; its APK stays in `release/`),
+  `v4.1.0` (older stable; its APK stays in `release/`),
+  `v4.0.1` (older stable; its APK stays in `release/`),
   `v4.0.0.0` (packaging/identity release; APK stays in `release/`),
   `v3.3.7.4` (older stable; its APK was withdrawn from the tree),
   `v3.3.7.3` (withdrawn earlier), `v3.3.7.2` (withdrawn earlier), `v3.3.6`,
@@ -20,9 +22,36 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   `v3.2.1-console`, `v3.3.5-o1-test` and
   `v3.3.4-o1-test` (experimental O1) point at their own commits; earlier tags
   `v3.1.1` (`93618ac`) and `v3.1` (`db24088`) stay where they are.
-- Releases: **v4.1.1** (**Oxygen Root**) is marked **Latest** with
-  `o3root2-v4.1.1.apk` (14,456,469 B, sha256 `8abf0f26…f92a465b`) and
-  `SHA256SUMS.txt`. It is a **companion-only patch** on v4.1.0: no app
+- Releases: **v4.2.0** (**Oxygen Root**) is marked **Latest** with
+  `o3root2-v4.2.0.apk` (14,657,416 B, sha256 `8e696c3e…528b38`) and
+  `SHA256SUMS.txt`. Its headline is a **second, optional, default-OFF
+  experimental root chain** — the self-developed **wacom chain**
+  (`payload/o3w/`, based on the public HID wacom use-after-free family /
+  CVE-2026-99491 area; **not** a port of the public `exp.c`): wacom HID UAF →
+  controlled 8-byte kernel write → `/proc/filesystems` arbitrary read →
+  `task->cred`/`real_cred` = `init_cred` → root daemon → kallsyms-relinked
+  KernelSU LKM, with `fixcred.ko` (cred repair), `fsfix.ko` (`file_systems`
+  restore) and `ksu_relink` (ELF relink + `finit_module`). It uses no zombie
+  process and no POSIX timers, sets `panic_on_oops=0` + SELinux permissive
+  first, always restores `/proc/filesystems` before continuing (verified;
+  reboot clears everything), and is hardware-tested on **`yingtian` only**
+  (one clean-boot App E2E on OS4.0.21: KernelSU live, Enforcing, `boot_id`
+  unchanged, normal `/proc/filesystems`, `COMPANION_MODULE_LIVE=1`). O1 and
+  `lhasa` are **not adapted**; the App toggle (**"Experimental Wacom kernel
+  chain"**) is default OFF, warning-gated and hidden on O1. The default chain
+  is unchanged (same source, rebuilt: `libo3p.so` 2,135,876 B sha256
+  `59b396a8…`, `o3p.bin` 97,152 B sha256 `00cea326…`; companion 224,496 B
+  sha256 `4c6eb682…` and shim 19,288 B sha256 `1acab527…` unchanged;
+  reclaim/`SAFE_ABORT` frozen). Bundled wacom assets: `o3w` 31,976 B,
+  `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B.
+  **v4.1.2** (14,456,469 B, sha256 `5b6db51f…943a62b8`, versionCode 40102) is
+  the previous release: an app-only O1 custom-`.ko` picker fix (it removes the
+  stale `pickKo()` interception left by the v3.3.6 O1 shadow staging, so the
+  v4.1.0 `O1LkmValidator` validate / forced-try / automatic-fallback path is
+  reachable again, and Traditional mode follows the selected module's actual
+  manager package); payload, companion, shadow shim and payload-loader are
+  unchanged. **v4.1.1** (14,456,469 B, sha256 `8abf0f26…f92a465b`) is the
+  previous-but-one release: a **companion-only patch** on v4.1.0 — no app
   UI/behaviour changes and no payload-loader changes. The SELinux status
   companion (`assets/o3selhide.ko` 224,496 B, sha256 `4c6eb682…0be213`) now
   rewrites the seqno field of `/sys/fs/selinux/access` av_decision responses
@@ -47,8 +76,8 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   the "检测 SELinux Policy" card is gone (7 items before the fix). App E2E was
   not re-run because only the companion asset changed; the shipped asset was
   verified byte-identical inside the APK and loaded through the payload path.
-  **v4.1.0** (14,456,469 B, sha256 `b21f0fa9…f976f409`) is the previous stable
-  and adds three changes on top of v4.0.1: the O1
+  **v4.1.0** (14,456,469 B, sha256 `b21f0fa9…f976f409`) is an older stable and
+  adds three changes on top of v4.0.1: the O1
   **Traditional/Adaptive** module modes (Traditional default = tiann v3.3.1 +
   shadow syscall table; Adaptive experimental, picks tiann / KernelSU-Next /
   SukiSU-Ultra / SukiSU-Nova from the installed manager behind a warning plus
@@ -106,22 +135,24 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   do not re-upload it as Latest.
 - v3.3.5-o1-test is no longer the O1 testers' build: it embeds only the
   **legacy** O1 `selinux_state` constant and fails on OS4.0.5.0 / OS4.0.6.0.
-  O1 testers should run the **v4.1.1 stable APK**, which carries both O1
+  O1 testers should run the **v4.2.0 stable APK**, which carries both O1
   constants and the shadow mode for the two analysed kernels; the Traditional
-  shadow flow is unchanged from v3.3.7.3/v3.3.7.4/v4.0.1, and v4.1.0 added the
+  shadow flow is unchanged from v3.3.7.3/v3.3.7.4/v4.0.1, v4.1.0 added the
   experimental Adaptive module mode plus the `O1LkmValidator` custom-`.ko` path
-  (neither has an O1 hardware run) and the companion v4, with v4.1.1 changing
-  only the companion. The shadow staging build
+  (neither has an O1 hardware run) and the companion v4, v4.1.1 changed only
+  the companion, v4.1.2 fixed the app-side custom-`.ko` picker, and v4.2.0
+  keeps O1 unchanged (the optional wacom chain is hidden on O1). The shadow staging build
   `3.3.6-o1-shadow-test` (versionCode 27) existed only on the unreleased
   `o1-ksu-shadow` branch; its work was merged into v3.3.7.2, so it is not a
   separate publication.
 - The v3.1.1 APK moved out of the tree (it stays in git history at tag
   `v3.1.1`); v3.0 and v2.1 keep their APKs attached to their releases.
-- `scripts/verify.sh` covers the v4.1.1 tree (versionName `4.1.1`,
-  versionCode 40101, no console activity, payload/shim hashes and the new
-  companion hash, plus the release APK sha256 check); with `VERIFY_BETA=1` it
-  also builds and checks a test variant (`4.1.1-o1-test`, versionCode 40102,
-  not published).
+- `scripts/verify.sh` covers the v4.2.0 tree (versionName `4.2.0`,
+  versionCode 40200, no console activity, the release APK sha256 check, and the
+  payload/shim/companion hashes — the payload rebuild pin still reflects the
+  v4.1.x binary, so do not treat that one as a v4.2.0 assertion); with
+  `VERIFY_BETA=1` it also builds and checks a test variant (`4.2.0-o1-test`,
+  versionCode 40201, not published).
 - The four-LKM change is **not hardware-tested**: the SukiSU-Nova LKM (259
   undefined symbols) was checked only statically against the three 6.18.21
   kernel symbol tables (all symbols present, `missing=0`; vermagic flags match
@@ -138,7 +169,8 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
   v3.3.7.4 maintainer measurements above are for the O3 (`yingtian`) payload
   flow, not for O1; v4.0.0.0 and v4.0.1 added no O1 code, and v4.1.0's new
   Adaptive/custom-`.ko` options have no O1 run (default remains Traditional),
-  and v4.1.1 changes only the companion. The companion check-Eros results
+  v4.1.1 changes only the companion, v4.1.2 only the picker, and v4.2.0 keeps
+  O1 unchanged (wacom toggle hidden). The companion check-Eros results
   (8 → 6 in v4.1.0; 6 against the 6-item clean-boot baseline in v4.1.1) are
   single `yingtian` measurements, not O1 evidence. The other O1 hardware evidence is the legacy rootd-only
   community report (`TESTING_O1.md`).
@@ -170,7 +202,8 @@ publishing target.
 
 ## 2. Publish the release
 
-The built APKs are committed at `release/o3root2-v4.1.1.apk`,
+The built APKs are committed at `release/o3root2-v4.2.0.apk`,
+`release/o3root2-v4.1.2.apk`, `release/o3root2-v4.1.1.apk`,
 `release/o3root2-v4.1.0.apk`, `release/o3root2-v4.0.1.apk`,
 `release/o3root2-v4.0.0.0.apk`,
 `release/o3root2-v3.3.6.apk`, `release/o3root2-v3.3.5.apk`,
@@ -181,35 +214,36 @@ v3.3.7.3 stay in git history at tags `v3.3.7.4` / `v3.3.7.3`), each next to its
 own `SHA256SUMS.txt`. Tag and push first:
 
 ```bash
-git tag -a v4.1.1 -m "v4.1.1: SELinux-hide companion access-seqno fix"
-git push origin main v4.1.1
+git tag -a v4.2.0 -m "v4.2.0: optional experimental wacom HID UAF chain"
+git push origin main v4.2.0
 ```
 
-Earlier tags (`v4.1.0`, `v4.0.1`, `v4.0.0.0`, `v3.3.7.4`, `v3.3.7.3`, `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
+Earlier tags (`v4.1.2`, `v4.1.1`, `v4.1.0`, `v4.0.1`, `v4.0.0.0`, `v3.3.7.4`, `v3.3.7.3`, `v3.3.6`, `v3.3.5`, `v3.3`, `v3.2.1-console`,
 `v3.3.5-o1-test`, `v3.3.4-o1-test`) were pushed with their own releases and
 stay where they are. Create the new release in the web UI, or with `glab`
 (GitLab) / `gh` (a GitHub mirror, if one ever returns) — files are positional,
 and the channel flag marks it Latest/pre-release:
 
 ```bash
-glab release create v4.1.1 --name "Oxygen Root v4.1.1" --notes-file notes.md \
-  release/o3root2-v4.1.1.apk release/SHA256SUMS.txt
-# GitHub equivalent: gh release create v4.1.1 --title "Oxygen Root v4.1.1" \
+glab release create v4.2.0 --name "Oxygen Root v4.2.0" --notes-file notes.md \
+  release/o3root2-v4.2.0.apk release/SHA256SUMS.txt
+# GitHub equivalent: gh release create v4.2.0 --title "Oxygen Root v4.2.0" \
 #   --notes-file notes.md --verify-tag --latest \
-#   release/o3root2-v4.1.1.apk release/SHA256SUMS.txt
+#   release/o3root2-v4.2.0.apk release/SHA256SUMS.txt
 ```
 
 The historical `v3.3.5-o1-test` pre-release and its files under `release/test/`
 stay as they are; do not re-upload it as Latest, and do not publish the
-verify-only `4.1.1-o1-test` test build.
+verify-only `4.2.0-o1-test` test build.
 
 The test APKs have versionCode 18 (console) and 26 (O1 test), the merged
 shadow staging build had 27, the withdrawn v3.3.7.2 was 31, v3.3.7.3 was 32 and
 the withdrawn v3.3.7.4 was 33 — all are **below** v4.0.0.0 (40000) and v4.0.1
 (40001), so they do not install over those as a normal upgrade
 (`adb install -r` fails with `INSTALL_FAILED_VERSION_DOWNGRADE`). The published
-stable v4.1.1 is 40101; the verify-only `4.1.1-o1-test` variant (code 40102)
-does install over it, but uninstall it before returning to the release build. Uninstall the stable
+stable v4.2.0 is 40200 (v4.1.2 is 40102 and v4.1.1 is 40101); the verify-only
+`4.2.0-o1-test` variant (code 40201) does install over it, but uninstall it
+before returning to the release build. Uninstall the stable
 build first for the older variants, or wait for the next test variant built by
 `VERIFY_BETA=1` (not published). Keeping the committed copies makes
 `scripts/verify.sh` reproducible; if you prefer Releases-only, delete the
@@ -219,9 +253,10 @@ build first for the older variants, or wait for the next test variant built by
 ## 3. Repository settings
 
 - Description: `Shizuku-driven CVE-2026-98260 root + KernelSU loader for Xiaomi
-  yingtian / lhasa (kernel 6.18.21)`
+  yingtian / lhasa (kernel 6.18.21); optional experimental HID wacom UAF chain
+  (CVE-2026-99491 area) on yingtian since v4.2.0`
 - Topics: `android`, `security-research`, `kernel`, `kernelsu`, `shizuku`,
-  `cve-2026-98260`, `xiaomi`
+  `cve-2026-98260`, `cve-2026-99491`, `xiaomi`
 - Enable Issues; keep CI on (GitLab CI / Forgejo Actions should run
   `scripts/verify.sh` like the old workflow did).
 - Don't mark it as a template repository unless you want forks to carry history.
@@ -234,7 +269,11 @@ build first for the older variants, or wait for the next test variant built by
   link the corresponding sources. Keep these files accurate. The O1 shadow shim
   (`payload/shadow/o3ksu_shadow.c`) and the status companion
   (`payload/companion/o3selhide.c`) are original GPL-2.0 code with no
-  third-party binary content.
+  third-party binary content. The optional wacom chain (v4.2.0) is also
+  original project code: `payload/o3w/o3w.c` and the committed prebuilts
+  `o3w`, `fixcred.ko`, `fsfix.ko`, `ksu_relink`; at runtime it relinks and
+  loads the bundled upstream KernelSU LKM, so the GPL-3.0 terms apply to that
+  redistributed binary.
 - Shizuku client libraries (Apache-2.0) are compiled into the APK; the jars are
   not vendored.
 
@@ -251,8 +290,23 @@ Use it only on devices you own. The CVE is public; the README and
    历史 GitHub 链接仅作存档，不要当作发布目标。镜像说明见 `docs/MIRRORS.md`。
 2. 在目标平台建**空**仓库 `o3root`（不要初始化 README）：
    `git remote add origin <url>` → `git push -u origin main`。
-3. `git tag v4.1.1 && git push origin v4.1.1`；在 Releases 上传
-   `release/o3root2-v4.1.1.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
+3. `git tag v4.2.0 && git push origin v4.2.0`；在 Releases 上传
+   `release/o3root2-v4.2.0.apk` + `release/SHA256SUMS.txt`（勾选 Latest）。
+   v4.2.0（**Oxygen Root**，14,657,416 B、sha256 `8e696c3e…`、code 40200）
+   的亮点是**第二条可选、默认关闭的实验性 root 链**——自研 wacom HID UAF 链
+   （`payload/o3w/`，基于公开 HID wacom UAF 家族 / CVE-2026-99491 方向，
+   **不是**移植公开 `exp.c`）：wacom HID UAF → 8 字节内核写 → 通过
+   `/proc/filesystems` 任意读 → 当前任务 `cred`/`real_cred` 改为 `init_cred`
+   → root daemon → kallsyms 重链 KernelSU LKM，配套 `fixcred.ko`（修复
+   cred）、`fsfix.ko`（恢复被劫持的 `file_systems`）与 `ksu_relink`。
+   该链不依赖僵尸进程/POSIX 定时器，先置 `panic_on_oops=0` 与 SELinux
+   permissive，继续前总会恢复 `/proc/filesystems`（已验证，重启清空一切）。
+   仅 **`yingtian`** 真机验证（一次干净启动 App E2E：KSU live、Enforcing、
+   `boot_id` 不变、`/proc/filesystems` 正常）；O1 与 `lhasa` **未适配**，
+   App 开关默认关闭、需警告确认、在 O1 上隐藏。默认链不变（同源码重编：
+   `libo3p.so` 2,135,876 B、`o3p.bin` 97,152 B；companion 与 shim 不变；
+   reclaim / `SAFE_ABORT` 冻结）。上一版 v4.1.2（14,456,469 B、sha256
+   `5b6db51f…`、code 40102）是仅 App 的 O1 自定义 `.ko` 选择器修复；上一版
    v4.1.1（**Oxygen Root**，14,456,469 B、sha256 `8abf0f26…`、code 40101）
    是 v4.1.0 之上的**仅 companion 补丁**：不改 App UI/行为，也不改 payload
    加载器。SELinux 隐藏 companion（`assets/o3selhide.ko` 224,496 B、
@@ -283,12 +337,13 @@ Use it only on devices you own. The CVE is public; the README and
    传统模式与 v4.0.1 相同（影子模式配 tiann，rootd 仍是回退）；自适应/自定义
    `.ko` 尚无 O1 真机运行；companion 的 check-Eros 结果只是 `yingtian` 单机
    测量。历史预发布 `v3.3.5-o1-test` 保持原样：它只带旧版 O1 `selinux_state`
-   常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。不要发布 `4.1.1-o1-test` 验证构建。
+   常量，在 OS4.0.5.0 / 4.0.6.0 上会失败。不要发布 `4.2.0-o1-test` 验证构建。
 4. versionCode：测试版 18 / 26（已合并的 shadow 暂存版为 27）、已撤下的
    v3.3.7.2 为 31、v3.3.7.3 为 32、已撤下的 v3.3.7.4 为 33，均低于
    v4.0.0.0 的 40000 与 v4.0.1 的 40001，不能直接 `adb install -r` 覆盖
-   升级；当前正式版 v4.1.1 为 40101，验证用 `4.1.1-o1-test`（code 40102）
-   可升级安装，但回到正式版前需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
+   升级；当前正式版 v4.2.0 为 40200（上一版 v4.1.2 为 40102、v4.1.1 为
+   40101），验证用 `4.2.0-o1-test`（code 40201）可升级安装，但回到正式版前
+   需先卸载。它由 `VERIFY_BETA=1` 构建、未发布。
 5. 许可证：本项目 MIT；内置 LKM/管理器为 GPL-3.0（`NOTICE.md` 已列上游源码
    链接）；影子表 shim 与 status companion 为原创 GPL-2.0；Shizuku 库
    Apache-2.0。不要删除这些声明。

@@ -23,8 +23,8 @@ cd "$(dirname "$0")"
 : "${KEY_PASS:?set KEY_PASS}"
 PY=${PY:-python3}
 BETA=${BETA:-0}
-BETA_VERSION=${BETA_VERSION:-4.1.2-o1-test}
-BETA_CODE=${BETA_CODE:-40103}
+BETA_VERSION=${BETA_VERSION:-4.2.0-o1-test}
+BETA_CODE=${BETA_CODE:-40201}
 SHADOW=${SHADOW:-1}
 SHADOW_KO=${SHADOW_KO:-$PWD/../payload/shadow/o3ksu_shadow.ko}
 if [ "$SHADOW" = "1" ]; then
@@ -92,8 +92,8 @@ import os, sys
 src = open('AndroidManifest.xml', encoding='utf-8').read()
 code = os.environ.get('BETA_CODE', '18')
 name = os.environ.get('BETA_VERSION', '3.2.1-console')
-out = src.replace('android:versionCode="40102"', 'android:versionCode="%s"' % code)
-out = out.replace('android:versionName="4.1.2"', 'android:versionName="%s"' % name)
+out = src.replace('android:versionCode="40200"', 'android:versionCode="%s"' % code)
+out = out.replace('android:versionName="4.2.0"', 'android:versionName="%s"' % name)
 act = ('        <activity\n'
        '            android:name=".ConsoleActivity"\n'
        '            android:exported="false"\n'
@@ -102,7 +102,7 @@ out = out.replace('</application>', act + '</application>')
 open(sys.argv[1], 'w', encoding='utf-8').write(out)
 PY
 else
-  echo "variant: stable (no console, 4.1.2)"
+  echo "variant: stable (no console, 4.2.0)"
   KEEP=()
   for f in "${SRCS[@]}"; do
     case "$f" in
