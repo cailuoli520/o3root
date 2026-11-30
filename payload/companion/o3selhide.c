@@ -11,6 +11,8 @@
 #include <linux/ptrace.h>
 #include <linux/string.h>
 #include <linux/stdarg.h>
+#include <linux/proc_fs.h>
+#include <linux/seq_file.h>
 
 #define O3SH_DBG 0
 #if O3SH_DBG
@@ -51,6 +53,13 @@ MODULE_PARM_DESC(hide_self, "remove this module from /proc/modules and /sys/modu
 static int filter_ksu = 1;
 module_param(filter_ksu, int, 0644);
 MODULE_PARM_DESC(filter_ksu, "reject app-uid selinuxfs context/access writes that mention ksu");
+static int norm_setprocattr = 1;
+module_param(norm_setprocattr, int, 0644);
+MODULE_PARM_DESC(norm_setprocattr,
+                 "rewrite app-uid /proc/*/attr writes that mention ksu to an invalid type");
+static int debug_proc;
+module_param(debug_proc, int, 0644);
+MODULE_PARM_DESC(debug_proc, "expose read-only counters at /proc/o3sh (test only)");
 module_param(fake_all, int, 0644);
 MODULE_PARM_DESC(fake_all, "apply the fake status page for every uid (test only)");
 module_param(min_uid, int, 0644);
@@ -127,6 +136,77 @@ static bool buf_has_ksu(const char *b, size_t n)
     return false;
 }
 
+static unsigned long sp_seen, sp_hits, tx_filtered;
+static int sp_reg_ret = -999;
+module_param(sp_seen, ulong, 0444);
+module_param(sp_hits, ulong, 0444);
+module_param(tx_filtered, ulong, 0444);
+module_param(sp_reg_ret, int, 0444);
+
+/*
+ * security_setprocattr() is the shared entry for /proc/<pid>/attr writes and
+ * runs before the LSM hooks, including KernelSU's setprocattr wrapper.  If an
+ * app writes a KSU-specific context, rewrite the "ksu" type token in place to
+ * an invalid type.  SELinux then answers EINVAL like it does for any unknown
+ * type, instead of the EACCES that proves a ksu type exists.  The original
+ * buffer is a kernel allocation from proc_pid_attr_write(), so in-place
+ * mutation is safe; the length stays untouched.
+ */
+static int sp_pre(struct kprobe *p, struct pt_regs *regs)
+{
+    unsigned int uid = current_uid().val;
+    /* security_setprocattr(lsmid, name, value, size): x2=value, x3=size */
+    char *v = (char *)regs->regs[2];
+    size_t n = (size_t)regs->regs[3];
+    size_t i;
+    int hits = 0;
+
+    sp_seen++;
+    if (!v || n < 3 || n > 4096)
+        return 0;
+    if (!fake_all && (int)uid < min_uid)
+        return 0;
+    for (i = 0; i + 3 <= n; i++) {
+        if ((v[i] | 0x20) == 'k' && (v[i + 1] | 0x20) == 's' &&
+            (v[i + 2] | 0x20) == 'u') {
+            v[i] = 'z';
+            v[i + 1] = 'z';
+            v[i + 2] = 'z';
+            hits++;
+        }
+    }
+    if (hits) {
+        sp_hits += (unsigned long)hits;
+        dbg("o3selhide: setprocattr normalized uid=%u hits=%d", uid, hits);
+    }
+    return 0;
+}
+
+static struct kprobe sp_kp = {
+    .symbol_name = "security_setprocattr",
+    .pre_handler = sp_pre,
+};
+
+static int o3sh_show(struct seq_file *m, void *v)
+{
+    seq_printf(m,
+               "o3selhide sp_seen=%lu sp_hits=%lu sp_reg=%d tx_filtered=%lu swaps=%d fake=%d\n",
+               sp_seen, sp_hits, sp_reg_ret, tx_filtered, swaps, fake_ready);
+    return 0;
+}
+
+static int o3sh_open(struct inode *inode, struct file *file)
+{
+    return single_open(file, o3sh_show, NULL);
+}
+
+static const struct proc_ops o3sh_pops = {
+    .proc_open = o3sh_open,
+    .proc_read = seq_read,
+    .proc_lseek = seq_lseek,
+    .proc_release = single_release,
+};
+
 /* The selinuxfs "access" transaction returns an ASCII av_decision:
  * "%x %x %x %x %u %x" = allowed, 0xffffffff, auditallow, auditdeny, seqno, flags.
  * Upstream KernelSU computes it against the pre-injection backup policy so the
@@ -198,6 +278,7 @@ static ssize_t o3_wr_dispatch(struct file *file, char *buf, size_t size)
     if (!fake_all && (int)uid < min_uid)
         goto pass;
     if (buf_has_ksu(buf, size)) {
+        tx_filtered++;
         pr_info("o3selhide: filtered ksu transaction uid=%u size=%zu\n", uid, size);
         return -EINVAL;
     }
@@ -237,6 +318,8 @@ static int wr_pre(struct kprobe *p, struct pt_regs *regs)
 }
 
 static struct kprobe wr_kp = { .pre_handler = wr_pre };
+
+
 
 static unsigned long resolve_sym(const char *name)
 {
@@ -302,6 +385,14 @@ static int __init o3selhide_init(void)
         pr_info("o3selhide: tx filter ret=%d ctx=%px acc=%px\n", ret,
                 (void *)orig_ctx, (void *)orig_acc);
     }
+    if (norm_setprocattr) {
+        ret = register_kprobe(&sp_kp);
+        sp_reg_ret = ret;
+        pr_info("o3selhide: setprocattr normalizer ret=%d addr=%px\n", ret,
+                (void *)sp_kp.addr);
+    }
+    if (debug_proc)
+        proc_create("o3sh", 0444, NULL, &o3sh_pops);
     if (hide_self) {
         kobject_del(&THIS_MODULE->mkobj.kobj);
         list_del_init(&THIS_MODULE->list);
@@ -315,6 +406,10 @@ static void __exit o3selhide_exit(void)
     unregister_kretprobe(&krp);
     if (filter_ksu && wr_kp.addr)
         unregister_kprobe(&wr_kp);
+    if (norm_setprocattr && sp_kp.addr)
+        unregister_kprobe(&sp_kp);
+    if (debug_proc)
+        remove_proc_entry("o3sh", NULL);
     if (fake_status)
         __free_page(fake_status);
     pr_info("o3selhide: exit\n");

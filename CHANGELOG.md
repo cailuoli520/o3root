@@ -2,6 +2,13 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## v4.2.1 — 2026-11-30
+
+- **companion LKM（v9）**：在 `security_setprocattr` 处把 app 进程写入的 KSU SELinux 类型（`u:r:ksu:s0` / `u:object_r:ksu_file:s0`）归一化为无效类型。检测器不再把 KSU 识别为“已知 SELinux 上下文”：`attr/current` 返回 EINVAL，`DirtySepolicy` 回到 OK。
+- **已知限制**：KSU selinuxfs 查询的 timing 侧信道仍在（Duck 仍报 `KSU context timing anomaly`）；不伪造 LSPosed/HMA 等第三方痕迹。
+- **其余与 v4.2.0 相同**：默认 CVE-2026-98260 链、wacom 链、O1 逻辑与 UI 均未改；payload `libo3p.so` 未变（2,137,860 B，sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`），companion 237,752 B sha256 `d6ea2d7202cbc2e3d6c45e3cbab4c97c388158f0d2f68b022bd05832ac8f923b`。
+- **APK**：`o3root2-v4.2.1.apk`，14,665,608 B，sha256 `3ddfe6e10778d0b3f4637f5c9df37b0d7605bc8c5d64aeb3c8c5a6eca150b4fa`；versionCode 40210；包名 `o3.st.root1` 不变，可直接覆盖安装。
+
 ## v4.2.0 — 2026-11-25
 
 - **新的可选自研内核链（wacom UAF，实验性）**：在原有 CVE-2026-98260 僵尸链之外，新增一条完全独立的提权路径——利用 HID wacom 驱动的 use-after-free（与 CVE-2026-99491 同类缺陷）拿到 8 字节内核写，再借 `/proc/filesystems` 实现内核任意读，最后把本进程的 `cred`/`real_cred` 指向 `init_cred` 取得 root；随后用 `ksu_relink`（kallsyms 重链接）加载内置 KernelSU LKM。全程不创建僵尸进程、不使用 POSIX timer，没有“僵尸被 init 收尸 → rb_next panic”的失效模式。
