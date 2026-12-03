@@ -1,13 +1,13 @@
-# Companion 兼容性与回退（v4.3.1 内部版）
+# Companion 兼容性与回退（v4.3.2 内部版）
 
 > 本文只描述 `payload/companion/o3selhide.c` 的主线 companion 与 App 门控。
 >
-> **状态：v4.3.1 内部构建，未公开发布、未打 tag、未更新 `release/SHA256SUMS.txt`。**
+> **状态：v4.3.2 内部构建，未公开发布、未打 tag、未更新 `release/SHA256SUMS.txt`。**
 > 公开发布基线仍是 v4.2.1（companion v9）。
 
 ## 1. 设计边界
 
-v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute”这一组**只在已验证内核上生效**的改写放到加载期门控后面：
+v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute”这一组**只在已验证内核上生效**的改写放到加载期门控后面；v4.3.2 在此基础上把 `system_server/self` 的 target 替换改为单 bit `execmem` 清零：
 
 - 默认 `enable_lsp=0`：保留 v9 的 SELinux status 页伪造、access seqno 回写、KSU context 过滤与模块自隐藏；不注册 LSPosed/access 两个入口 kprobe，不解析 apk_data 查询。
 - App 只在“设备代号 + 精确内核 release”同时匹配时传 `enable_lsp=1`。
@@ -17,7 +17,7 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 
 | 设备 / 内核 | App 门控 | 依据与证据 |
 |---|---|---|
-| `yingtian`，kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | **ON**，`enable_lsp=1` | 该内核上 v29/v30 已用同一套 LSPosed/execute 逻辑做过真机 Duck/Maple 回归；v4.3.1 已在同机型完成修复后的 cold-boot/wacom/LSPosed 回归（2026-12-04），详见第 5 节。 |
+| `yingtian`，kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | **ON**，`enable_lsp=1` | 该内核上 v29/v30 已用同一套 LSPosed/execute 逻辑做过真机 Duck/Maple 回归；v4.3.1 已在同机型完成 cold-boot/wacom/LSPosed 回归（2026-12-04）。v4.3.2 的单 bit 修正目前只有主机单测与 verify，尚待真机复测，详见第 5、7 节。 |
 | `lhasa`，同一 kernel release | **ON**，`enable_lsp=1` | 与 yingtian 同一内核 build（文档记录 sha256 相同），但没有独立的 lhasa 真机运行；属于“同内核静态匹配”，不是“lhasa 已验证”。App 日志会显示“同内核；未单独真机验证”。 |
 | 其他 O3 内核 / 未知 fingerprint | **OFF**，`enable_lsp=0` | 只保留 v9 行为；避免在未标定的 selinuxfs 响应格式上改写。 |
 | O1（`dijun`/`jinghu`/`violin`） | **OFF** | O1 的 selinuxfs/策略路径与 O3 不同；companion 只保留 v9 状态页逻辑，不启用 LSPosed/execute 改写。 |
@@ -34,14 +34,16 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 3. `enable_lsp=0`：`lsp_state=0`（disabled），不注册 LSPosed 入口探针。
 4. `enable_lsp=1` 但 tx filter 不可用：`lsp_state=-1`（unavailable），不注册探针，保留 v9 路径。
 5. `enable_lsp=1` 且 tx filter 可用：先注册 access kprobe；成功后再注册 context kprobe。第二个失败会 `unregister_kprobe` 第一个、`lsp_state=-1`、返回错误；模块整体仍加载成功。
-6. 只有 `lsp_state=1` 时，sp_pre 的 LSPosed 分支、`ctxlsp_pre/acc_pre` 与 `o3_wr_dispatch` 的 apk_data execute 清位才会执行。
+6. 只有 `lsp_state=1` 时，sp_pre 的 LSPosed 分支、`ctxlsp_pre/acc_pre`、`o3_wr_dispatch` 的 apk_data execute 清位与 `system_server/self` process execmem 清位才会执行。
 
 ## 4. 响应格式与安全回退
 
 - 所有改写都先校验字段数、长度和字段内容；不满足就原样返回，不猜测、不补齐。
 - apk_data 只在“第一字段精确等于 `u:r:system_server:s0`、第二字段为 apk_data、class 为 file、allowed 首字段含 `0x4000`”时清 execute 位。
-- 清位后若首位十六进制 token 变短（例如只剩 0），保留原始响应，避免把六字段响应写坏。
-- 不改变 read/getattr/open 等非 execute 位；v30 主机单测覆盖“只清 0x4000 / 不写前导零 / 掩码不变保留”。
+- `system_server/self` process 只在第一、第二字段都精确等于 `u:r:system_server:s0` 且 class 为 process 时，清 `PROCESS__EXECMEM`（0x02000000）；不换 target，fork/getsched/setsched/getcap/setcap/getattr/setrlimit 等 self 位保留。
+- apk_data 清位后若首位十六进制 token 变短（例如只剩 0），保留原始响应，避免把六字段响应写坏。
+- `system_server/self` 用同宽回写（`%0*lx`，允许前导零），确保六字段响应长度和后续字段位置不变；主机单测覆盖 8 位掩码与未置位不变。
+- 不改变 read/getattr/open 等非目标位；v30 主机单测覆盖“只清 0x4000 / 不写前导零 / 掩码不变保留”，v4.3.2 新增 `v432_unit_test.c` 覆盖 execmem 单 bit 与同宽回写。
 - `enable_lsp` 是加载期只读参数（`0444`）；不会在运行时被 App 改写。
 
 ## 5. 验证与剩余风险
@@ -49,10 +51,11 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 已验证（截至内部版构建）：
 
 - `scripts/verify.sh` 的 companion sha256、APK 版本与 assets 检查应通过。
-- 主机单测：`work/ktool/v30_unit_test.c`（只清 execute、无前导零、掩码不变）与 `v31_field_test.c`（字段边界/NUL）通过。
+- 主机单测：`work/ktool/v30_unit_test.c`（只清 execute、无前导零、掩码不变）、`v31_field_test.c`（字段边界/NUL）与 `v432_unit_test.c`（execmem 单 bit、同宽回写、apk_data 不回归、请求识别）通过。
 - 预主线 v29/v30 在 yingtian 真机：Duck SELinux CLEAR、apk_data execute DENIED/DENIED、Maple 未再出现 SELinux 策略兼容异常。
 - v4.3.0 真机复测暴露了 wacom 链的参数漏洞：`o3w` 调 `ksu_relink` 时未传第三个 module-args 参数，companion 以默认 `enable_lsp=0` 启动，Duck 表现等同 v9。v4.3.1 已修复（见第 6 节）。
 - v4.3.1 真机回归（2026-12-04，yingtian）：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`apk_data execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑。详见 `work/ktool/LSPOSED-HIDE-V43-RESULT.md`。
+- v4.3.2 尚无真机复测：当前只有主机单测与 `scripts/verify.sh` 通过，尚不能宣称春秋 `dsp_bypass system_server/self scrubbed verdict` 已消除。
 - 未单独构造 `read/getattr/open` 的“允许”正对照；只由主机单测覆盖“只清 0x4000、保留其余 allowed 位”，设备侧由 Duck 的 execute 边 DENIED 间接确认。
 - `enable_lsp=0` 路径的加载检查仍未单独执行；本次只验证了 `enable_lsp=1` 的 wacom 路径。
 
@@ -67,4 +70,14 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 
 v4.3.0 的 wacom 链在 `payload/o3w/o3w.c:1312-1320` 调 `ksu_relink` 时只传了输入 KO 和输出路径；`ksu_relink.c:116` 的 `par=argv[3]` 为空，`finit_module` 用空 module args 加载 companion，`enable_lsp` 落回默认 0。App 计算的 `enable_lsp=1` 只被默认链 `o3p.c` 的 `companion_load()` 读取，wacom 路径绕过了它。
 
-v4.3.1 的 `o3w` 从 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）读取参数，作为 `ksu_relink` 的第三个参数传入，并写 `COMPANION_PARAM=` 日志。重建后的 `o3w` 为 34,056 B，sha256 `feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`；companion 与 v4.3.0 相同（255,816 B，`ea0e2aa8…`）。该修复已在 2026-12-04 的 yingtian 真机回归中确认：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`。
+v4.3.1 的 `o3w` 从 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）读取参数，作为 `ksu_relink` 的第三个参数传入，并写 `COMPANION_PARAM=` 日志。重建后的 `o3w` 为 34,056 B，sha256 `feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`；v4.3.1 companion 为 255,816 B / `ea0e2aa8…`，v4.3.2 为 256,344 B / `a3989ffc…`。该修复已在 2026-12-04 的 yingtian 真机回归中确认：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`。
+
+## 7. v4.3.2 system_server/self 单 bit 修正
+
+v4.3.1 的 `maybe_rewrite_access()` 在 `u:r:system_server:s0 -> u:r:system_server:s0`、class 2 的查询里把 target 换成 `u:r:untrusted_app:s0`。内核按跨进程重新计算 allowed，导致 self 的 fork/getsched/setsched/getcap/setcap/getattr/setrlimit 等合法位一起被清零；春秋 Native check-Eros 因此报 `检测到可疑 SELinux 上下文/规则关键词：dsp_bypass system_server/self scrubbed verdict`。
+
+v4.3.2 保留原 target，在 `o3_wr_dispatch()` 的返回路径识别 `request_is_ss_self_process()`，只清 `PROCESS__EXECMEM`（DDK `security/selinux/av_permissions.h:43`，`0x02000000U`）。`clear_first_hex_bit_keep_width()` 用 `%0*lx` 补回原宽度，避免响应长度变化。该改动不改变 apk_data 的 `FILE__EXECUTE`（0x4000）路径，也不改变 `enable_lsp=0` 的 v9 回退路径。
+
+产物：KO 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；内部 APK 14,669,702 B，sha256 `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 40302。
+
+证据边界：目前只有主机单测 `work/ktool/v432_unit_test.c` 与 `scripts/verify.sh` 通过；尚未在真机复测春秋、Duck、Maple，不能宣称 `dsp_bypass` 告警已消除。

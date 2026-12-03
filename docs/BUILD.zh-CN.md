@@ -118,15 +118,15 @@ skip-KSU rootd 路径。垫片是 GPL-2.0 原创代码，配置结构 magic `0x4
 
 v4.0.1 起发布 APK 还带一个 GPL-2.0 的 status companion；v4.1.0 的 v4 版本增加
 `hide_self` 与 `filter_ksu`，v4.1.1 再增加对 `/sys/fs/selinux/access` 响应中
-`seqno` 的改写（app uid ≥ 10000 时改回干净启动值 1）。主线内部 v4.3.1 参考产物是
-`payload/companion/o3selhide.ko`（255,816 B，`sha256 ea0e2aa8…`），带 `enable_lsp`
-加载期门控（默认 0）；公开 v4.2.1 仍带 v9（237,752 B / `d6ea2d72…`），v4.1.1 为
-224,496 B / `4c6eb682…`。可以用同一个 DDK 内核树重建：
+`seqno` 的改写（app uid ≥ 10000 时改回干净启动值 1）。主线内部 v4.3.2 参考产物是
+`payload/companion/o3selhide.ko`（256,344 B，`sha256 a3989ffc…`），带 `enable_lsp`
+加载期门控（默认 0）与 system_server/self 单 bit execmem 修正；公开 v4.2.1 仍带 v9
+（237,752 B / `d6ea2d72…`），v4.1.1 为 224,496 B / `4c6eb682…`。可以用同一个 DDK 内核树重建：
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
      ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang
-# -> payload/companion/o3selhide.ko（v4.3.1 内部版 255,816 B，sha256 ea0e2aa8…）
+# -> payload/companion/o3selhide.ko（v4.3.2 内部版 256,344 B，sha256 a3989ffc…）
 # 注意：直接在本目录跑 make 即可；本 Makefile 只有 all 目标，显式 `make modules` 会报无规则。
 ```
 

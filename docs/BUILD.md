@@ -114,9 +114,10 @@ contract: `docs/O1_KERNELSU_SHADOW.md` and `payload/shadow/README.md`.
 The status companion is built the same way from `payload/companion/`
 (`make KDIR=… ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang` + `llvm-strip
 --strip-debug`; the DDK tree rejects the `modules` target, so use the default
-target). On the internal v4.3.1 mainline it is 255,816 B, sha256
-`ea0e2aa8f3d5027cf2f1e0ff5818d83771e39f95dd8cde431c2663a9d51926a4`, with the
-compat gate described in `docs/COMPANION-COMPATIBILITY.md`. The public v4.2.1
+target). On the internal v4.3.2 mainline it is 256,344 B, sha256
+`a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, with the
+compat gate described in `docs/COMPANION-COMPATIBILITY.md`. v4.3.2 adds the
+system_server/self single-bit `PROCESS__EXECMEM` clear (same-width hex). The public v4.2.1
 still ships companion v9 (237,752 B, `d6ea2d72…`); v4.1.1 shipped 224,496 B
 (`4c6eb682…`) and v4.1.0 built 222,256 B (`e0413879…`).
 `app/build.sh` always stages the committed `.ko` as `assets/o3selhide.ko`

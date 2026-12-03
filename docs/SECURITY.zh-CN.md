@@ -137,7 +137,7 @@ root 并加载 KernelSU。
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。
    v3.3.5 / v3.3.6 没有影子模式，在 O1 上始终跳过 LKM。
 4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，主线内部
-   v4.3.0 为 255,816 B，公开 v4.2.1 仍为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
+   v4.3.2 为 256,344 B，公开 v4.2.1 仍为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
    `/data/local/tmp/o3selhide.ko`，载荷在取得 root 之后、加载 KernelSU **之前**
    用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000 enable_lsp=0`）。
    它不参与提权，只做 status 层隐藏、SELinux 写入过滤与 `access` 响应 `seqno`
@@ -162,7 +162,7 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
-- status companion：`/data/local/tmp/o3selhide.ko`（主线内部 v4.3.0 255,816 B；App 从
+- status companion：`/data/local/tmp/o3selhide.ko`（主线内部 v4.3.2 256,344 B；App 从
   APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - wacom 链（仅在开关打开时）：`/data/local/tmp/o3w/o3w`（0755）、`fixcred.ko`、
   `fsfix.ko`、`ksu_relink`（App 从 APK `assets` 推出）、`ksu.ko`（从载荷内置
@@ -176,7 +176,7 @@ root 并加载 KernelSU。
 
 ## 已知副作用
 
-### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno；v4.3.0 内部版增加门控）
+### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno；v4.3.0 内部版增加门控；v4.3.2 修正 self execmem）
 
 v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发布 APK；v4.1.0
 的 v4 版本增加两个能力：
@@ -197,10 +197,11 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
 - **`enable_lsp` 加载期门控（v4.3.0 内部版）**：默认 0；只有 App 在 fingerprint
   含 `/yingtian/` 或 `/lhasa/` 且内核精确等于
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 时传 1。门控打开后
-  才增加 LSPosed 入口改写与 apk_data `FILE__EXECUTE`（0x4000）清零；两个入口
-  kprobe 整体注册，任一失败或 tx filter 不可用都会回滚到 v9 行为（`lsp_state=-1`），
-  不留半套改写。lhasa 只有同内核静态证据、无独立真机运行。详见
-  `docs/COMPANION-COMPATIBILITY.md`。
+  才增加 LSPosed 入口改写、apk_data `FILE__EXECUTE`（0x4000）清零，以及
+  `system_server/self` process 的 `PROCESS__EXECMEM`（0x02000000）单 bit 清零
+  （保留 fork/getsched 等 self 位）；两个入口 kprobe 整体注册，任一失败或 tx filter
+  不可用都会回滚到 v9 行为（`lsp_state=-1`），不留半套改写。lhasa 只有同内核静态
+  证据、无独立真机运行。详见 `docs/COMPANION-COMPATIBILITY.md`。
 
 **边界（不要夸大）：**
 

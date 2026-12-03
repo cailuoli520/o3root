@@ -2,6 +2,13 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## v4.3.2 — 2026-12-04（内部版，未公开发布）
+
+- **system_server/self 单 bit 修正**：v4.3.1 在 `u:r:system_server:s0 -> u:r:system_server:s0` class 2 查询中把 target 换成 `u:r:untrusted_app:s0`，把 self 的 fork/getsched/setsched/getcap/setcap/getattr/setrlimit 等合法位一并清零，春秋因此报 `dsp_bypass system_server/self scrubbed verdict`。v4.3.2 不再换 target，只在返回的 allowed 掩码里清 `PROCESS__EXECMEM`（0x02000000），其余 self 位保留。
+- **同宽十六进制回写**：清高位后若数值变短，用前导零补回原宽度，保持六字段响应长度与后续字段位置不变；主机单测覆盖只清 execmem、8 位掩码、未置位不变、apk_data execute 路径不回归。
+- **产物**：`payload/companion/o3selhide.ko` 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；内部 APK 14,669,702 B，sha256 `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 40302，包名 `o3.st.root1`；APK `assets/o3selhide.ko` 与 KO 同 hash；`o3w`/`ksu_relink` 未变。
+- **边界**：v4.3.2 目前只有主机单测与 `scripts/verify.sh`；尚未在真机复测春秋/Duck/Maple，不能宣称春秋 CLEAR。TEE、HMA/FuseHide、KernelSU/Magica 侧信道仍受设备环境影响；不更新 `release/`、不推送、不打 tag。
+
 ## v4.3.1 — 2026-12-04（内部版，未公开发布）
 
 - **修复 wacom 链的 companion 参数丢失**：`payload/o3w/o3w.c` 调 `ksu_relink` 加载 `companion_re.ko` 时，第三个 module-args 参数原来为空，导致 companion 以默认 `enable_lsp=0` 启动、LSPosed/`apk_data` 改写全部跳过，Duck 表现等同 v9。现在把 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）作为第三个参数传入，并写入 `COMPANION_PARAM=` 日志。

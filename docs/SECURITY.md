@@ -127,7 +127,7 @@ the kernel**, so treat it as code, not data:
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see `docs/TESTING_O1.md`.
 
-### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 internal compatibility gate)
+### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 internal compatibility gate; v4.3.2 self execmem fix)
 
 The APK embeds a second, optional module: `assets/o3selhide.ko` (companion v4,
 `payload/companion/o3selhide.c`, GPL-2.0, project code). The app stages it and
@@ -153,8 +153,10 @@ Traditional/Adaptive choice.
   load. The app sets it to 1 only when the fingerprint contains
   `/yingtian/` or `/lhasa/` **and** the kernel release is exactly
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`. With the gate on, the
-  module also rewrites the LSPosed entry queries and clears only the
-  `FILE__EXECUTE` bit (0x4000) in apk_data av_decision responses. The access and
+  module also rewrites the LSPosed entry queries, clears only the
+  `FILE__EXECUTE` bit (0x4000) in apk_data av_decision responses, and clears only
+  `PROCESS__EXECMEM` (0x02000000) in system_server/self process responses while
+  preserving the other self bits. The access and
   context kprobes register as one unit; tx-filter unavailability or either
   registration failure rolls back to the v9 status/seqno behavior
   (`lsp_state=-1`), never a half-applied rewrite. See

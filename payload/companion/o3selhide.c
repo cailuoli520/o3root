@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * v4.3.0 internal companion: v31 audit candidate plus a load-time
+ * v4.3.2 internal companion: v4.3.1 plus a single-bit system_server/self
+ * process fix.  v4.3.0 added the v31 audit candidate and a load-time
  * compatibility gate.  enable_lsp defaults to 0; the app opts in only on the
  * verified yingtian kernel profile (lhasa shares the build but has no
  * independent device run).  Any probe-registration failure
@@ -474,12 +475,24 @@ static bool request_is_apk_data(const char *buf, size_t size)
            third_token_int(buf, size) == 6;
 }
 
+/* `system_server -> system_server:process` carries the server's legitimate
+ * self permissions.  Replacing the target with untrusted_app would zero all of
+ * them; only execmem is the LSPosed addition we need to hide. */
+static bool request_is_ss_self_process(const char *buf, size_t size)
+{
+    return field_equals_ci(buf, size, 0, "u:r:system_server:s0") &&
+           field_equals_ci(buf, size, 1, "u:r:system_server:s0") &&
+           third_token_int(buf, size) == 2;
+}
+
 /* selinuxfs returns the whole allowed mask for the class.  v28 swapped the
  * target type, which zeroed read/getattr/open as well as execute.  Clear only
  * FILE__EXECUTE in the returned mask, keeping the rest of the response intact. */
 #define FILE_EXECUTE_BIT 0x00004000UL
+#define PROCESS_EXECMEM_BIT 0x02000000UL
 
-static bool clear_first_hex_bit(char *buf, ssize_t rv, unsigned long bit)
+static bool clear_first_hex_bit_ex(char *buf, ssize_t rv, unsigned long bit,
+                                   bool keep_width)
 {
     ssize_t i = 0;
     unsigned long v = 0;
@@ -509,7 +522,7 @@ static bool clear_first_hex_bit(char *buf, ssize_t rv, unsigned long bit)
     if (w == 0 || i >= rv || buf[i] != ' ')
         return false;
     v &= ~bit;
-    {
+    if (!keep_width) {
         unsigned long t = v;
         int digits = 1;
 
@@ -518,11 +531,25 @@ static bool clear_first_hex_bit(char *buf, ssize_t rv, unsigned long bit)
         if (digits < w)
             return false;
     }
-    k = scnprintf(tmp, sizeof(tmp), "%lx", v);
+    if (keep_width)
+        k = scnprintf(tmp, sizeof(tmp), "%0*lx", w, v);
+    else
+        k = scnprintf(tmp, sizeof(tmp), "%lx", v);
     if (k != w)
         return false;
     memcpy(buf, tmp, (size_t)w);
     return true;
+}
+
+static bool clear_first_hex_bit(char *buf, ssize_t rv, unsigned long bit)
+{
+    return clear_first_hex_bit_ex(buf, rv, bit, false);
+}
+
+static bool clear_first_hex_bit_keep_width(char *buf, ssize_t rv,
+                                           unsigned long bit)
+{
+    return clear_first_hex_bit_ex(buf, rv, bit, true);
 }
 
 static void maybe_rewrite_access(char *buf, size_t size)
@@ -532,10 +559,6 @@ static void maybe_rewrite_access(char *buf, size_t size)
         return;
     if (field_contains_ci(buf, size, 1, "lsposed_file")) {
         hit = replace_second_token(buf, size, "u:object_r:zzzzzzz:s0");
-    } else if (field_equals_ci(buf, size, 0, "u:r:system_server:s0") &&
-               field_equals_ci(buf, size, 1, "u:r:system_server:s0") &&
-               third_token_int(buf, size) == 2) {
-        hit = replace_second_token(buf, size, "u:r:untrusted_app:s0");
     }
     if (hit)
         lsp_hits++;
@@ -610,11 +633,16 @@ pass:
     }
     if (tgt == (unsigned long)orig_acc) {
         bool apk_data = (lsp_state == LSP_ACTIVE) && request_is_apk_data(buf, size);
+        bool ss_self = (lsp_state == LSP_ACTIVE) && request_is_ss_self_process(buf, size);
         ssize_t rv = orig_acc(file, buf, size);
         int before = access_seqno_of(buf, rv);
         if (rv > 0 && apk_data &&
             (fake_all || (int)uid >= min_uid) &&
             clear_first_hex_bit(buf, rv, FILE_EXECUTE_BIT))
+            lsp_hits++;
+        if (rv > 0 && ss_self &&
+            (fake_all || (int)uid >= min_uid) &&
+            clear_first_hex_bit_keep_width(buf, rv, PROCESS_EXECMEM_BIT))
             lsp_hits++;
         if (rv > 0 && (fake_all || (int)uid >= min_uid))
             rv = o3_fix_access_seqno(buf, rv);
@@ -787,4 +815,4 @@ static void __exit o3selhide_exit(void)
 module_init(o3selhide_init);
 module_exit(o3selhide_exit);
 MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("O3 SELinux status-hide companion (v4.3.0, compat-gated)");
+MODULE_DESCRIPTION("O3 SELinux status-hide companion (v4.3.2, execmem single-bit)");

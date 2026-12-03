@@ -370,7 +370,7 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
    该文件，日志 `COMPANION load rc=0 errno=0 param=min_uid=10000 enable_lsp=…`；失败只打印
    rc/errno，不阻断提权与 KSU 加载。
 3. companion（v4.1.0 为 v4 222,256 B；公开 v4.1.1 为 224,496 B / `4c6eb682…`；
-   公开 v4.2.1 为 v9 237,752 B；主线内部 v4.3.0 为 255,816 B / `ea0e2aa8…`）：`hide_self` 用
+   公开 v4.2.1 为 v9 237,752 B；主线内部 v4.3.2 为 256,344 B / `a3989ffc…`）：`hide_self` 用
    `kobject_del(&THIS_MODULE->mkobj.kobj)` + `list_del_init(&THIS_MODULE->list)`
    让模块从 `/proc/modules` 与 `/sys/module` 消失（不可安全卸载，只能重启恢复）；
    `filter_ksu` 解析 `selinux_transaction_write` 与 `write_op[]` 表项
@@ -392,8 +392,9 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
    只修 O1 自定义 `.ko` 选择；v4.2.0 的可选 wacom 链成功后也加载同一个
    companion，但加载点在 wacom 链内部、`file_systems` 还原校验之后。内部 v4.3.0
    合入 v31 审计逻辑并增加 `enable_lsp` 门控：App 只在精确 yingtian/lhasa 内核传 1，
-   O1/未知内核保持 0；门控打开后才改写 LSPosed 入口并清 apk_data execute 位，
-   任一门控失败回退 v9 行为（见 `docs/COMPANION-COMPATIBILITY.md`）。
+   O1/未知内核保持 0；门控打开后才改写 LSPosed 入口、清 apk_data execute 位，
+   并在 v4.3.2 增加 `system_server/self` process 的单 bit execmem 清零；任一门控失败
+   回退 v9 行为（见 `docs/COMPANION-COMPATIBILITY.md`）。
 
 ### v4.1.0–v4.1.2 —— O1 内核模块模式与自定义 `.ko`
 
