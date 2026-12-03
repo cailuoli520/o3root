@@ -17,7 +17,7 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 
 | 设备 / 内核 | App 门控 | 依据与证据 |
 |---|---|---|
-| `yingtian`，kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | **ON**，`enable_lsp=1` | 该内核上 v29/v30 已用同一套 LSPosed/execute 逻辑做过真机 Duck/Maple 回归；v4.3.1 已在同机型完成 cold-boot/wacom/LSPosed 回归（2026-12-04）。v4.3.2 的单 bit 修正目前只有主机单测与 verify，尚待真机复测，详见第 5、7 节。 |
+| `yingtian`，kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | **ON**，`enable_lsp=1` | 该内核上 v29/v30 已用同一套 LSPosed/execute 逻辑做过真机 Duck/Maple 回归；v4.3.1 和 v4.3.2 均已在同机型完成 cold-boot/wacom/LSPosed 回归（2026-12-04）。v4.3.2 单 bit 修正后，春秋只剩 USB 调试 warning，原 `dsp_bypass system_server/self scrubbed verdict` 消失；详见第 5、7 节。 |
 | `lhasa`，同一 kernel release | **ON**，`enable_lsp=1` | 与 yingtian 同一内核 build（文档记录 sha256 相同），但没有独立的 lhasa 真机运行；属于“同内核静态匹配”，不是“lhasa 已验证”。App 日志会显示“同内核；未单独真机验证”。 |
 | 其他 O3 内核 / 未知 fingerprint | **OFF**，`enable_lsp=0` | 只保留 v9 行为；避免在未标定的 selinuxfs 响应格式上改写。 |
 | O1（`dijun`/`jinghu`/`violin`） | **OFF** | O1 的 selinuxfs/策略路径与 O3 不同；companion 只保留 v9 状态页逻辑，不启用 LSPosed/execute 改写。 |
@@ -55,13 +55,13 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 - 预主线 v29/v30 在 yingtian 真机：Duck SELinux CLEAR、apk_data execute DENIED/DENIED、Maple 未再出现 SELinux 策略兼容异常。
 - v4.3.0 真机复测暴露了 wacom 链的参数漏洞：`o3w` 调 `ksu_relink` 时未传第三个 module-args 参数，companion 以默认 `enable_lsp=0` 启动，Duck 表现等同 v9。v4.3.1 已修复（见第 6 节）。
 - v4.3.1 真机回归（2026-12-04，yingtian）：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`apk_data execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑。详见 `work/ktool/LSPOSED-HIDE-V43-RESULT.md`。
-- v4.3.2 尚无真机复测：当前只有主机单测与 `scripts/verify.sh` 通过，尚不能宣称春秋 `dsp_bypass system_server/self scrubbed verdict` 已消除。
 - 未单独构造 `read/getattr/open` 的“允许”正对照；只由主机单测覆盖“只清 0x4000、保留其余 allowed 位”，设备侧由 Duck 的 execute 边 DENIED 间接确认。
+- v4.3.2 真机回归（2026-12-04，yingtian）：冷启动 → 手动 Shizuku → wacom → LSPosed 软重启后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`；设备 KO 256,344 B / `a3989ffc…`。春秋 Native check-Eros 4.6.4 的异常项只剩“USB 调试已开启”，原 `dsp_bypass system_server/self scrubbed verdict` 未再出现；Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0；用户观察 Maple 仍为 335/335 完美。
 - `enable_lsp=0` 路径的加载检查仍未单独执行；本次只验证了 `enable_lsp=1` 的 wacom 路径。
 
 已知限制：
 
-- LSPosed/KernelSU/Magica 的侧信道不能保证永久消失；本次 Maple 全 CLEAR、Duck 的 SELinux/LSPosed CLEAR，但 Duck 仍有 TEE DANGER，不能宣称检测器全 CLEAN。
+- LSPosed/KernelSU/Magica 的侧信道不能保证永久消失；v4.3.1/v4.3.2 的 Maple 全 CLEAR、Duck 的 SELinux/LSPosed CLEAR，但 v4.3.2 Duck 仍整体 DANGER（Dangerous Apps、TEE），不能宣称检测器全 CLEAN。
 - 模块自隐藏后不能用 `rmmod` 正常卸载；要清除必须重启。
 - `enable_lsp=1` 的 lhasa 仍缺独立真机证据；发布前若要支持 lhasa，应补一台实机或继续保持 OFF。
 - 内部版未做公开发布校验；`release/`、tag、公开 SHA256SUMS 均未变化。
@@ -80,4 +80,4 @@ v4.3.2 保留原 target，在 `o3_wr_dispatch()` 的返回路径识别 `request_
 
 产物：KO 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；内部 APK 14,669,702 B，sha256 `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 40302。
 
-证据边界：目前只有主机单测 `work/ktool/v432_unit_test.c` 与 `scripts/verify.sh` 通过；尚未在真机复测春秋、Duck、Maple，不能宣称 `dsp_bypass` 告警已消除。
+证据边界：主机单测 `work/ktool/v432_unit_test.c` 与 `scripts/verify.sh` 通过；2026-12-04 在 yingtian 完成一次冷启动/wacom/LSPosed 真机回归，春秋只剩 USB 调试 warning，原 `dsp_bypass` 告警未再出现，Duck 的 execmem 与 apk_data execute 均为 DENIED/DENIED。本次只有单机单次、未导出 Maple 文本，且未逐项验证 fork/getsched 等 self 位的运行时正对照，不能扩大为所有机型/所有检测器 CLEAR。
