@@ -6,7 +6,8 @@
 
 - **修复 wacom 链的 companion 参数丢失**：`payload/o3w/o3w.c` 调 `ksu_relink` 加载 `companion_re.ko` 时，第三个 module-args 参数原来为空，导致 companion 以默认 `enable_lsp=0` 启动、LSPosed/`apk_data` 改写全部跳过，Duck 表现等同 v9。现在把 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）作为第三个参数传入，并写入 `COMPANION_PARAM=` 日志。
 - **产物**：`payload/o3w/prebuilt/o3w` 34,056 B，sha256 `feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`；companion 不变 255,816 B / `ea0e2aa8…`；内部 APK 14,669,702 B，sha256 `72e72e624a3214367e3cfd891106d65f224ac785974f63cbb1b0dda3afae2028`，versionCode 40301，包名 `o3.st.root1`。
-- **边界**：v4.3.1 仍需冷启动 + wacom + LSPosed 真机复测；公开 v4.2.1 基线、`release/`、tag 与公开 SHA256SUMS 均未变化。
+- **真机验证（2026-12-04，yingtian）**：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed 均 CLEAR，`system_server -> apk_data_file:file execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑。详见 `work/ktool/LSPOSED-HIDE-V43-RESULT.md`。
+- **边界**：本次是单台 yingtian、单次冷启动 + 软重启结果；TEE 仍是 Duck 唯一 DANGER，lhasa 仍无独立真机证据；公开 v4.2.1 基线、`release/`、tag 与公开 SHA256SUMS 均未变化。
 
 ## v4.3.0 — 2026-12-04（内部版，未公开发布）
 
