@@ -2,13 +2,19 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## v4.3.1 — 2026-12-04（内部版，未公开发布）
+
+- **修复 wacom 链的 companion 参数丢失**：`payload/o3w/o3w.c` 调 `ksu_relink` 加载 `companion_re.ko` 时，第三个 module-args 参数原来为空，导致 companion 以默认 `enable_lsp=0` 启动、LSPosed/`apk_data` 改写全部跳过，Duck 表现等同 v9。现在把 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）作为第三个参数传入，并写入 `COMPANION_PARAM=` 日志。
+- **产物**：`payload/o3w/prebuilt/o3w` 34,056 B，sha256 `feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`；companion 不变 255,816 B / `ea0e2aa8…`；内部 APK 14,669,702 B，sha256 `72e72e624a3214367e3cfd891106d65f224ac785974f63cbb1b0dda3afae2028`，versionCode 40301，包名 `o3.st.root1`。
+- **边界**：v4.3.1 仍需冷启动 + wacom + LSPosed 真机复测；公开 v4.2.1 基线、`release/`、tag 与公开 SHA256SUMS 均未变化。
+
 ## v4.3.0 — 2026-12-04（内部版，未公开发布）
 
 - **companion 合入主线**：把 v31 审计候选的精确 token 解析、LSPosed 入口改写、`apk_data` execute 位清零合入 `payload/companion/o3selhide.c`，不再只存在于 `work/` 测试源码。
 - **加载期门控**：新增 `enable_lsp`，默认 **0**；App 只在 `yingtian`/`lhasa` 且内核精确匹配 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 时传 1。`lhasa` 只有同内核静态证据、没有独立真机验证；O1 和未知内核一律 OFF。
 - **失败回退**：tx filter 不可用、access/context kprobe 任一注册失败时，模块回滚已注册探针并保留 v9 的 status 页、access seqno 与 KSU 过滤；不会保留半套 LSPosed 改写。
 - **产物**：`payload/companion/o3selhide.ko` 255,816 B，sha256 `ea0e2aa8f3d5027cf2f1e0ff5818d83771e39f95dd8cde431c2663a9d51926a4`；内部 APK 14,669,702 B，sha256 `791db2ec8eed443dfc15e8ded4120640de621125c270e7daaba14882d13c6dce`，versionCode 40300，包名 `o3.st.root1`。
-- **边界**：v4.3.0 尚未做冷启动/wacom/LSPosed 真机复测；LSPosed、KernelSU、Magica 侧信道仍在；不更新 `release/`、不推送、不打 tag。
+- **边界**：v4.3.0 尚未做冷启动/wacom/LSPosed 真机复测；LSPosed、KernelSU、Magica 侧信道仍在；不更新 `release/`、不推送、不打 tag。真机复测发现 wacom 链漏传 companion 参数，Duck 等同 v9；由 v4.3.1 修复。
 
 ## v4.2.1 — 2026-11-30
 

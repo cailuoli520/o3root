@@ -1311,12 +1311,13 @@ int main(int argc, char **argv)
                 if (fsok) {
                     const char *comp = o3w_env("O3W_COMPANION", "");
                     if (comp[0]) {
+                        const char *cpar = o3w_env("O3P_COMPANION_PARAM", "min_uid=10000");
                         int cst = 0;
                         pid_t cc = fork();
                         if (cc == 0) {
                             execl(o3w_env("O3W_RELINK", "/data/local/tmp/o3w/ksu_relink"),
                                   "ksu_relink", comp,
-                                  "/data/local/tmp/o3w/companion_re.ko", (char *)0);
+                                  "/data/local/tmp/o3w/companion_re.ko", cpar, (char *)0);
                             _exit(127);
                         }
                         if (cc > 0) waitpid(cc, &cst, 0);
@@ -1334,6 +1335,7 @@ int main(int argc, char **argv)
                                     if (!strncmp(ln, "o3selhide ", 10)) { clive = 1; break; }
                                 fclose(md);
                             }
+                            mlog("COMPANION_PARAM=%s\n", cpar);
                             mlog("COMPANION_MODULE_LIVE=%d\n", clive);
                         }
                     }

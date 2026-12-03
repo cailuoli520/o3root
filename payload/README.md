@@ -107,11 +107,11 @@ The status companion is **not** in this container: the app stages
    loads the shadow shim, which redirects `invoke_syscall` through a private
    copy of the syscall table and registers KernelSU's handler when that table
    is live — see `docs/O1_KERNELSU_SHADOW.md`.
-8. **Status companion (v4.0.1; upgraded in v4.1.0/v4.1.1; v4.3.0 internal
+8. **Status companion (v4.0.1; upgraded in v4.1.0/v4.1.1; v4.3.1 internal
    compatibility gate)**: when the app stages it (`O3P_COMPANION_KO`,
    parameters from `O3P_COMPANION_PARAM`, default `min_uid=10000
    enable_lsp=0`), the payload loads the companion with `finit_module` after
-   the root proof and **before** KernelSU. Companion v4.3.0
+   the root proof and **before** KernelSU. Companion v4.3.1
    (`assets/o3selhide.ko`, 255,816 B, sha256 `ea0e2aa8…`) keeps the v9 status
    page, the `/sys/fs/selinux/access` seqno rewrite (2 → 1 for app uids ≥
    10000), `hide_self`, and the `filter_ksu` KSU scrub. With
@@ -148,7 +148,7 @@ is unset.
   `WACOM_CHAIN rc=<n>` and, when it sees `kernelsu` in `/proc/modules`,
   `WACOM_KSU_LIVE=1` — the App treats both as the success markers.
 - The helper modules are committed prebuilts staged from the APK assets:
-  `o3w` 34,416 B (`sha256 5aeaa02b…`), `fixcred.ko` 192,960 B (`sha256
+  `o3w` 34,056 B (`sha256 feca62b7…`), `fixcred.ko` 192,960 B (`sha256
   f4f34e53…`), `fsfix.ko` 189,280 B (`sha256 d4f618a1…`) and `ksu_relink`
   11,768 B (`sha256 5e1dffc0…`). The App (`PayloadRunner`) stages them into
   `/data/local/tmp/o3w`; if staging fails, the run falls back to the default
@@ -209,7 +209,7 @@ unset.
 | `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,288 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
 | `companion/o3selhide.c` | SELinux status companion (GPL-2.0): status-page fake, `hide_self` from `/proc/modules` + `/sys/module`, `filter_ksu` kprobe/transaction filter; loaded before KernelSU. |
-| `companion/o3selhide.ko` | internal v4.3.0 companion for `android17-6.18` (255,816 B, sha256 `ea0e2aa8…d51926a4`); the app copies it into `assets/` (mainline, not a public release). |
+| `companion/o3selhide.ko` | internal v4.3.1 companion for `android17-6.18` (255,816 B, sha256 `ea0e2aa8…d51926a4`); the app copies it into `assets/` (mainline, not a public release). |
 | `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
 | `o3w/o3w.c` | optional wacom chain (v4.2.0, self-developed): HID wacom UAF → 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/`real_cred` → root daemon → relinked KernelSU LKM. Only runs with `O3P_ROOT_CHAIN=wacom`; design + M5 result in `docs/research/CVE-2026-99491.md`. |
 | `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 34,416 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |

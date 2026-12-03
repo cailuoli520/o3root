@@ -114,7 +114,7 @@ contract: `docs/O1_KERNELSU_SHADOW.md` and `payload/shadow/README.md`.
 The status companion is built the same way from `payload/companion/`
 (`make KDIR=… ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang` + `llvm-strip
 --strip-debug`; the DDK tree rejects the `modules` target, so use the default
-target). On the internal v4.3.0 mainline it is 255,816 B, sha256
+target). On the internal v4.3.1 mainline it is 255,816 B, sha256
 `ea0e2aa8f3d5027cf2f1e0ff5818d83771e39f95dd8cde431c2663a9d51926a4`, with the
 compat gate described in `docs/COMPANION-COMPATIBILITY.md`. The public v4.2.1
 still ships companion v9 (237,752 B, `d6ea2d72…`); v4.1.1 shipped 224,496 B
@@ -125,8 +125,8 @@ the app passes it to the payload as `O3P_COMPANION_KO`; the payload loads it
 with `finit_module` after the root proof and before KernelSU.
 
 The optional wacom-chain assets are **committed prebuilts**, not built by the
-payload script: `payload/o3w/prebuilt/` contains `o3w` (34,416 B, `sha256
-5aeaa02b…`), `fixcred.ko` (192,960 B, `sha256 f4f34e53…`), `fsfix.ko`
+payload script: `payload/o3w/prebuilt/` contains `o3w` (34,056 B, `sha256
+feca62b7…`), `fixcred.ko` (192,960 B, `sha256 f4f34e53…`), `fsfix.ko`
 (189,280 B, `sha256 d4f618a1…`) and `ksu_relink` (11,768 B, `sha256
 5e1dffc0…`). Their source is `payload/o3w/o3w.c`; design, build history and
 the M5 result are in `docs/research/CVE-2026-99491.md`. `app/build.sh` copies

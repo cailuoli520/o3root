@@ -21,7 +21,7 @@
   timer，因此没有默认链“僵尸被 init 收尸 → `rb_next` panic”的失效模式。链路：wacom HID UAF → 8 字节内核写 →
   借 `/proc/filesystems` 内核任意读 → 当前进程 `cred`/`real_cred` 指向 `init_cred` → root daemon →
   kallsyms 重链接加载内置 KernelSU LKM（`fixcred.ko` 修 `real_cred`、`fsfix.ko` 还原 `file_systems` 全局）。
-  随包资产：`o3w` 34,416 B、`fixcred.ko` 192,960 B、`fsfix.ko` 189,280 B、`ksu_relink` 11,768 B
+  随包资产：`o3w` 34,056 B、`fixcred.ko` 192,960 B、`fsfix.ko` 189,280 B、`ksu_relink` 11,768 B
   （`payload/o3w/prebuilt/`，由 `app/build.sh` 的 `WACOM_PRE` 复制进 assets）；载荷 `libo3p.so` 2,135,876 B
   （sha256 `59b396a8…`）、`o3p.bin` 97,152 B（sha256 `00cea326…`）；companion `o3selhide.ko` 不变
   （224,496 B / `4c6eb682…`）。**验证范围**：wacom 链只在 `yingtian`（OS4.0.21 / 内核
@@ -251,7 +251,7 @@ NDK_CC=/path/to/ndk/.../aarch64-linux-android35-clang bash payload/build-payload
 # o3p.bin 95,560 B / d565ac11…）；companion 单独构建：payload/companion/o3selhide.ko
 # 224,496 B，sha256 4c6eb682…（v4.1.1 起；4.1.0 为 222,256 B / e0413879…；v4.1.2/v4.2.0 未改；
 # 不进 libo3p.so，打包进 APK assets）。v4.2.0 另有可选 wacom 链资产：
-# payload/o3w/prebuilt/{o3w 34,416 B、fixcred.ko 192,960 B、fsfix.ko 189,280 B、
+# payload/o3w/prebuilt/{o3w 34,056 B、fixcred.ko 192,960 B、fsfix.ko 189,280 B、
 # ksu_relink 11,768 B}，app/build.sh 经 WACOM_PRE 复制进 assets。
 
 # app（需要 SDK + Shizuku jars + 你自己的 keystore；见 docs/BUILD.md）

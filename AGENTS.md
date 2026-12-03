@@ -30,8 +30,8 @@ LKM, and leaves a root daemon for the current boot. Read this file first, then
   and the **default chain is unchanged** — it still runs unless the user enables
   the new App toggle (**"Experimental Wacom kernel chain"**, default **OFF**,
   warning confirmation dialog (hidden on legacy O1; shown on the analysed O1 current kernel behind an extra O1 warning - static profile, no O1 hardware run); success is detected by
-  `WACOM_CHAIN rc=0` and `WACOM_KSU_LIVE=1`). Bundled assets: `o3w` 34,416 B
-  sha256 `5aeaa02b379c013c0a27de10bdc8a9916c593af79a4161250e3df4aeeb720b42`,
+  `WACOM_CHAIN rc=0` and `WACOM_KSU_LIVE=1`). Bundled assets: `o3w` 34,056 B
+  sha256 `feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`,
   `fixcred.ko` 192,960 B sha256
   `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`,
   `fsfix.ko` 189,280 B sha256

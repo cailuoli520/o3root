@@ -118,7 +118,7 @@ skip-KSU rootd 路径。垫片是 GPL-2.0 原创代码，配置结构 magic `0x4
 
 v4.0.1 起发布 APK 还带一个 GPL-2.0 的 status companion；v4.1.0 的 v4 版本增加
 `hide_self` 与 `filter_ksu`，v4.1.1 再增加对 `/sys/fs/selinux/access` 响应中
-`seqno` 的改写（app uid ≥ 10000 时改回干净启动值 1）。主线内部 v4.3.0 参考产物是
+`seqno` 的改写（app uid ≥ 10000 时改回干净启动值 1）。主线内部 v4.3.1 参考产物是
 `payload/companion/o3selhide.ko`（255,816 B，`sha256 ea0e2aa8…`），带 `enable_lsp`
 加载期门控（默认 0）；公开 v4.2.1 仍带 v9（237,752 B / `d6ea2d72…`），v4.1.1 为
 224,496 B / `4c6eb682…`。可以用同一个 DDK 内核树重建：
@@ -126,7 +126,7 @@ v4.0.1 起发布 APK 还带一个 GPL-2.0 的 status companion；v4.1.0 的 v4 �
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
      ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang
-# -> payload/companion/o3selhide.ko（v4.3.0 内部版 255,816 B，sha256 ea0e2aa8…）
+# -> payload/companion/o3selhide.ko（v4.3.1 内部版 255,816 B，sha256 ea0e2aa8…）
 # 注意：直接在本目录跑 make 即可；本 Makefile 只有 all 目标，显式 `make modules` 会报无规则。
 ```
 
@@ -163,7 +163,7 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
 
 | 资产 | 大小 | sha256 | 来源 |
 |---|---|---|---|
-| `o3w` | 34,416 B | `5aeaa02b…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
+| `o3w` | 34,056 B | `feca62b7…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
 | `fixcred.ko` | 192,960 B | `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9` | 自研内核模块：在内核上下文把当前进程的 `cred` / `real_cred` 修到一致 |
 | `fsfix.ko` | 189,280 B | `d4f618a1fec0a575e6768bbe57a3e54efcd88adb1ddffc7474c2f77ede25e6a8` | 自研内核模块：还原本链临时改写的 `file_systems` 全局 |
 | `ksu_relink` | 11,768 B | `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe` | 自研 ELF 重链接 + `finit_module` 工具 |
