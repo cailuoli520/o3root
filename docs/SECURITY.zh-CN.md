@@ -136,10 +136,10 @@ root 并加载 KernelSU。
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。
    v3.3.5 / v3.3.6 没有影子模式，在 O1 上始终跳过 LKM。
-4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.1.1 起
-   224,496 B，v4.1.2/v4.2.0 不变）：App 先把它从 APK `assets` 经 stdin 推到
+4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，主线内部
+   v4.3.0 为 255,816 B，公开 v4.2.1 仍为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
    `/data/local/tmp/o3selhide.ko`，载荷在取得 root 之后、加载 KernelSU **之前**
-   用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000`）。
+   用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000 enable_lsp=0`）。
    它不参与提权，只做 status 层隐藏、SELinux 写入过滤与 `access` 响应 `seqno`
    改写（见下文）。
 5. **只在打开 wacom 链开关时**：wacom 链会临时改写内核全局状态——第 1 次 UAF
@@ -162,7 +162,7 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
-- status companion：`/data/local/tmp/o3selhide.ko`（v4.1.1 起 224,496 B；App 从
+- status companion：`/data/local/tmp/o3selhide.ko`（主线内部 v4.3.0 255,816 B；App 从
   APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - wacom 链（仅在开关打开时）：`/data/local/tmp/o3w/o3w`（0755）、`fixcred.ko`、
   `fsfix.ko`、`ksu_relink`（App 从 APK `assets` 推出）、`ksu.ko`（从载荷内置
@@ -176,7 +176,7 @@ root 并加载 KernelSU。
 
 ## 已知副作用
 
-### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno）
+### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno；v4.3.0 内部版增加门控）
 
 v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发布 APK；v4.1.0
 的 v4 版本增加两个能力：
@@ -186,14 +186,21 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
   之后不能安全 `rmmod`，只能重启清除。
 - **`filter_ksu`**：kprobe `selinux_transaction_write`，把内部写 `context` /
   `access` 的 write-op 调用重定向到自己的分发器；对 **App uid ≥ 10000** 且写入
-  buffer 含 `"ksu"`（3 字节，大小写不敏感）的 `context`/`access` 写入返回
-  `EINVAL`，其余转发给原函数。
+  buffer 前三个字段含 `"ksu"`（3 字节，大小写不敏感）的 `context`/`access` 写入
+  原地改写成等长 `"zzz"`，其余转发给原函数（v29 起不再返回 `EINVAL`）。
 - 保留 v4.0.1 的 status 页伪造：kretprobe `sel_open_handle_status` 按
   `fake_all` / `min_uid` 给指定 uid 返回伪造的 status 内容。
 - **`access` 响应 seqno 改写（v4.1.1）**：`access` 的 write handler 返回后，对
   App uid ≥ 10000 把 av_decision ASCII 响应的 `seqno` 字段改写为干净启动值 1
   （KernelSU 注入规则后真实值为 2）。只改这一个 token，不改变策略判定结果、
   `allowed` / `auditallow` / `auditdeny` / `flags` 字段与响应长度。
+- **`enable_lsp` 加载期门控（v4.3.0 内部版）**：默认 0；只有 App 在 fingerprint
+  含 `/yingtian/` 或 `/lhasa/` 且内核精确等于
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 时传 1。门控打开后
+  才增加 LSPosed 入口改写与 apk_data `FILE__EXECUTE`（0x4000）清零；两个入口
+  kprobe 整体注册，任一失败或 tx filter 不可用都会回滚到 v9 行为（`lsp_state=-1`），
+  不留半套改写。lhasa 只有同内核静态证据、无独立真机运行。详见
+  `docs/COMPANION-COMPATIBILITY.md`。
 
 **边界（不要夸大）：**
 

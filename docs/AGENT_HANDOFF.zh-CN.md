@@ -6,6 +6,10 @@
 这是自动化贡献者在 `AGENTS.md` 之后应读的第二份文档。它记录：实机上真正验证过
 什么、哪些实验已经失败（避免重复）、剩余工作与大致工作量估计。
 
+## 内部构建（v4.3.0，未发布）
+
+本地 `app/o3root2.apk` 14,669,702 B，sha256 `791db2ec8eed443dfc15e8ded4120640de621125c270e7daaba14882d13c6dce`，versionCode 40300。已把 v31 审计候选合入 `payload/companion/o3selhide.c`：精确 token、LSPosed 入口改写、只清 apk_data execute 位（0x4000）。新增加载期 `enable_lsp`（默认 0）；App 只对 yingtian/lhasa 精确内核传 1（lhasa 同内核、无独立真机），O1/未知内核 OFF；tx filter 或任一入口 kprobe 失败会整体回退到 v9 行为。Companion KO 255,816 B，sha256 `ea0e2aa8f3d5027cf2f1e0ff5818d83771e39f95dd8cde431c2663a9d51926a4`。未进 `release/`、未打 tag、未改公开 SHA256SUMS；v4.3.0 冷启动/wacom/LSPosed 真机复测尚未执行。详见 `docs/COMPANION-COMPATIBILITY.md`。
+
 ## 项目状态
 
 | 项 | 值 |

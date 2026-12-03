@@ -1,4 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0
+/*
+ * v4.3.0 internal companion: v31 audit candidate plus a load-time
+ * compatibility gate.  enable_lsp defaults to 0; the app opts in only on the
+ * verified yingtian kernel profile (lhasa shares the build but has no
+ * independent device run).  Any probe-registration failure
+ * keeps the v9 status/seqno path and disables the LSPosed rewrite atomically.
+ */
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/kprobes.h>
@@ -52,7 +59,7 @@ module_param(hide_self, int, 0644);
 MODULE_PARM_DESC(hide_self, "remove this module from /proc/modules and /sys/module after init");
 static int filter_ksu = 1;
 module_param(filter_ksu, int, 0644);
-MODULE_PARM_DESC(filter_ksu, "reject app-uid selinuxfs context/access writes that mention ksu");
+MODULE_PARM_DESC(filter_ksu, "scrub app-uid selinuxfs context/access writes that mention ksu");
 static int norm_setprocattr = 1;
 module_param(norm_setprocattr, int, 0644);
 MODULE_PARM_DESC(norm_setprocattr,
@@ -63,7 +70,7 @@ MODULE_PARM_DESC(debug_proc, "expose read-only counters at /proc/o3sh (test only
 module_param(fake_all, int, 0644);
 MODULE_PARM_DESC(fake_all, "apply the fake status page for every uid (test only)");
 module_param(min_uid, int, 0644);
-MODULE_PARM_DESC(min_uid, "lowest uid that receives the fake status page (default 10000)");
+MODULE_PARM_DESC(min_uid, "lowest uid that receives the filters (default 10000)");
 #define FAKE_SEQ 4u
 #define FAKE_ACCESS_SEQ 1u
 
@@ -123,17 +130,201 @@ static ssize_t (*orig_ctx)(struct file *, char *, size_t);
 static ssize_t (*orig_acc)(struct file *, char *, size_t);
 static DEFINE_PER_CPU(unsigned long, wr_target);
 
+static bool is_sep(char c)
+{
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+static bool has_substr_ci(const char *b, size_t n, const char *needle);
+
+static bool field_token(const char *b, size_t n, int field,
+                        const char **out, size_t *outlen)
+{
+    size_t i = 0;
+    int f = 0;
+
+    if (!b || n == 0 || !out || !outlen || field < 0)
+        return false;
+    while (i < n && is_sep(b[i]))
+        i++;
+    while (i < n && f < field) {
+        while (i < n && !is_sep(b[i]) && b[i] != '\0')
+            i++;
+        while (i < n && is_sep(b[i]))
+            i++;
+        f++;
+    }
+    if (f != field || i >= n || b[i] == '\0')
+        return false;
+    *out = b + i;
+    while (i < n && b[i] != '\0' && !is_sep(b[i]))
+        i++;
+    *outlen = (size_t)(b + i - *out);
+    return *outlen != 0;
+}
+
+static bool field_equals_ci(const char *b, size_t n, int field, const char *want)
+{
+    const char *tok;
+    size_t len, i, m = strlen(want);
+
+    if (!field_token(b, n, field, &tok, &len) || len != m)
+        return false;
+    for (i = 0; i < m; i++) {
+        char c = tok[i], d = want[i];
+        if (c >= 'A' && c <= 'Z') c += 32;
+        if (d >= 'A' && d <= 'Z') d += 32;
+        if (c != d)
+            return false;
+    }
+    return true;
+}
+
+static bool field_contains_ci(const char *b, size_t n, int field, const char *needle)
+{
+    const char *tok;
+    size_t len;
+
+    if (!field_token(b, n, field, &tok, &len))
+        return false;
+    return has_substr_ci(tok, len, needle);
+}
+
+/* sel_write_access/context only parse the first three whitespace-separated
+ * fields ("<scon> <tcon> <tclass>"); trailing text is ignored by the kernel.
+ * Only those fields may influence the filtering decision. */
 static bool buf_has_ksu(const char *b, size_t n)
 {
-    size_t i, len;
+    size_t i, field = 0;
+    bool intok = false;
     if (!b || n == 0)
         return false;
-    len = strnlen(b, n);
-    for (i = 0; i + 3 <= len; i++) {
-        if ((b[i] | 0x20) == 'k' && (b[i + 1] | 0x20) == 's' && (b[i + 2] | 0x20) == 'u')
+    for (i = 0; i < n && field <= 3; ) {
+        if (b[i] == '\0')
+            break;
+        if (is_sep(b[i])) {
+            intok = false;
+            i++;
+            continue;
+        }
+        if (!intok) {
+            intok = true;
+            field++;
+        }
+        if (field <= 3 && i + 3 <= n &&
+            (b[i] | 0x20) == 'k' && (b[i + 1] | 0x20) == 's' &&
+            (b[i + 2] | 0x20) == 'u')
             return true;
+        i++;
     }
     return false;
+}
+
+static void scrub_ksu_fields(char *b, size_t n)
+{
+    size_t i, field = 0;
+    bool intok = false;
+    if (!b)
+        return;
+    for (i = 0; i < n && field <= 3; ) {
+        if (b[i] == '\0')
+            break;
+        if (is_sep(b[i])) {
+            intok = false;
+            i++;
+            continue;
+        }
+        if (!intok) {
+            intok = true;
+            field++;
+        }
+        if (field <= 3 && i + 3 <= n &&
+            (b[i] | 0x20) == 'k' && (b[i + 1] | 0x20) == 's' &&
+            (b[i + 2] | 0x20) == 'u') {
+            b[i] = 'z'; b[i + 1] = 'z'; b[i + 2] = 'z';
+            i += 3;
+            continue;
+        }
+        i++;
+    }
+}
+
+/* Load-time compatibility gate.  Default off: the v9 status/seqno behavior
+ * stays active unless the app explicitly opts in on a verified profile.  The
+ * LSPosed entry probes are registered only when enable_lsp=1 at load time. */
+#define LSP_DISABLED 0
+#define LSP_ACTIVE 1
+#define LSP_UNAVAILABLE (-1)
+static int enable_lsp = 0;
+module_param(enable_lsp, int, 0444);
+MODULE_PARM_DESC(enable_lsp,
+                 "enable app-uid selinuxfs LSPosed/access rewrite at load time (default 0)");
+static int lsp_state = LSP_DISABLED;
+static int lsp_reg_ret = -999;
+module_param(lsp_state, int, 0444);
+MODULE_PARM_DESC(lsp_state, "0 off, 1 active, -1 unavailable (v9 fallback)");
+module_param(lsp_reg_ret, int, 0444);
+MODULE_PARM_DESC(lsp_reg_ret, "first LSPosed entry-probe registration error");
+static bool acc_kp_ok, ctxlsp_kp_ok;
+static unsigned long lsp_hits;
+
+static bool has_substr_ci(const char *b, size_t n, const char *needle)
+{
+    size_t i, k, m = strlen(needle);
+    if (!b || !m || n < m)
+        return false;
+    for (i = 0; i + m <= n; i++) {
+        for (k = 0; k < m; k++) {
+            char c = b[i + k], d = needle[k];
+            if (c >= 'A' && c <= 'Z') c += 32;
+            if (d >= 'A' && d <= 'Z') d += 32;
+            if (c != d) break;
+        }
+        if (k == m) return true;
+    }
+    return false;
+}
+
+static bool replace_second_token(char *buf, size_t size, const char *newtok)
+{
+    size_t n = strnlen(buf, size);
+    size_t p1, p2, p3, oldlen, newlen;
+    if (n == 0) return false;
+    if (n == size) n = size; /* request need not be NUL-terminated */
+    for (p1 = 0; p1 < n && buf[p1] != ' '; p1++);
+    if (p1 >= n) return false;
+    p2 = p1 + 1;
+    for (p3 = p2; p3 < n && buf[p3] != ' '; p3++);
+    oldlen = p3 - p2;
+    newlen = strlen(newtok);
+    if (newlen > oldlen || newlen == 0) return false;
+    memmove(buf + p2 + newlen, buf + p3, n - p3);
+    memcpy(buf + p2, newtok, newlen);
+    if (p2 + newlen + (n - p3) < size)
+        buf[p2 + newlen + (n - p3)] = 0;
+    return true;
+}
+
+static int third_token_int(const char *buf, size_t size)
+{
+    size_t n = strnlen(buf, size), i = 0, start;
+    if (n == 0) return -1;
+    int tok = 0;
+    while (i < n && tok < 2) {
+        while (i < n && buf[i] != ' ') i++;
+        if (i < n) i++;
+        tok++;
+    }
+    start = i;
+    {
+        unsigned long v = 0;
+        while (i < n && buf[i] >= '0' && buf[i] <= '9') {
+            v = v * 10 + (unsigned)(buf[i] - '0');
+            if (v > 0xffff) return -1;
+            i++;
+        }
+        return i == start ? -1 : (int)v;
+    }
 }
 
 static unsigned long sp_seen, sp_hits, tx_filtered;
@@ -166,12 +357,17 @@ static int sp_pre(struct kprobe *p, struct pt_regs *regs)
         return 0;
     if (!fake_all && (int)uid < min_uid)
         return 0;
-    for (i = 0; i + 3 <= n; i++) {
-        if ((v[i] | 0x20) == 'k' && (v[i + 1] | 0x20) == 's' &&
-            (v[i + 2] | 0x20) == 'u') {
-            v[i] = 'z';
-            v[i + 1] = 'z';
-            v[i + 2] = 'z';
+    for (i = 0; i < n; i++) {
+        if (i + 3 <= n && (v[i] | 0x20) == 'k' &&
+            (v[i + 1] | 0x20) == 's' && (v[i + 2] | 0x20) == 'u') {
+            v[i] = 'z'; v[i + 1] = 'z'; v[i + 2] = 'z';
+            hits++;
+        } else if (lsp_state == LSP_ACTIVE && i + 7 <= n && (v[i] | 0x20) == 'l' &&
+                   (v[i + 1] | 0x20) == 's' && (v[i + 2] | 0x20) == 'p' &&
+                   (v[i + 3] | 0x20) == 'o' && (v[i + 4] | 0x20) == 's' &&
+                   (v[i + 5] | 0x20) == 'e' && (v[i + 6] | 0x20) == 'd') {
+            v[i] = 'z'; v[i + 1] = 'z'; v[i + 2] = 'z';
+            v[i + 3] = 'z'; v[i + 4] = 'z'; v[i + 5] = 'z'; v[i + 6] = 'z';
             hits++;
         }
     }
@@ -190,8 +386,9 @@ static struct kprobe sp_kp = {
 static int o3sh_show(struct seq_file *m, void *v)
 {
     seq_printf(m,
-               "o3selhide sp_seen=%lu sp_hits=%lu sp_reg=%d tx_filtered=%lu swaps=%d fake=%d\n",
-               sp_seen, sp_hits, sp_reg_ret, tx_filtered, swaps, fake_ready);
+               "o3selhide sp_seen=%lu sp_hits=%lu sp_reg=%d tx_filtered=%lu lsp=%d lsp_reg=%d lsp_hits=%lu swaps=%d fake=%d\n",
+               sp_seen, sp_hits, sp_reg_ret, tx_filtered, lsp_state, lsp_reg_ret,
+               lsp_hits, swaps, fake_ready);
     return 0;
 }
 
@@ -270,6 +467,127 @@ static ssize_t o3_fix_access_seqno(char *buf, ssize_t rv)
     return rv;
 }
 
+static bool request_is_apk_data(const char *buf, size_t size)
+{
+    return field_equals_ci(buf, size, 0, "u:r:system_server:s0") &&
+           field_equals_ci(buf, size, 1, "u:object_r:apk_data_file:s0") &&
+           third_token_int(buf, size) == 6;
+}
+
+/* selinuxfs returns the whole allowed mask for the class.  v28 swapped the
+ * target type, which zeroed read/getattr/open as well as execute.  Clear only
+ * FILE__EXECUTE in the returned mask, keeping the rest of the response intact. */
+#define FILE_EXECUTE_BIT 0x00004000UL
+
+static bool clear_first_hex_bit(char *buf, ssize_t rv, unsigned long bit)
+{
+    ssize_t i = 0;
+    unsigned long v = 0;
+    int w = 0, k;
+    char tmp[9];
+
+    if (!buf || rv <= 0)
+        return false;
+    while (i < rv && buf[i] != ' ') {
+        char c = buf[i];
+        unsigned int d;
+
+        if (c >= '0' && c <= '9')
+            d = (unsigned int)(c - '0');
+        else if (c >= 'a' && c <= 'f')
+            d = (unsigned int)(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F')
+            d = (unsigned int)(c - 'A' + 10);
+        else
+            return false;
+        if (w >= 8)
+            return false;
+        v = (v << 4) | d;
+        w++;
+        i++;
+    }
+    if (w == 0 || i >= rv || buf[i] != ' ')
+        return false;
+    v &= ~bit;
+    {
+        unsigned long t = v;
+        int digits = 1;
+
+        while (t >>= 4)
+            digits++;
+        if (digits < w)
+            return false;
+    }
+    k = scnprintf(tmp, sizeof(tmp), "%lx", v);
+    if (k != w)
+        return false;
+    memcpy(buf, tmp, (size_t)w);
+    return true;
+}
+
+static void maybe_rewrite_access(char *buf, size_t size)
+{
+    bool hit = false;
+    if (!buf || size == 0)
+        return;
+    if (field_contains_ci(buf, size, 1, "lsposed_file")) {
+        hit = replace_second_token(buf, size, "u:object_r:zzzzzzz:s0");
+    } else if (field_equals_ci(buf, size, 0, "u:r:system_server:s0") &&
+               field_equals_ci(buf, size, 1, "u:r:system_server:s0") &&
+               third_token_int(buf, size) == 2) {
+        hit = replace_second_token(buf, size, "u:r:untrusted_app:s0");
+    }
+    if (hit)
+        lsp_hits++;
+}
+
+static size_t replace_lsposed_ci(char *b, size_t n)
+{
+    size_t i, hits = 0;
+    if (!b || n < 7)
+        return 0;
+    for (i = 0; i + 7 <= n; i++) {
+        if ((b[i] | 0x20) == 'l' && (b[i + 1] | 0x20) == 's' &&
+            (b[i + 2] | 0x20) == 'p' && (b[i + 3] | 0x20) == 'o' &&
+            (b[i + 4] | 0x20) == 's' && (b[i + 5] | 0x20) == 'e' &&
+            (b[i + 6] | 0x20) == 'd') {
+            b[i] = 'z'; b[i + 1] = 'z'; b[i + 2] = 'z'; b[i + 3] = 'z';
+            b[i + 4] = 'z'; b[i + 5] = 'z'; b[i + 6] = 'z';
+            hits++;
+        }
+    }
+    return hits;
+}
+
+static int ctxlsp_pre(struct kprobe *p, struct pt_regs *regs)
+{
+    unsigned int uid = current_uid().val;
+    if (lsp_state != LSP_ACTIVE || (!fake_all && (int)uid < min_uid))
+        return 0;
+    if (replace_lsposed_ci((char *)regs->regs[1], (size_t)regs->regs[2]))
+        lsp_hits++;
+    return 0;
+}
+
+static struct kprobe ctxlsp_kp = {
+    .symbol_name = "sel_write_context",
+    .pre_handler = ctxlsp_pre,
+};
+
+static int acc_pre(struct kprobe *p, struct pt_regs *regs)
+{
+    unsigned int uid = current_uid().val;
+    if (lsp_state != LSP_ACTIVE || (!fake_all && (int)uid < min_uid))
+        return 0;
+    maybe_rewrite_access((char *)regs->regs[1], (size_t)regs->regs[2]);
+    return 0;
+}
+
+static struct kprobe acc_kp = {
+    .symbol_name = "sel_write_access",
+    .pre_handler = acc_pre,
+};
+
 static ssize_t o3_wr_dispatch(struct file *file, char *buf, size_t size)
 {
     unsigned long tgt = this_cpu_read(wr_target);
@@ -278,9 +596,8 @@ static ssize_t o3_wr_dispatch(struct file *file, char *buf, size_t size)
     if (!fake_all && (int)uid < min_uid)
         goto pass;
     if (buf_has_ksu(buf, size)) {
+        scrub_ksu_fields(buf, size);
         tx_filtered++;
-        pr_info("o3selhide: filtered ksu transaction uid=%u size=%zu\n", uid, size);
-        return -EINVAL;
     }
 pass:
     if (tgt == (unsigned long)orig_ctx) {
@@ -292,8 +609,13 @@ pass:
         return orig_ctx(file, buf, size);
     }
     if (tgt == (unsigned long)orig_acc) {
+        bool apk_data = (lsp_state == LSP_ACTIVE) && request_is_apk_data(buf, size);
         ssize_t rv = orig_acc(file, buf, size);
         int before = access_seqno_of(buf, rv);
+        if (rv > 0 && apk_data &&
+            (fake_all || (int)uid >= min_uid) &&
+            clear_first_hex_bit(buf, rv, FILE_EXECUTE_BIT))
+            lsp_hits++;
         if (rv > 0 && (fake_all || (int)uid >= min_uid))
             rv = o3_fix_access_seqno(buf, rv);
         if ((int)uid >= 10000) {
@@ -366,9 +688,40 @@ static struct kretprobe krp = {
     .maxactive = 64,
 };
 
+/* Register both LSPosed entry probes as one unit.  A partial registration is
+ * rolled back; the status/seqno path stays live and lsp_state stays -1. */
+static int register_lsp_probes(void)
+{
+    int ret;
+
+    lsp_state = LSP_UNAVAILABLE;
+    ret = register_kprobe(&acc_kp);
+    if (ret) {
+        lsp_reg_ret = ret;
+        pr_info("o3selhide: lsp access kprobe ret=%d, fallback\n", ret);
+        return ret;
+    }
+    acc_kp_ok = true;
+    ret = register_kprobe(&ctxlsp_kp);
+    if (ret) {
+        lsp_reg_ret = ret;
+        unregister_kprobe(&acc_kp);
+        acc_kp_ok = false;
+        pr_info("o3selhide: lsp context kprobe ret=%d, fallback\n", ret);
+        return ret;
+    }
+    ctxlsp_kp_ok = true;
+    lsp_state = LSP_ACTIVE;
+    lsp_reg_ret = 0;
+    pr_info("o3selhide: lsp active acc=%px ctx=%px\n",
+            (void *)acc_kp.addr, (void *)ctxlsp_kp.addr);
+    return 0;
+}
+
 static int __init o3selhide_init(void)
 {
     int ret;
+    int tx_ret = -1;
     fake_status = alloc_page(GFP_KERNEL | __GFP_ZERO);
     if (!fake_status) {
         pr_err("o3selhide: init page alloc failed\n");
@@ -381,8 +734,9 @@ static int __init o3selhide_init(void)
         return ret;
     }
     if (filter_ksu) {
-        ret = setup_tx_filter();
-        pr_info("o3selhide: tx filter ret=%d ctx=%px acc=%px\n", ret,
+        tx_ret = setup_tx_filter();
+        ret = tx_ret;
+        pr_info("o3selhide: tx filter ret=%d ctx=%px acc=%px\n", tx_ret,
                 (void *)orig_ctx, (void *)orig_acc);
     }
     if (norm_setprocattr) {
@@ -390,6 +744,17 @@ static int __init o3selhide_init(void)
         sp_reg_ret = ret;
         pr_info("o3selhide: setprocattr normalizer ret=%d addr=%px\n", ret,
                 (void *)sp_kp.addr);
+    }
+    if (!enable_lsp) {
+        lsp_state = LSP_DISABLED;
+        lsp_reg_ret = 0;
+        pr_info("o3selhide: lsp disabled at load\n");
+    } else if (tx_ret) {
+        lsp_state = LSP_UNAVAILABLE;
+        lsp_reg_ret = tx_ret;
+        pr_info("o3selhide: lsp unavailable (tx filter ret=%d), fallback\n", tx_ret);
+    } else {
+        register_lsp_probes();
     }
     if (debug_proc)
         proc_create("o3sh", 0444, NULL, &o3sh_pops);
@@ -408,6 +773,10 @@ static void __exit o3selhide_exit(void)
         unregister_kprobe(&wr_kp);
     if (norm_setprocattr && sp_kp.addr)
         unregister_kprobe(&sp_kp);
+    if (acc_kp_ok)
+        unregister_kprobe(&acc_kp);
+    if (ctxlsp_kp_ok)
+        unregister_kprobe(&ctxlsp_kp);
     if (debug_proc)
         remove_proc_entry("o3sh", NULL);
     if (fake_status)
@@ -418,4 +787,4 @@ static void __exit o3selhide_exit(void)
 module_init(o3selhide_init);
 module_exit(o3selhide_exit);
 MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("O3 SELinux status-hide companion (kretprobe fallback)");
+MODULE_DESCRIPTION("O3 SELinux status-hide companion (v4.3.0, compat-gated)");

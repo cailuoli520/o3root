@@ -356,7 +356,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    v4.1.0 默认传统模式保持该行为，新增的自适应模式与自定义 `.ko` 未真机验证；
    v4.1.1–v4.2.0 未改 O1 路径（v4.1.2 只修自定义 `.ko` 选择器）。
 
-### v4.0.1–v4.2.0 —— status companion（`o3selhide.ko`）
+### v4.0.1–v4.3.0 —— status companion（`o3selhide.ko`）
 
 v4.0.1 把 SELinux status companion 作为独立 LKM 放进 APK `assets/`，由 App 经
 Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_module`——顺序
@@ -365,31 +365,35 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
 
 1. App：`Main` 读 `assets/o3selhide.ko`，`PayloadRunner.setCompanion(bytes)`；
    经 stdin 把字节推到 `/data/local/tmp/o3selhide.ko`（`chmod 644`），导出
-   `O3P_COMPANION_KO` 与 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）。
+   `O3P_COMPANION_KO` 与 `O3P_COMPANION_PARAM`（默认 `min_uid=10000 enable_lsp=0`）。
 2. 载荷：`armed_tail()` 在 `ROOT_OK` 后调 `companion_load()`，`finit_module`
-   该文件，日志 `COMPANION load rc=0 errno=0 param=min_uid=10000`；失败只打印
+   该文件，日志 `COMPANION load rc=0 errno=0 param=min_uid=10000 enable_lsp=…`；失败只打印
    rc/errno，不阻断提权与 KSU 加载。
-3. companion（v4.1.0 为 v4，222,256 B；v4.1.1 起为 224,496 B，v4.1.2/v4.2.0 不变，sha256
-   `4c6eb682…`）：`hide_self` 用
+3. companion（v4.1.0 为 v4 222,256 B；公开 v4.1.1 为 224,496 B / `4c6eb682…`；
+   公开 v4.2.1 为 v9 237,752 B；主线内部 v4.3.0 为 255,816 B / `ea0e2aa8…`）：`hide_self` 用
    `kobject_del(&THIS_MODULE->mkobj.kobj)` + `list_del_init(&THIS_MODULE->list)`
    让模块从 `/proc/modules` 与 `/sys/module` 消失（不可安全卸载，只能重启恢复）；
    `filter_ksu` 解析 `selinux_transaction_write` 与 `write_op[]` 表项
    （`sel_write_context` / `sel_write_access`），在前 64 条指令里找 `blr x8`
    调用点，kprobe pre-handler 把 `x8` 换成分发函数：连接进程 uid≥`min_uid` 且
-   写入 buffer 含 `"ksu"` 时返回 `-EINVAL`，否则转原 handler；kretprobe
+   写入 buffer 前三个字段含 `"ksu"` 时原地替换为等长 `"zzz"`（v29 起不再返回
+   `-EINVAL`），否则转原 handler；kretprobe
    `sel_open_handle_status`（v4.0.1 起）对 uid≥`min_uid` 的进程伪造
    `/sys/fs/selinux/status` 页（`fake_all` 可放开门槛）。v4.1.1 增加
    `access` 响应 `seqno` 改写：`sel_write_access` 返回后，对 app uid ≥ 10000 把
    av_decision ASCII 响应的第 5 个字段（`seqno`，KernelSU 注入规则后为 2）
    改写为干净启动值 1，其余字段与策略判定不动（上游用注入前 backup policy 计算
    `seqno=1`；我们拿不到 backup policy，只能在响应里改写）。
-4. 边界：只在 status 页与这两条写路径层面隐藏；`filter_ksu` 只对含 `"ksu"` 的
+4. 边界：只在 status 页与这两条写路径层面隐藏；`filter_ksu` 只对前三个字段含 `"ksu"` 的
    写入且仅 app uid≥10000 生效；`hide_self` 若调用 `rmmod` 不可行，只能重启。
    原理与真机记录见 `docs/research/SELINUX-HIDE.zh-CN.md`（该文件保留 PoC 阶段
    结论并新增 v4.1.1 解决章节，最终以 `payload/companion/o3selhide.c` 为准）。
-5. v4.1.2 与 v4.2.0 未改 companion（仍 224,496 B，sha256 `4c6eb682…`）：v4.1.2
+5. v4.1.2 与 v4.2.0 未改 companion（公开版仍 224,496 B / 237,752 B）：v4.1.2
    只修 O1 自定义 `.ko` 选择；v4.2.0 的可选 wacom 链成功后也加载同一个
-   companion，但加载点在 wacom 链内部、`file_systems` 还原校验之后。
+   companion，但加载点在 wacom 链内部、`file_systems` 还原校验之后。内部 v4.3.0
+   合入 v31 审计逻辑并增加 `enable_lsp` 门控：App 只在精确 yingtian/lhasa 内核传 1，
+   O1/未知内核保持 0；门控打开后才改写 LSPosed 入口并清 apk_data execute 位，
+   任一门控失败回退 v9 行为（见 `docs/COMPANION-COMPATIBILITY.md`）。
 
 ### v4.1.0–v4.1.2 —— O1 内核模块模式与自定义 `.ko`
 

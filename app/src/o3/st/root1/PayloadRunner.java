@@ -19,7 +19,7 @@ public class PayloadRunner implements Runnable {
     private final boolean o1Shadow;
     private final int shadowUid;
     private byte[] companionKo;
-    private String companionParam = "min_uid=10000";
+    private String companionParam = "min_uid=10000 enable_lsp=0";
     private byte[] wacomBin;
     private byte[] wacomFixcred;
     private byte[] wacomFsfix;

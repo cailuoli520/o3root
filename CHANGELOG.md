@@ -2,6 +2,14 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## v4.3.0 — 2026-12-04（内部版，未公开发布）
+
+- **companion 合入主线**：把 v31 审计候选的精确 token 解析、LSPosed 入口改写、`apk_data` execute 位清零合入 `payload/companion/o3selhide.c`，不再只存在于 `work/` 测试源码。
+- **加载期门控**：新增 `enable_lsp`，默认 **0**；App 只在 `yingtian`/`lhasa` 且内核精确匹配 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 时传 1。`lhasa` 只有同内核静态证据、没有独立真机验证；O1 和未知内核一律 OFF。
+- **失败回退**：tx filter 不可用、access/context kprobe 任一注册失败时，模块回滚已注册探针并保留 v9 的 status 页、access seqno 与 KSU 过滤；不会保留半套 LSPosed 改写。
+- **产物**：`payload/companion/o3selhide.ko` 255,816 B，sha256 `ea0e2aa8f3d5027cf2f1e0ff5818d83771e39f95dd8cde431c2663a9d51926a4`；内部 APK 14,669,702 B，sha256 `791db2ec8eed443dfc15e8ded4120640de621125c270e7daaba14882d13c6dce`，versionCode 40300，包名 `o3.st.root1`。
+- **边界**：v4.3.0 尚未做冷启动/wacom/LSPosed 真机复测；LSPosed、KernelSU、Magica 侧信道仍在；不更新 `release/`、不推送、不打 tag。
+
 ## v4.2.1 — 2026-11-30
 
 - **companion LKM（v9）**：在 `security_setprocattr` 处把 app 进程写入的 KSU SELinux 类型（`u:r:ksu:s0` / `u:object_r:ksu_file:s0`）归一化为无效类型。检测器不再把 KSU 识别为“已知 SELinux 上下文”：`attr/current` 返回 EINVAL，`DirtySepolicy` 回到 OK。

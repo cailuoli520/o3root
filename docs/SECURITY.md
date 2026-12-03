@@ -127,13 +127,13 @@ the kernel**, so treat it as code, not data:
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see `docs/TESTING_O1.md`.
 
-### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; unchanged in v4.1.2/v4.2.0)
+### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 internal compatibility gate)
 
 The APK embeds a second, optional module: `assets/o3selhide.ko` (companion v4,
 `payload/companion/o3selhide.c`, GPL-2.0, project code). The app stages it and
 the payload loads it with `finit_module` **before** KernelSU
 (`O3P_COMPANION_KO`, parameters via `O3P_COMPANION_PARAM`, default
-`min_uid=10000`). It is **not** a KernelSU fork and loads independently of the
+`min_uid=10000 enable_lsp=0`). It is **not** a KernelSU fork and loads independently of the
 Traditional/Adaptive choice.
 
 - `access seqno` (v4.1.1) rewrites the seqno token of
@@ -146,12 +146,23 @@ Traditional/Adaptive choice.
   hooks from a determined in-kernel check.
 - `filter_ksu` (default on) kprobes the `blr x8` write-op call inside
   `selinux_transaction_write` and redirects it: writes from app uids
-  ≥ `min_uid` whose `context`/`access` buffer contains "ksu" return `EINVAL`
-  (printed as `o3selhide: filtered ksu transaction uid=… size=…`); all other
-  writes go to the original function.
-- Limits: the filter only covers "ksu"-containing write buffers from app uids
-  ≥ 10000, and the fake status page plus the access-seqno rewrite remain the
-  only faked surface. This is
+  ≥ `min_uid` whose first three fields contain "ksu" are scrubbed in place to
+  `"zzz"` (same length, so the response shape is preserved); all other writes
+  go to the original function.
+- **v4.3.0 internal gate:** `enable_lsp` defaults to 0 and is read at module
+  load. The app sets it to 1 only when the fingerprint contains
+  `/yingtian/` or `/lhasa/` **and** the kernel release is exactly
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`. With the gate on, the
+  module also rewrites the LSPosed entry queries and clears only the
+  `FILE__EXECUTE` bit (0x4000) in apk_data av_decision responses. The access and
+  context kprobes register as one unit; tx-filter unavailability or either
+  registration failure rolls back to the v9 status/seqno behavior
+  (`lsp_state=-1`), never a half-applied rewrite. See
+  `docs/COMPANION-COMPATIBILITY.md`.
+- Limits: the KSU filter only covers the first three fields of app-uid
+  `context`/`access` writes, the LSPosed rewrite is gated and itself still
+  leaves timing/side-channel evidence, and the fake status page plus the
+  access-seqno rewrite remain the baseline disguised surface. This is
   hardening/anti-detection work, not a security boundary: a kernel-level
   observer can still see the module and the hooks, and the companion changes
   kernel control flow (kprobe redirection) with the usual panic risk.

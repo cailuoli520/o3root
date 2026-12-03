@@ -112,10 +112,13 @@ missing-shim fallback and uses the rootd-only path on O1. Design and cfg
 contract: `docs/O1_KERNELSU_SHADOW.md` and `payload/shadow/README.md`.
 
 The status companion is built the same way from `payload/companion/`
-(`make KDIR=… ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang modules` +
-`llvm-strip --strip-debug`): `o3selhide.ko` 224,496 B, sha256
-`4c6eb682…0be213` (v4.1.1 added the access-seqno rewrite; v4.1.0 built
-222,256 B / `e0413879…`).
+(`make KDIR=… ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang` + `llvm-strip
+--strip-debug`; the DDK tree rejects the `modules` target, so use the default
+target). On the internal v4.3.0 mainline it is 255,816 B, sha256
+`ea0e2aa8f3d5027cf2f1e0ff5818d83771e39f95dd8cde431c2663a9d51926a4`, with the
+compat gate described in `docs/COMPANION-COMPATIBILITY.md`. The public v4.2.1
+still ships companion v9 (237,752 B, `d6ea2d72…`); v4.1.1 shipped 224,496 B
+(`4c6eb682…`) and v4.1.0 built 222,256 B (`e0413879…`).
 `app/build.sh` always stages the committed `.ko` as `assets/o3selhide.ko`
 (`COMPANION_KO=…` overrides the source; a missing file fails the build), and
 the app passes it to the payload as `O3P_COMPANION_KO`; the payload loads it

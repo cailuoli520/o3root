@@ -733,6 +733,7 @@ public class Main extends Activity implements PayloadSink {
         String kv = System.getProperty("os.version", "");
         append("fingerprint=" + fp);
         append("kernel=" + kv);
+        append("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv));
         boolean kernelOk = EXPECT_KERNEL.equals(kv);
         boolean o1Kernel = O1Profile.isAnalysedKernel(kv);
         /* OS4.0.0.x on O1 may carry other builds of the same 6.18.21
@@ -1328,6 +1329,9 @@ public class Main extends Activity implements PayloadSink {
             tvKsu.setTextColor(MUTED);
         }
         append("=== running payload as Shizuku shell ===");
+        final String companionParam = CompanionPolicy.params(Build.FINGERPRINT,
+                System.getProperty("os.version", ""));
+        append("companion params: " + companionParam);
         runBootId = readBootId();
         if (runBootId != null) {
             append("boot_id=" + runBootId);
@@ -1339,12 +1343,12 @@ public class Main extends Activity implements PayloadSink {
             PayloadRunner pr = new PayloadRunner(payloadPath, this, of,
                     customKoBytes, customKoLabel, customKoExtPath, customKoForced,
                     "o1", shadowKoBytes, true, o1ShadowUid);
-            pr.setCompanion(companionKoBytes);
+            pr.setCompanion(companionKoBytes, companionParam);
             new Thread(pr, "payload").start();
         } else {
             PayloadRunner pr2 = new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
-            pr2.setCompanion(companionKoBytes);
+            pr2.setCompanion(companionKoBytes, companionParam);
             if (wacomChain && (!o1Profile
                     || O1Profile.supportsWacom(System.getProperty("os.version", "")))) {
                 append("Wacom 链: 本次运行使用实验性 wacom 路径（默认链不参与）");
