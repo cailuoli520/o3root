@@ -8,14 +8,32 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-11-25)
+## Current publication state (2026-12-04)
 
-> **Local v4.3.2 release candidate (2026-12-04):** `release/o3root2-v4.3.2.apk`
-> (14,673,800 B, sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`,
-> versionCode 40302) and `release/SHA256SUMS.txt` are prepared locally with the
-> existing official signer. It has **not** been uploaded, tagged, or attached to
-> a remote release; the remote Latest below is still v4.2.x until an authorized
-> publish step updates this section.
+- **v4.3.2 is published from `main` with tag `v4.3.2`.** The release source is
+  the Codeberg mirror `ssh://git@codeberg.org/zsw125/1.git`. This is the first
+  public release of the v4.3 companion line (LSPosed/apk_data gating, wacom
+  `O3P_COMPANION_PARAM`, and the `system_server/self` single-bit execmem fix).
+- Release artifact: `release/o3root2-v4.3.2.apk` (14,673,800 B, sha256
+  `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`,
+  versionCode 40302) and `release/SHA256SUMS.txt`; official signer unchanged
+  from v4.2.1 (certificate SHA-256 `454260ca…09953`). Release notes:
+  `release/RELEASE_NOTES_v4.3.2.md`.
+- Upgrade verification: official v4.2.1 → v4.3.2 `adb install -r` returned
+  `Success`; same signature, versionCode 40302, `firstInstallTime` preserved
+  (2026-12-04 19:01:38), app launches and shows v4.3.2. The test device had a
+  test-signed build first, so it was uninstalled before this check; normal
+  official v4.2.1 users upgrade in place without uninstalling. Detail:
+  `work/ktool/V432-UPGRADE-TEST.md`.
+- The GitLab private mirror was **not** updated in this publish step; GitHub
+  remains suspended. Push only to Codeberg unless a separate authorization
+  names GitLab.
+- The release page should attach `release/o3root2-v4.3.2.apk`,
+  `release/SHA256SUMS.txt` and `release/RELEASE_NOTES_v4.3.2.md`. The command
+  examples in the historical sections use v4.2.0; substitute v4.3.2. The detailed
+  v4.2.0 text below is historical.
+
+## Historical publication state (2026-11-25; v4.2.0)
 
 - `main` head: the v4.2.0 release commit (`git log -1`); tag `v4.2.0` → that
   commit. Tags `v4.1.2` (previous release; its APK stays in `release/`),

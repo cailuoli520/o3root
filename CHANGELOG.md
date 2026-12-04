@@ -9,7 +9,8 @@
 - **产物**：`payload/companion/o3selhide.ko` 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；公开 APK `release/o3root2-v4.3.2.apk` 14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302，包名 `o3.st.root1`；APK `assets/o3selhide.ko` 与 KO 同 hash；`o3w`/`ksu_relink` 未变。
 - **签名**：正式包使用项目既有发布证书（CN=Ennea O3V2 Patched，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），与 v4.2.1 同签名，可直接覆盖安装；不要用内部测试证书包覆盖正式版。
 - **真机验证（2026-12-04，yingtian）**：冷启动 → 手动 Shizuku → wacom → LSPosed 软重启后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`，设备 KO 为 `a3989ffc…`。春秋 Native check-Eros 4.6.4 的唯一异常变为“USB 调试已开启”，原 `dsp_bypass system_server/self scrubbed verdict` 未再出现；Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与 `apk_data execute` 均为 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0；用户现场观察 Maple 仍为 335/335 完美。
-- **边界**：单台 yingtian、单次冷启动 + 软重启；春秋只剩 USB 调试 warning，不能宣称春秋整体 CLEAR；Duck 的 Dangerous Apps 本次回到 DANGER、TEE 仍 DANGER，均归因第三方环境/设备，不是 companion 修改。Maple 无文本导出。`release/o3root2-v4.3.2.apk` 与 `release/SHA256SUMS.txt` 已归档；本轮未推送、未打 tag，公开发布动作等待后续授权。
+- **边界**：单台 yingtian、单次冷启动 + 软重启；春秋只剩 USB 调试 warning，不能宣称春秋整体 CLEAR；Duck 的 Dangerous Apps 本次回到 DANGER、TEE 仍 DANGER，均归因第三方环境/设备，不是 companion 修改。Maple 无文本导出。`release/o3root2-v4.3.2.apk` 与 `release/SHA256SUMS.txt` 已归档；本轮作为正式版发布，Codeberg `main` + tag `v4.3.2` 为发布源；GitLab 未推送、GitHub 仍 suspended。
+- **覆盖安装验证**：官方 v4.2.1 → v4.3.2 在 `yingtian` 上 `adb install -r` 返回 `Success`，同签名（安装签名哈希 `7afc2e04`）、versionCode 40302、`firstInstallTime` 保持 2026-12-04 19:01:38、`lastUpdateTime` 19:01:43；启动 `.Main` 正常并显示 v4.3.2。测试机原为测试签名包，验证前必须先卸载，因而旧测试数据被清空；正常官方 v4.2.1 升级不卸载。详见 `work/ktool/V432-UPGRADE-TEST.md`。
 
 ## v4.3.1 — 2026-12-04（内部版，未公开发布）
 

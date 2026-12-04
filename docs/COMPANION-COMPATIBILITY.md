@@ -3,7 +3,7 @@
 > 本文只描述 `payload/companion/o3selhide.c` 的主线 companion 与 App 门控。
 >
 > **状态：v4.3.2 已作为公开发布归档为 `release/o3root2-v4.3.2.apk`（14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302 / versionName `4.3.2`，`release/SHA256SUMS.txt` 已收录）。**
-> 使用与 v4.2.1 相同的官方签名证书（CN=Ennea O3V2 Patched，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖安装。v4.3.0 / v4.3.1 仍是历史内部构建（未进 `release/`），v4.2.1（companion v9）是上一公开发布基线；本轮尚未推送、未打 tag。
+> 使用与 v4.2.1 相同的官方签名证书（CN=Ennea O3V2 Patched，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖安装。v4.3.0 / v4.3.1 仍是历史内部构建（未进 `release/`），v4.2.1（companion v9）是上一公开发布基线；v4.3.2 已推送 Codeberg `main` + tag `v4.3.2`（GitLab 未更新、GitHub suspended），并完成官方 v4.2.1→v4.3.2 覆盖安装验证。
 
 ## 1. 设计边界
 
@@ -64,7 +64,7 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 - LSPosed/KernelSU/Magica 的侧信道不能保证永久消失；v4.3.1/v4.3.2 的 Maple 全 CLEAR、Duck 的 SELinux/LSPosed CLEAR，但 v4.3.2 Duck 仍整体 DANGER（Dangerous Apps、TEE），不能宣称检测器全 CLEAN；这两项属第三方/设备判定，不是 companion 修改。
 - 模块自隐藏后不能用 `rmmod` 正常卸载；要清除必须重启。
 - `enable_lsp=1` 的 lhasa 仍缺独立真机证据；发布前若要支持 lhasa，应补一台实机或继续保持 OFF。
-- v4.3.2 已按公开发布口径归档：APK、companion 与 `release/SHA256SUMS.txt` 均已更新，签名与 v4.2.1 相同；本轮尚未推送、未打 tag。
+- v4.3.2 已按公开发布口径归档：APK、companion 与 `release/SHA256SUMS.txt` 均已更新，签名与 v4.2.1 相同；已推送 Codeberg `main` + tag `v4.3.2`，并完成官方 v4.2.1→v4.3.2 覆盖安装验证。
 
 ## 6. v4.3.1 wacom 参数修复
 
