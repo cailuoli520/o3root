@@ -5,7 +5,7 @@ This tree is publish-ready: `main` branch, MIT license, third-party notices,
 both text and binaries. The earlier GitHub host is suspended: treat old GitHub
 URLs, releases and issue numbers as historical and publish to the current
 mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
-and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
+and **Codeberg second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
 ## Current publication state (2026-12-04)
@@ -28,10 +28,16 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 - The GitLab private mirror was **not** updated in this publish step; GitHub
   remains suspended. Push only to Codeberg unless a separate authorization
   names GitLab.
-- The release page should attach `release/o3root2-v4.3.2.apk`,
-  `release/SHA256SUMS.txt` and `release/RELEASE_NOTES_v4.3.2.md`. The command
-  examples in the historical sections use v4.2.0; substitute v4.3.2. The detailed
-  v4.2.0 text below is historical.
+- The Codeberg release **v4.3.2** is live at
+  `https://codeberg.org/zsw125/1/releases/tag/v4.3.2` with three assets:
+  `o3root2-v4.3.2.apk` (14,673,800 B, sha256
+  `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`),
+  `SHA256SUMS.txt` (946 B) and `RELEASE_NOTES_v4.3.2.md` (3,707 B). The
+  downloaded release APK was re-hashed after upload and matches. The Codeberg
+  API reports the repository as private; release/download access follows repo
+  visibility and should not be changed without explicit owner authorization.
+  The command examples in the historical sections use v4.2.0; substitute
+  v4.3.2. The detailed v4.2.0 text below is historical.
 
 ## Historical publication state (2026-11-25; v4.2.0)
 
