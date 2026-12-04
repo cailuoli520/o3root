@@ -114,12 +114,16 @@ contract: `docs/O1_KERNELSU_SHADOW.md` and `payload/shadow/README.md`.
 The status companion is built the same way from `payload/companion/`
 (`make KDIR=… ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang` + `llvm-strip
 --strip-debug`; the DDK tree rejects the `modules` target, so use the default
-target). On the internal v4.3.2 mainline it is 256,344 B, sha256
+target). The public v4.3.2 release ships it at 256,344 B, sha256
 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, with the
-compat gate described in `docs/COMPANION-COMPATIBILITY.md`. v4.3.2 adds the
-system_server/self single-bit `PROCESS__EXECMEM` clear (same-width hex). The public v4.2.1
-still ships companion v9 (237,752 B, `d6ea2d72…`); v4.1.1 shipped 224,496 B
-(`4c6eb682…`) and v4.1.0 built 222,256 B (`e0413879…`).
+compat gate described in `docs/COMPANION-COMPATIBILITY.md`. v4.3.2 ships the
+compatibility gate and the system_server/self single-bit `PROCESS__EXECMEM`
+clear (same-width hex); the wacom helper `o3w` is unchanged at 34,056 B /
+`feca62b7…` and the wacom chain forwards `O3P_COMPANION_PARAM` to
+`ksu_relink`. v4.3.0/v4.3.1 were internal builds and were never in
+`release/`. The previous public release v4.2.1 shipped companion v9
+(237,752 B, `d6ea2d72…`); v4.1.1 shipped 224,496 B (`4c6eb682…`) and v4.1.0
+built 222,256 B (`e0413879…`).
 `app/build.sh` always stages the committed `.ko` as `assets/o3selhide.ko`
 (`COMPANION_KO=…` overrides the source; a missing file fails the build), and
 the app passes it to the payload as `O3P_COMPANION_KO`; the payload loads it
@@ -142,10 +146,11 @@ v3.1/v3.1.1 only add Java sources (`CustomKo`, `KoResult`, `KoChoice`,
 are unchanged. v3.2 adds `BuildInfo` (version + console switch) and
 `ClickCopyLog`, and makes the LogBox selectable/copyable. The test variant is
 built with `BETA=1` plus `BETA_VERSION`/`BETA_CODE` (defaults
-`3.2.1-console`/18; the verify-only variant is `4.2.0-o1-test`/40201), generating
+`4.3.2-o1-test`/40303; the generated manifest falls back to
+`3.2.1-console`/18 when they are unset), generating
 `build/gen/BuildInfo.java` and `build/AndroidManifest.xml` with a hidden
 `ConsoleActivity`; the stable build compiles the tracked `BuildInfo.java`
-(`CONSOLE=false`, `O1_SHADOW=true`, `4.2.0`) and excludes
+(`CONSOLE=false`, `O1_SHADOW=true`, `4.3.2`) and excludes
 `ConsoleActivity.java`/`ConsoleGate.java`.
 `VERIFY_BETA=1 bash scripts/verify.sh` builds and checks both variants.
 
@@ -188,9 +193,9 @@ path (`O1LkmValidator`, OK/WARN/FAIL), and stages the status companion before
 KernelSU (`O3P_COMPANION_KO`); v4.1.2 fixes the app-side O1 custom-`.ko`
 picker. v4.2.0 additionally stages the optional wacom assets and adds the
 default-OFF "Experimental Wacom kernel chain" toggle (`yingtian` only; hidden
-on O1). The stable version is 4.2.0 (versionCode 40200); the test variant is
-`BETA=1 BETA_VERSION=4.2.0-o1-test BETA_CODE=40201 bash app/build.sh`
-(versionName `4.2.0-o1-test`, versionCode 40201, hidden console).
+on O1). The current public release is 4.3.2 (versionCode 40302); the test
+variant is `BETA=1 BETA_VERSION=4.3.2-o1-test BETA_CODE=40303 bash app/build.sh`
+(versionName `4.3.2-o1-test`, versionCode 40303, hidden console).
 
 You can run the payload directly on the device (root/shell):
 
@@ -292,7 +297,38 @@ sheet with that file through the read-only `o3.st.root1.logs` ContentProvider.
 
 ## Reproducibility
 
-Reference build (v4.2.0, `release/o3root2-v4.2.0.apk`):
+Reference build (v4.3.2, `release/o3root2-v4.3.2.apk`):
+
+- APK `14,673,800` bytes
+- `sha256 ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`
+- versionCode 40302 / versionName `4.3.2`; package `o3.st.root1`. It uses the
+  same official signer as v4.2.1 (CN=Ennea O3V2 Patched, certificate SHA-256
+  `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`), so it
+  upgrades in place; `release/SHA256SUMS.txt` lists it.
+- companion `assets/o3selhide.ko` (also
+  `payload/companion/o3selhide.ko`) `256,344` bytes, `sha256
+  a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`; the
+  wacom helper `assets/o3w` is `34,056` bytes, `sha256
+  feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`. The
+  embedded payload, shadow shim and four-LKM container are byte-identical to
+  v4.2.1.
+- Verified scope: one `yingtian` cold boot with the wacom chain and an LSPosed
+  soft reboot; Duck Build 1159 reports SELinux and LSPosed CLEAR, with
+  `system_server/self execmem` and `apk_data execute` DENIED/DENIED and
+  DirtySepolicy compatibility=OK, Invalid=0; 春秋 Native check-Eros 4.6.4
+  leaves only the USB-debugging warning (the former `dsp_bypass
+  system_server/self scrubbed verdict` is gone); Maple was observed at
+  335/335. Duck still reports 2 DANGER (Dangerous Apps, TEE) / 2 WARNING /
+  20 READY — those are third-party/device verdicts, so the detector is not
+  fully CLEAN.
+
+v4.2.1 (`release/o3root2-v4.2.1.apk`, `14,665,608` bytes,
+`sha256 3ddfe6e10778d0b3f4637f5c9df37b0d7605bc8c5d64aeb3c8c5a6eca150b4fa`,
+versionCode 40210) was the previous public release: a companion-only v9 patch
+(companion `237,752` bytes, `sha256 d6ea2d72…`) with the same payload, shadow
+shim and wacom assets.
+
+Previous reference build (v4.2.0, `release/o3root2-v4.2.0.apk`):
 
 - APK `14,661,512` bytes
 - `sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`

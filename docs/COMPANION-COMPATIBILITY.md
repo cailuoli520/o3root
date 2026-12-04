@@ -1,9 +1,9 @@
-# Companion 兼容性与回退（v4.3.2 内部版）
+# Companion 兼容性与回退（v4.3.2 公开发布）
 
 > 本文只描述 `payload/companion/o3selhide.c` 的主线 companion 与 App 门控。
 >
-> **状态：v4.3.2 内部构建，未公开发布、未打 tag、未更新 `release/SHA256SUMS.txt`。**
-> 公开发布基线仍是 v4.2.1（companion v9）。
+> **状态：v4.3.2 已作为公开发布归档为 `release/o3root2-v4.3.2.apk`（14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302 / versionName `4.3.2`，`release/SHA256SUMS.txt` 已收录）。**
+> 使用与 v4.2.1 相同的官方签名证书（CN=Ennea O3V2 Patched，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖安装。v4.3.0 / v4.3.1 仍是历史内部构建（未进 `release/`），v4.2.1（companion v9）是上一公开发布基线；本轮尚未推送、未打 tag。
 
 ## 1. 设计边界
 
@@ -48,7 +48,7 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 
 ## 5. 验证与剩余风险
 
-已验证（截至内部版构建）：
+已验证（截至 v4.3.2 公开发布）：
 
 - `scripts/verify.sh` 的 companion sha256、APK 版本与 assets 检查应通过。
 - 主机单测：`work/ktool/v30_unit_test.c`（只清 execute、无前导零、掩码不变）、`v31_field_test.c`（字段边界/NUL）与 `v432_unit_test.c`（execmem 单 bit、同宽回写、apk_data 不回归、请求识别）通过。
@@ -61,10 +61,10 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 
 已知限制：
 
-- LSPosed/KernelSU/Magica 的侧信道不能保证永久消失；v4.3.1/v4.3.2 的 Maple 全 CLEAR、Duck 的 SELinux/LSPosed CLEAR，但 v4.3.2 Duck 仍整体 DANGER（Dangerous Apps、TEE），不能宣称检测器全 CLEAN。
+- LSPosed/KernelSU/Magica 的侧信道不能保证永久消失；v4.3.1/v4.3.2 的 Maple 全 CLEAR、Duck 的 SELinux/LSPosed CLEAR，但 v4.3.2 Duck 仍整体 DANGER（Dangerous Apps、TEE），不能宣称检测器全 CLEAN；这两项属第三方/设备判定，不是 companion 修改。
 - 模块自隐藏后不能用 `rmmod` 正常卸载；要清除必须重启。
 - `enable_lsp=1` 的 lhasa 仍缺独立真机证据；发布前若要支持 lhasa，应补一台实机或继续保持 OFF。
-- 内部版未做公开发布校验；`release/`、tag、公开 SHA256SUMS 均未变化。
+- v4.3.2 已按公开发布口径归档：APK、companion 与 `release/SHA256SUMS.txt` 均已更新，签名与 v4.2.1 相同；本轮尚未推送、未打 tag。
 
 ## 6. v4.3.1 wacom 参数修复
 
@@ -78,6 +78,6 @@ v4.3.1 的 `maybe_rewrite_access()` 在 `u:r:system_server:s0 -> u:r:system_serv
 
 v4.3.2 保留原 target，在 `o3_wr_dispatch()` 的返回路径识别 `request_is_ss_self_process()`，只清 `PROCESS__EXECMEM`（DDK `security/selinux/av_permissions.h:43`，`0x02000000U`）。`clear_first_hex_bit_keep_width()` 用 `%0*lx` 补回原宽度，避免响应长度变化。该改动不改变 apk_data 的 `FILE__EXECUTE`（0x4000）路径，也不改变 `enable_lsp=0` 的 v9 回退路径。
 
-产物：KO 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；内部 APK 14,669,702 B，sha256 `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 40302。
+产物：KO 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；公开发布 APK `release/o3root2-v4.3.2.apk` 14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302，与 v4.2.1 同签名，可直接覆盖安装。此前的内部测试包为 14,669,702 B / `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 同为 40302 但签名不同，不能覆盖正式版。wacom 链的 `o3w` 仍为 34,056 B / `feca62b7…`。
 
 证据边界：主机单测 `work/ktool/v432_unit_test.c` 与 `scripts/verify.sh` 通过；2026-12-04 在 yingtian 完成一次冷启动/wacom/LSPosed 真机回归，春秋只剩 USB 调试 warning，原 `dsp_bypass` 告警未再出现，Duck 的 execmem 与 apk_data execute 均为 DENIED/DENIED。本次只有单机单次、未导出 Maple 文本，且未逐项验证 fork/getsched 等 self 位的运行时正对照，不能扩大为所有机型/所有检测器 CLEAR。

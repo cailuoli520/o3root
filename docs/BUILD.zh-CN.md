@@ -118,15 +118,17 @@ skip-KSU rootd 路径。垫片是 GPL-2.0 原创代码，配置结构 magic `0x4
 
 v4.0.1 起发布 APK 还带一个 GPL-2.0 的 status companion；v4.1.0 的 v4 版本增加
 `hide_self` 与 `filter_ksu`，v4.1.1 再增加对 `/sys/fs/selinux/access` 响应中
-`seqno` 的改写（app uid ≥ 10000 时改回干净启动值 1）。主线内部 v4.3.2 参考产物是
+`seqno` 的改写（app uid ≥ 10000 时改回干净启动值 1）。v4.3.2 公开发布包的参考产物是
 `payload/companion/o3selhide.ko`（256,344 B，`sha256 a3989ffc…`），带 `enable_lsp`
-加载期门控（默认 0）与 system_server/self 单 bit execmem 修正；公开 v4.2.1 仍带 v9
-（237,752 B / `d6ea2d72…`），v4.1.1 为 224,496 B / `4c6eb682…`。可以用同一个 DDK 内核树重建：
+加载期门控（默认 0）与 system_server/self 单 bit execmem 修正；wacom 链的 `o3w`
+保持 34,056 B / `feca62b7…`，并从 v4.3.1 起把 `O3P_COMPANION_PARAM` 传给
+`ksu_relink`。上一公开版 v4.2.1 仍带 v9（237,752 B / `d6ea2d72…`），v4.1.1 为
+224,496 B / `4c6eb682…`；v4.3.0 / v4.3.1 是历史内部构建，未进 `release/`。可以用同一个 DDK 内核树重建：
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
      ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang
-# -> payload/companion/o3selhide.ko（v4.3.2 内部版 256,344 B，sha256 a3989ffc…）
+# -> payload/companion/o3selhide.ko（v4.3.2 公开发布 256,344 B，sha256 a3989ffc…）
 # 注意：直接在本目录跑 make 即可；本 Makefile 只有 all 目标，显式 `make modules` 会报无规则。
 ```
 
@@ -302,7 +304,34 @@ App 的 LogBox 会显示载荷每个阶段；用 **导出日志**（v3.3.7.4 起
 
 ## 可复现性
 
-参考构建（v4.2.0，`release/o3root2-v4.2.0.apk`）：
+参考构建（v4.3.2 公开发布，`release/o3root2-v4.3.2.apk`）：
+
+- APK `14,673,800` 字节
+- `sha256 ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`
+- versionCode 40302 / versionName `4.3.2`，包名 `o3.st.root1`；使用与 v4.2.1 相同的
+  官方签名证书（CN=Ennea O3V2 Patched，证书 SHA-256
+  `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接
+  覆盖安装；`release/SHA256SUMS.txt` 已收录。
+- companion `assets/o3selhide.ko`（也即 `payload/companion/o3selhide.ko`）
+  `256,344` 字节，`sha256
+  a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；wacom 链的
+  `assets/o3w` 为 `34,056` 字节，`sha256
+  feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`。APK 内的
+  载荷、影子垫片与四种 LKM 容器与 v4.2.1 逐字节相同。
+- 验证边界：单台 `yingtian`、单次冷启动 + wacom + LSPosed 软重启；Duck Build 1159
+  为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed
+  CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，
+  DirtySepolicy compatibility=OK、Invalid=0；春秋 Native check-Eros 4.6.4 只剩
+  USB 调试 warning，原 `dsp_bypass system_server/self scrubbed verdict` 未再出现；
+  Maple 现场观察 335/335。TEE 与 Dangerous Apps 属第三方/设备判定，不能宣称检测器
+  整体 CLEAN。
+
+上一公开版 v4.2.1（`release/o3root2-v4.2.1.apk`，`14,665,608` 字节，`sha256
+3ddfe6e10778d0b3f4637f5c9df37b0d7605bc8c5d64aeb3c8c5a6eca150b4fa`，versionCode
+40210）是 companion-only 的 v9 修补（companion `237,752` 字节 /
+`d6ea2d72…`），载荷、影子垫片与 wacom 资产与 v4.2.0 相同。
+
+上一参考构建（v4.2.0，`release/o3root2-v4.2.0.apk`）：
 
 - APK `14,661,512` 字节
 - `sha256 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`
@@ -395,18 +424,19 @@ v3.1/v3.1.1 只新增 Java 源文件（`CustomKo`、`KoResult`、`KoChoice`、`K
 `KoApplyTask`、`ClickPickKo`、`LongClearKo`）与载荷里的
 `ko_validate()`/`O3P_CUSTOM_KO`；上面两条构建命令不变。v3.2 新增 `BuildInfo`
 （版本 + 控制台开关）与 `ClickCopyLog`，并让 LogBox 可选中/复制。测试变体用
-`BETA=1` 构建（默认 versionCode 18、versionName `3.2.1-console`；最后一个公开的
+`BETA=1` 构建（默认 versionName `4.3.2-o1-test`、versionCode 40303；生成的
+manifest 在两者未设置时回退到 `3.2.1-console`/18；最后一个公开的
 控制台测试构建是历史里的 `3.3.5-o1-test` / versionCode 26，v3.3.6、v3.3.7.2、v3.3.7.3、
 v3.3.7.4、v4.0.0.0、v4.0.1、v4.1.0 与 v4.1.1 都没有公开发布的测试构建；生成 `build/gen/BuildInfo.java` 与带隐藏
 `ConsoleActivity` 的 `build/AndroidManifest.xml`）；正式版编译跟踪的
-`BuildInfo.java`（`CONSOLE=false`、`O1_SHADOW=true`、`4.1.1`）并排除
+`BuildInfo.java`（`CONSOLE=false`、`O1_SHADOW=true`、`4.3.2`）并排除
 `ConsoleActivity.java`/`ConsoleGate.java`。构建本地测试变体的示例（不是公开发布，
 versionCode 可自行调整）：
-`BETA=1 BETA_VERSION=4.1.0-o1-test BETA_CODE=40101 bash app/build.sh`。
+`BETA=1 BETA_VERSION=4.3.2-o1-test BETA_CODE=40303 bash app/build.sh`。
 `SHADOW=1`（默认）仍会把影子垫片打进变体；`SHADOW=0` 可构建不带垫片、在 O1 上
 只能走 rootd 回退的变体。`VERIFY_BETA=1 bash scripts/verify.sh` 会同时构建并
-检查两个变体（v4.1.1 的 verify 期望 stable `4.1.1`/40101 与 beta
-`4.1.0-o1-test`/40101）。
+检查两个变体（v4.3.2 的 verify 期望 stable `4.3.2`/40302 与 beta
+`4.3.2-o1-test`/40303）。
 
 v3.3 增加实验性 O1（XRING）内核 profile：载荷运行时根据 `uname().release`
 选择 `selinux_state` 链接地址（日志 `SELINUX_PROFILE kernel=… base=… src=…`），

@@ -6,9 +6,9 @@
 这是自动化贡献者在 `AGENTS.md` 之后应读的第二份文档。它记录：实机上真正验证过
 什么、哪些实验已经失败（避免重复）、剩余工作与大致工作量估计。
 
-## 内部构建（v4.3.2，未发布）
+## 公开发布（v4.3.2）
 
-v4.3.2 在 v4.3.1 的 wacom 参数修复和 `enable_lsp` 门控基础上，修正 `system_server -> system_server:process` 查询：不再把 target 换成 `u:r:untrusted_app:s0`，只在返回的 allowed 掩码里清 `PROCESS__EXECMEM`（0x02000000），并用前导零把十六进制字段补回原宽度。这样保留 self 的 fork/getsched/setsched/getcap/setcap/getattr/setrlimit 等合法位，消除春秋 `dsp_bypass system_server/self scrubbed verdict` 的触发条件。Companion KO 256,344 B / `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；内部 APK 14,669,702 B / `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 40302，`assets/o3selhide.ko` 与 KO 同 hash。主机单测 `work/ktool/v432_unit_test.c` 与 `scripts/verify.sh` 通过。2026-12-04 已在 yingtian 完成一次冷启动/wacom/LSPosed 回归：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`；春秋 Native check-Eros 4.6.4 只剩“USB 调试已开启”，原 `dsp_bypass system_server/self scrubbed verdict` 未再出现；Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，DirtySepolicy compatibility=OK；Maple 用户观察保持 335/335 完美。未进 `release/`、未打 tag、未改公开 SHA256SUMS。
+v4.3.2 为 v4.3 companion 线首个公开发布。`release/o3root2-v4.3.2.apk` 14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302；沿用 v4.2.1 发布证书（CN=Ennea O3V2 Patched），可直接覆盖安装。相对 v4.3.1：`system_server -> system_server:process` 不再替换 target，只清 `PROCESS__EXECMEM`（0x02000000），保留 self 的 fork/getsched/setsched/getcap/setcap/getattr/setrlimit 等合法位；用同宽十六进制回写避免响应长度变化。Companion KO 256,344 B / `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；`assets/o3selhide.ko` 与 KO 同 hash。`release/SHA256SUMS.txt` 已更新；本轮未推送、未打 tag。单台 yingtian 冷启动/wacom/LSPosed 回归：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，DirtySepolicy compatibility=OK；春秋只剩 USB 调试 warning；Maple 现场观察 335/335。
 
 ## 内部构建（v4.3.1，未发布）
 

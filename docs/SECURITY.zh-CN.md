@@ -2,7 +2,7 @@
 
 > 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
 
-**适用范围：** v4.2.0（2026-11-25；可选、实验性的 wacom UAF 链）与 v4.1.2（2026-11-21；O1 自定义 `.ko` 选择守卫与管理器配对修复）；v4.1.1（2026-11-18；status companion 的 access seqno 修复）、v4.1.0（2026-11-17；O1 内核模块模式、O1 自定义 `.ko`、status companion v4）与更早版本的其余行为继续适用；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** v4.3.2（2026-12-04；v4.3 companion 线首个公开发布）与 v4.2.1（2026-11-30；companion v9，之前的公开基线）、v4.2.0（2026-11-25；可选、实验性的 wacom UAF 链）、v4.1.2（2026-11-21；O1 自定义 `.ko` 选择守卫与管理器配对修复）；v4.1.1（2026-11-18；status companion 的 access seqno 修复）、v4.1.0（2026-11-17；O1 内核模块模式、O1 自定义 `.ko`、status companion v4）与更早版本的其余行为继续适用；旧 v1.7–v2.1 行为会单独标注。
 
 v4.1.0 在 v4.0.1（首次把 status companion 打包进 APK）之上增加两项 O1 侧能力：
 O1 影子模式可选**传统**（默认，tiann + 影子表）或**自适应**（实验性，按已装管理器
@@ -21,6 +21,19 @@ O1 真机验证，必须按实验性能力对待。**v4.1.1 只更新 status com
 v4.1.2 完全一致。开启后设备会短暂处于内核被临时改写的状态（`panic_on_oops`、
 SELinux permissive、`file_systems` 全局），链自己负责还原并校验，但失败时可能需
 重启。该链仍属实验性，只在一个 `yingtian` 真机上做过一次 App E2E 验证。
+
+v4.3.2 是 v4.3 companion 线首个**公开发布**（2026-12-04）：`enable_lsp` 门控后的
+LSPosed / `apk_data` 改写只在 `yingtian`/`lhasa` 精确内核上生效，wacom 链把
+`O3P_COMPANION_PARAM` 传给 companion，`system_server/self` 只清
+`PROCESS__EXECMEM` 单 bit；默认链、载荷 loader、设备门禁与 O1 路径不变。公开包
+`release/o3root2-v4.3.2.apk` 14,673,800 B，sha256
+`ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，
+versionCode 40302，使用与 v4.2.1 相同的正式签名证书（CN=Ennea O3V2 Patched，
+证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），
+可直接覆盖安装；companion 256,344 B / `a3989ffc…`，`o3w` 34,056 B /
+`feca62b7…`。真机证据与边界见“status companion 的隐藏与过滤”一节：单台
+`yingtian`、单次冷启动 + 软重启，Duck 的 Dangerous Apps/TEE 属第三方/设备判定，
+不能宣称检测器整体 CLEAN。
 
 ## 先读这一节
 
@@ -136,8 +149,8 @@ root 并加载 KernelSU。
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。
    v3.3.5 / v3.3.6 没有影子模式，在 O1 上始终跳过 LKM。
-4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，主线内部
-   v4.3.2 为 256,344 B，公开 v4.2.1 仍为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
+4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.3.2 公开
+   发布包为 256,344 B / `a3989ffc…`；此前公开基线 v4.2.1 为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
    `/data/local/tmp/o3selhide.ko`，载荷在取得 root 之后、加载 KernelSU **之前**
    用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000 enable_lsp=0`）。
    它不参与提权，只做 status 层隐藏、SELinux 写入过滤与 `access` 响应 `seqno`
@@ -162,7 +175,7 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
-- status companion：`/data/local/tmp/o3selhide.ko`（主线内部 v4.3.2 256,344 B；App 从
+- status companion：`/data/local/tmp/o3selhide.ko`（v4.3.2 公开发布包 256,344 B；App 从
   APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - wacom 链（仅在开关打开时）：`/data/local/tmp/o3w/o3w`（0755）、`fixcred.ko`、
   `fsfix.ko`、`ksu_relink`（App 从 APK `assets` 推出）、`ksu.ko`（从载荷内置
@@ -176,7 +189,7 @@ root 并加载 KernelSU。
 
 ## 已知副作用
 
-### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno；v4.3.0 内部版增加门控；v4.3.2 修正 self execmem）
+### status companion 的隐藏与过滤（v4.0.1 起；v4.1.0 扩展；v4.1.1 补齐 access seqno；v4.3.0 起增加门控、v4.3.2 公开发布；v4.3.2 修正 self execmem）
 
 v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发布 APK；v4.1.0
 的 v4 版本增加两个能力：
@@ -194,7 +207,7 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
   App uid ≥ 10000 把 av_decision ASCII 响应的 `seqno` 字段改写为干净启动值 1
   （KernelSU 注入规则后真实值为 2）。只改这一个 token，不改变策略判定结果、
   `allowed` / `auditallow` / `auditdeny` / `flags` 字段与响应长度。
-- **`enable_lsp` 加载期门控（v4.3.0 内部版）**：默认 0；只有 App 在 fingerprint
+- **`enable_lsp` 加载期门控（v4.3.0 起；v4.3.2 公开发布）**：默认 0；只有 App 在 fingerprint
   含 `/yingtian/` 或 `/lhasa/` 且内核精确等于
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 时传 1。门控打开后
   才增加 LSPosed 入口改写、apk_data `FILE__EXECUTE`（0x4000）清零，以及
@@ -202,6 +215,17 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
   （保留 fork/getsched 等 self 位）；两个入口 kprobe 整体注册，任一失败或 tx filter
   不可用都会回滚到 v9 行为（`lsp_state=-1`），不留半套改写。lhasa 只有同内核静态
   证据、无独立真机运行。详见 `docs/COMPANION-COMPATIBILITY.md`。
+
+v4.3.2 的真机回归（2026-12-04，单台 `yingtian`：冷启动 → 手动 Shizuku → wacom →
+LSPosed 软重启）：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与
+`COMPANION_MODULE_LIVE=1`，设备上的 companion KO 为 `a3989ffc…`；Duck Build 1159 为
+**2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY**，SELinux 与 LSPosed
+CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，
+DirtySepolicy `compatibility=OK` / `Invalid=0`；春秋 Native check-Eros 4.6.4
+只剩“USB 调试已开启”warning，原 `dsp_bypass system_server/self scrubbed
+verdict` 未再出现；Maple 现场观察 335/335。TEE 与 Dangerous Apps 属第三方/设备
+判定，**不能宣称检测器整体 CLEAN**；以上是单机单次冷启动 + 软重启证据，不是
+成功率或独立复现。
 
 **边界（不要夸大）：**
 

@@ -76,7 +76,7 @@ LKM（companion 与 wacom 的 o3w / fixcred.ko / fsfix.ko / ksu_relink 都不进
    `g1d099fcb35e0`）与新代 `SELINUX_STATE_O1_CURRENT_STATIC
    0xffffffc082959630`（OS4.0.5.0 / 4.0.6.0，`g284297031c53`），由 `uname`
    release 字符串选择；`O3P_SELINUX_PROFILE=o1` 只标记 O1、不再强制旧常量。
-7. **status companion（v4.0.1 起；v4.1.0 扩展；v4.1.1 补 access seqno；v4.3.1 内部版增加兼容门控；v4.3.2 修正 system_server/self execmem）**：App 把 APK `assets` 里的
+7. **status companion（v4.0.1 起；v4.1.0 扩展；v4.1.1 补 access seqno；v4.3.x 增加兼容门控，v4.3.2 首个公开发布；v4.3.2 修正 system_server/self execmem）**：App 把 APK `assets` 里的
    `o3selhide.ko` 经 stdin 推到 `/data/local/tmp/o3selhide.ko` 并导出
    `O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`；载荷在取得 root 之后、加载
    KernelSU **之前** `finit_module`（默认参数 `min_uid=10000 enable_lsp=0`，日志
@@ -85,12 +85,20 @@ LKM（companion 与 wacom 的 o3w / fixcred.ko / fsfix.ko / ksu_relink 都不进
    `hide_self`（从 `/proc/modules` 与 `/sys/module` 隐藏自身）与 `filter_ksu`
    （对 App uid ≥ 10000 且含 `"ksu"` 的 `context` / `access` 写入做原地 scrub），
    v4.1.1 再对 App uid ≥ 10000 把 `access` 响应 av_decision 的 `seqno` 从注入后
-   真实值 2 改写回干净启动值 1。v4.3.2（256,344 B，sha256 `a3989ffc…`）保留上述行为，
+   真实值 2 改写回干净启动值 1。v4.3.2（256,344 B，sha256 `a3989ffc…`，随公开发布包
+   `release/o3root2-v4.3.2.apk` 14,673,800 B / `ec852e38…` / versionCode 40302
+   分发；v4.3.0 / v4.3.1 为历史内部构建）保留上述行为，
    仅在 `enable_lsp=1` 时增加 LSPosed 入口改写、apk_data 的 execute 位清零，以及
    `system_server/self` process 的单 bit `PROCESS__EXECMEM` 清零（保留其他 self 位）；
    App 只对 `yingtian`/`lhasa` 精确内核传 1（lhasa 同内核但无独立真机验证），
    其他机型/内核一律 0；两个入口 kprobe 任一失败会回滚并保留 v9 行为。
-   必须在 KernelSU 之前加载，顺序反了无效。
+   必须在 KernelSU 之前加载，顺序反了无效。v4.3.2 的验证边界是单台 `yingtian`、
+   单次冷启动 + wacom + LSPosed 软重启：Duck Build 1159 为 2 DANGER（Dangerous
+   Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，
+   `system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED；
+   春秋 Native check-Eros 4.6.4 只剩 USB 调试 warning，原 `dsp_bypass ...
+   scrubbed verdict` 未再出现；Maple 现场观察 335/335。TEE 与 Dangerous Apps 属
+   第三方/设备判定，不能宣称检测器整体 CLEAN。
 8. **rootd**：fork 一个脱离的 root 守护进程；父进程以 `--rootd` exec 载荷，后者
    监听抽象 unix socket `@o3p_rootd`，只接受 uid 0 或 2000 的对端
    （SO_PEERCRED）。客户端：`--shell "<cmd>"`。
@@ -192,7 +200,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,288 B），影子模式下由载荷加载。 |
 | `shadow/Makefile`、`shadow/README.md` | 垫片构建方法与集成说明。 |
 | `companion/o3selhide.c` | status companion（GPL-2.0）：SELinux status 页伪造、`hide_self`、`filter_ksu`；不在 `libo3p.so` 容器内。 |
-| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（内部 v4.3.2：256,344 B，`sha256 a3989ffc…`），随 APK `assets` 分发，载荷在 KSU 之前加载；未公开发布。 |
+| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.3.2 公开发布：256,344 B，`sha256 a3989ffc…`），随公开 APK（`release/o3root2-v4.3.2.apk`，14,673,800 B / `ec852e38…` / versionCode 40302）的 `assets` 分发，载荷在 KSU 之前加载；v4.3.0 / v4.3.1 为历史内部构建。 |
 | `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `o3w/o3w.c` | 可选 wacom UAF 链实现（GPL-2.0，约 49.5 KB C）：UHID anchor 泄漏 slide、三次 UAF 写（`panic_on_oops` / SELinux permissive / `file_systems` 任意读）、cred 替换、`fixcred`/`fsfix`/companion/KSU 加载。 |
 | `o3w/prebuilt/o3w` | `android17-6.18`（yingtian 6.18.21）预编译链（34,056 B，sha256 `feca62b7…`），随 APK `assets` 分发。 |

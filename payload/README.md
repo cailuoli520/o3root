@@ -107,12 +107,15 @@ The status companion is **not** in this container: the app stages
    loads the shadow shim, which redirects `invoke_syscall` through a private
    copy of the syscall table and registers KernelSU's handler when that table
    is live — see `docs/O1_KERNELSU_SHADOW.md`.
-8. **Status companion (v4.0.1; upgraded in v4.1.0/v4.1.1; v4.3.1 internal
-   compatibility gate; v4.3.2 system_server/self execmem)**: when the app stages it (`O3P_COMPANION_KO`,
+8. **Status companion (v4.0.1; upgraded in v4.1.0/v4.1.1; v4.3.x
+   compatibility gate, first public in v4.3.2; v4.3.2 system_server/self
+   execmem)**: when the app stages it (`O3P_COMPANION_KO`,
    parameters from `O3P_COMPANION_PARAM`, default `min_uid=10000
    enable_lsp=0`), the payload loads the companion with `finit_module` after
    the root proof and **before** KernelSU. Companion v4.3.2
-   (`assets/o3selhide.ko`, 256,344 B, sha256 `a3989ffc…`) keeps the v9 status
+   (`assets/o3selhide.ko`, 256,344 B, sha256 `a3989ffc…`) ships in the public
+   `release/o3root2-v4.3.2.apk` (14,673,800 B, sha256 `ec852e38…`,
+   versionCode 40302; v4.3.0/v4.3.1 were internal builds) and keeps the v9 status
    page, the `/sys/fs/selinux/access` seqno rewrite (2 → 1 for app uids ≥
    10000), `hide_self`, and the `filter_ksu` KSU scrub. With
    `enable_lsp=1` it additionally rewrites the LSPosed entry queries, clears only
@@ -124,7 +127,14 @@ The status companion is **not** in this container: the app stages
    entry kprobes register as one unit: any failure rolls back the first and
    leaves the module in the v9 fallback (`lsp_state=-1`). Loading before KSU is
    what makes it effective under the official KernelSU LKM; the companion is
-   not a KernelSU fork and is independent of the fork choice.
+   not a KernelSU fork and is independent of the fork choice. The v4.3.2 gate
+   was verified on one `yingtian` cold boot with the wacom chain and an LSPosed
+   soft reboot: Duck Build 1159 reports SELinux/LSPosed CLEAR with
+   `system_server/self execmem` and `apk_data execute` DENIED/DENIED, 春秋
+   check-Eros 4.6.4 leaves only the USB-debugging warning, and Maple was
+   observed at 335/335. Duck still reports 2 DANGER (Dangerous Apps, TEE) /
+   2 WARNING / 20 READY; those are third-party/device verdicts, not a
+   companion change.
 9. **rootd**: forks a detached root daemon; the parent execs the payload with
    `--rootd`, which listens on the abstract unix socket `@o3p_rootd` and only
    accepts peers with uid 0 or 2000 (SO_PEERCRED). Clients: `--shell "<cmd>"`.
@@ -210,10 +220,10 @@ unset.
 | `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,288 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, `shadow/README.md` | shim build recipe and integration notes. |
 | `companion/o3selhide.c` | SELinux status companion (GPL-2.0): status-page fake, `hide_self` from `/proc/modules` + `/sys/module`, `filter_ksu` kprobe/transaction filter; loaded before KernelSU. |
-| `companion/o3selhide.ko` | internal v4.3.2 companion for `android17-6.18` (256,344 B, sha256 `a3989ffc…b43ff40`); the app copies it into `assets/` (mainline, not a public release). |
+| `companion/o3selhide.ko` | v4.3.2 public-release companion for `android17-6.18` (256,344 B, sha256 `a3989ffc…b43ff40`); the app copies it into `assets/` of `release/o3root2-v4.3.2.apk` (14,673,800 B, sha256 `ec852e38…`, versionCode 40302). v4.3.0/v4.3.1 were internal builds. |
 | `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
 | `o3w/o3w.c` | optional wacom chain (v4.2.0, self-developed): HID wacom UAF → 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/`real_cred` → root daemon → relinked KernelSU LKM. Only runs with `O3P_ROOT_CHAIN=wacom`; design + M5 result in `docs/research/CVE-2026-99491.md`. |
-| `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 34,416 B, `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
+| `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 34,056 B (sha256 `feca62b7…`), `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
 | `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0; legacy/frozen, UAPI 5) |

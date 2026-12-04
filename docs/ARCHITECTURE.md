@@ -646,6 +646,56 @@ versionCode 40200 / versionName `4.2.0`, tag `v4.2.0`; wacom assets `o3w`
 5e1dffc0…`; design, porting log and the M5 result are in
 `docs/research/CVE-2026-99491.md`.
 
+### v4.3.2 — public build of the v4.3 companion line (2026-12-04)
+
+v4.3.0 and v4.3.1 were internal iterations; v4.3.2 is the first public build.
+Compared with v4.2.1 (companion v9, 237,752 B — the previous public baseline),
+the public delta is confined to the status companion and the wacom chain's
+companion parameter plumbing; the default CVE-2026-98260 chain, payload loader,
+device gates and O1 paths are unchanged.
+
+- **Companion line.** `payload/companion/o3selhide.c` merges the v31 audit
+  logic: exact token parsing, LSPosed entry rewriting, and clearing of the
+  apk_data `FILE__EXECUTE` bit (0x4000), all behind a load-time
+  `enable_lsp` gate (default 0; the app sets 1 only on the exact
+  `yingtian`/`lhasa` kernel
+  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`). The
+  `system_server/self` path clears only `PROCESS__EXECMEM` (0x02000000) and
+  preserves the other self bits. The access and context kprobes register as one
+  unit and roll back to the v9 status/seqno behaviour (`lsp_state=-1`) if the
+  tx filter or either registration fails.
+- **v4.3.1 fix.** The wacom chain now passes `O3P_COMPANION_PARAM` (default
+  `min_uid=10000`) as the third module-args argument to `ksu_relink`, so the
+  companion loads with `enable_lsp=1` on the verified kernel instead of
+  falling back to the default 0; `o3w` logs `COMPANION_PARAM=`.
+- **v4.3.2 fix.** v4.3.1's `system_server -> system_server` class-2 rewrite
+  substituted `u:r:untrusted_app:s0` as the target, which also zeroed
+  legitimate self bits; v4.3.2 keeps the target, clears only
+  `PROCESS__EXECMEM`, and pads the hex response back to its original width so
+  the six-field response keeps its shape.
+- **Artifacts.** `release/o3root2-v4.3.2.apk` 14,673,800 B, `sha256
+  ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`,
+  versionCode 40302 / versionName `4.3.2`, signed with the same project
+  certificate as v4.2.1 (`CN=Ennea O3V2 Patched`, certificate SHA-256
+  `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`), so it
+  upgrades in place; companion 256,344 B
+  `sha256 a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`;
+  `o3w` 34,056 B
+  `sha256 feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`;
+  `release/SHA256SUMS.txt` includes the APK.
+- **Verification and boundary.** One `yingtian` run (2026-12-04: cold boot →
+  manual Shizuku → wacom → LSPosed soft reboot): `o3w.log` shows
+  `COMPANION_PARAM=min_uid=10000 enable_lsp=1` and
+  `COMPANION_MODULE_LIVE=1`; Duck Build 1159 reports **2 DANGER (Dangerous
+  Apps, TEE) / 2 WARNING / 20 READY**, SELinux and LSPosed CLEAR,
+  `system_server/self execmem` and `apk_data execute` both DENIED/DENIED,
+  DirtySepolicy `compatibility=OK` / `Invalid=0`; 春秋 Native check-Eros
+  4.6.4 leaves only the USB-debugging warning and the earlier `dsp_bypass
+  system_server/self scrubbed verdict` is gone; Maple was observed at 335/335.
+  TEE and Dangerous Apps are third-party/device findings — do not claim the
+  detectors are CLEAN overall; this is one device and one cold boot + soft
+  reboot, not a success rate or independent reproduction.
+
 ## rootd
 
 After success the payload forks a detached daemon (`o3p --rootd`) and keeps it
@@ -668,11 +718,11 @@ alive for the rest of the boot:
   `/data/local/tmp/o3p_<millis>.bin`, and executes it.
 - Status probing: `grep -c kernelsu /proc/modules; getenforce; pm path
   me.weishu.kernelsu`.
-- Header/log (v3.3.7.4; unchanged in v4.0.1/v4.1.0/v4.1.1/v4.1.2/v4.2.0): the device line is
+- Header/log (v3.3.7.4; unchanged through v4.3.2): the device line is
   `<marketing> · <codename> · Android <release>` (e.g.
   `Xiaomi Pad 9 Pro Max · yingtian · Android 17`), followed by the supported
-  range and `内核 <os.version>`; the manifest version is 4.2.0 / versionCode
-  40200 and the display name is `Oxygen Root` (package `o3.st.root1`
+  range and `内核 <os.version>`; the manifest version is 4.3.2 / versionCode
+  40302 and the display name is `Oxygen Root` (package `o3.st.root1`
   unchanged); the launcher icon is the v4 icon (frosted near-white tile, liquid-oxygen gradient "O" ring (`#CFEFFF → #7CC8F0`), pale-cyan
   "2" `#2AA8E8`, white monochrome layer) and the palette is liquid-oxygen
   (dark UI background `#060B12`, light `#F2FAFF`).
@@ -742,7 +792,7 @@ alive for the rest of the boot:
 | `selinux_state - 7` adjacent object | bytes 1..3 of `avc_latest_notif_update.notif_lock` (`0xffffffc082959629..962b`) + the next 4 bytes of the same static object (`0x…962c..962f`); the lock reads 0 (unlocked) here — re-verify per kernel image |
 | page constants | `PAGE_OFFSET=0xffffff8000000000`, `VMEMAP_BASE=0xfffffffec0000000`, `struct page=0x40` |
 
-### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3 / v3.3.7.4; unchanged in v4.0.1/v4.1.0/v4.1.1/v4.1.2/v4.2.0, experimental)
+### O1 profile (v3.3 / v3.3.6 / v3.3.7.2 / v3.3.7.3 / v3.3.7.4; unchanged through v4.3.2, experimental)
 
 The O1 devices have two analysed generations. The legacy one (OS4.0.0.x,
 42,936,832 B, `sha256 0d9917ca…`) differs from the yingtian table only in the

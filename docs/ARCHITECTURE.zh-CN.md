@@ -30,6 +30,24 @@ CVE-2026-98260 链并列且互斥，由 App 开关与 `O3P_ROOT_CHAIN=wacom` 选
 门禁、内置 LKM 集合与 companion 都不变，未开启开关时行为与 v4.1.2 一致。新链的
 架构、安全设计与限制见下方新增小节；它**只在 yingtian 真机验证过**。
 
+v4.3.2 是 v4.3 companion 线首个**公开发布**（2026-12-04）：status companion
+合入 v31 审计逻辑（精确 token 解析、LSPosed 入口改写、apk_data execute 位清零，
+均置于 `enable_lsp` 加载期门控之后）；v4.3.1 修复 wacom 链漏传
+`O3P_COMPANION_PARAM`；v4.3.2 把 `system_server/self` 的改写收敛为只清
+`PROCESS__EXECMEM` 单 bit。默认链、载荷 loader、设备门禁与 O1 路径不变。
+公开包 `release/o3root2-v4.3.2.apk` 14,673,800 B / sha256
+`ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，
+versionCode 40302，正式签名与 v4.2.1 相同（CN=Ennea O3V2 Patched，证书
+SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），
+可直接覆盖安装；companion 256,344 B / `a3989ffc…`，`o3w` 34,056 B /
+`feca62b7…`。真机证据与边界：单台 `yingtian` 冷启动 → 手动 Shizuku → wacom →
+LSPosed 软重启，Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING /
+20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与
+`apk_data execute` 均 DENIED/DENIED，DirtySepolicy compatibility=OK；春秋
+check-Eros 4.6.4 只剩 USB 调试 warning，原 `dsp_bypass ... scrubbed verdict`
+未再出现；Maple 现场观察 335/335。TEE/Dangerous Apps 属第三方/设备判定，
+不能宣称检测器整体 CLEAN。
+
 ## 目标 profile
 
 | 项 | 值 |
@@ -356,7 +374,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    v4.1.0 默认传统模式保持该行为，新增的自适应模式与自定义 `.ko` 未真机验证；
    v4.1.1–v4.2.0 未改 O1 路径（v4.1.2 只修自定义 `.ko` 选择器）。
 
-### v4.0.1–v4.3.0 —— status companion（`o3selhide.ko`）
+### v4.0.1–v4.3.2 —— status companion（`o3selhide.ko`）
 
 v4.0.1 把 SELinux status companion 作为独立 LKM 放进 APK `assets/`，由 App 经
 Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_module`——顺序
@@ -369,8 +387,8 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
 2. 载荷：`armed_tail()` 在 `ROOT_OK` 后调 `companion_load()`，`finit_module`
    该文件，日志 `COMPANION load rc=0 errno=0 param=min_uid=10000 enable_lsp=…`；失败只打印
    rc/errno，不阻断提权与 KSU 加载。
-3. companion（v4.1.0 为 v4 222,256 B；公开 v4.1.1 为 224,496 B / `4c6eb682…`；
-   公开 v4.2.1 为 v9 237,752 B；主线内部 v4.3.2 为 256,344 B / `a3989ffc…`）：`hide_self` 用
+3. companion（v4.1.0 为 v4 222,256 B；v4.1.1 公开版为 224,496 B / `4c6eb682…`；
+   v4.2.1 公开基线为 v9 237,752 B；v4.3.2 公开发布包为 256,344 B / `a3989ffc…`）：`hide_self` 用
    `kobject_del(&THIS_MODULE->mkobj.kobj)` + `list_del_init(&THIS_MODULE->list)`
    让模块从 `/proc/modules` 与 `/sys/module` 消失（不可安全卸载，只能重启恢复）；
    `filter_ksu` 解析 `selinux_transaction_write` 与 `write_op[]` 表项
@@ -388,13 +406,15 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
    写入且仅 app uid≥10000 生效；`hide_self` 若调用 `rmmod` 不可行，只能重启。
    原理与真机记录见 `docs/research/SELINUX-HIDE.zh-CN.md`（该文件保留 PoC 阶段
    结论并新增 v4.1.1 解决章节，最终以 `payload/companion/o3selhide.c` 为准）。
-5. v4.1.2 与 v4.2.0 未改 companion（公开版仍 224,496 B / 237,752 B）：v4.1.2
-   只修 O1 自定义 `.ko` 选择；v4.2.0 的可选 wacom 链成功后也加载同一个
-   companion，但加载点在 wacom 链内部、`file_systems` 还原校验之后。内部 v4.3.0
-   合入 v31 审计逻辑并增加 `enable_lsp` 门控：App 只在精确 yingtian/lhasa 内核传 1，
-   O1/未知内核保持 0；门控打开后才改写 LSPosed 入口、清 apk_data execute 位，
-   并在 v4.3.2 增加 `system_server/self` process 的单 bit execmem 清零；任一门控失败
-   回退 v9 行为（见 `docs/COMPANION-COMPATIBILITY.md`）。
+5. v4.1.2 与 v4.2.0 未改 companion（仍为 224,496 B）；v4.2.1 公开基线为
+   v9 237,752 B。v4.1.2 只修 O1 自定义 `.ko` 选择；v4.2.0 的可选 wacom 链成功后也加载同一个
+   companion，但加载点在 wacom 链内部、`file_systems` 还原校验之后。v4.3.0 起
+   （v4.3.2 公开发布）合入 v31 审计逻辑并增加 `enable_lsp` 门控：App 只在精确
+   yingtian/lhasa 内核传 1，O1/未知内核保持 0；门控打开后才改写 LSPosed 入口、
+   清 apk_data execute 位。v4.3.1 修复 wacom 链漏传 `O3P_COMPANION_PARAM`；
+   v4.3.2 把 `system_server/self` 的 target 替换改为只清 `PROCESS__EXECMEM`
+   单 bit（同宽十六进制回写），任一门控失败回退 v9 行为（见
+   `docs/COMPANION-COMPATIBILITY.md`）。
 
 ### v4.1.0–v4.1.2 —— O1 内核模块模式与自定义 `.ko`
 
@@ -497,7 +517,7 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
   拉起 `sh`，把文件复制到 `/data/local/tmp/o3p_<millis>.bin` 并执行。
 - 状态探测：`grep -c kernelsu /proc/modules; getenforce; pm path
   me.weishu.kernelsu`。
-- companion 暂存（v4.0.1 起；v4.1.0 升到 v4，v4.1.1 起为 224,496 B（v4.1.2/v4.2.0 不变））：
+- companion 暂存（v4.0.1 起；v4.1.0 升到 v4，v4.1.1 为 224,496 B（v4.1.2/v4.2.0 不变），v4.2.1 为 v9 237,752 B，v4.3.2 公开发布包为 256,344 B）：
   App 从 APK assets 读 `o3selhide.ko`，经
   Shizuku shell 推到 `/data/local/tmp/o3selhide.ko` 并导出
   `O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`；载荷在 KSU 之前加载它。
@@ -550,7 +570,7 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
 | `selinux_state - 7` 的相邻对象 | `avc_latest_notif_update.notif_lock` 的字节 1..3（`0xffffffc082959629..962b`）加同一静态对象随后的 4 字节（`0x…962c..962f`）；本构建该锁为 0（未加锁）；换内核必须复核 |
 | 页相关常量 | `PAGE_OFFSET=0xffffff8000000000`、`VMEMAP_BASE=0xfffffffec0000000`、`struct page=0x40` |
 
-### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.1.0–v4.2.0 保持）
+### O1 profile（v3.3 起；v3.3.6 起两代常量；v3.3.7.2 起影子模式，v4.1.0–v4.3.2 保持）
 
 两代内核各有一个 `selinux_state` 常量；v3.3.6 的载荷同时编译
 `SELINUX_STATE_O1_LEGACY_STATIC` 与 `SELINUX_STATE_O1_CURRENT_STATIC`，按

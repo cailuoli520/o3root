@@ -10,6 +10,13 @@ and **Codeberg public second mirror** (`https://codeberg.org/zsw125/1`). See
 
 ## Current publication state (2026-11-25)
 
+> **Local v4.3.2 release candidate (2026-12-04):** `release/o3root2-v4.3.2.apk`
+> (14,673,800 B, sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`,
+> versionCode 40302) and `release/SHA256SUMS.txt` are prepared locally with the
+> existing official signer. It has **not** been uploaded, tagged, or attached to
+> a remote release; the remote Latest below is still v4.2.x until an authorized
+> publish step updates this section.
+
 - `main` head: the v4.2.0 release commit (`git log -1`); tag `v4.2.0` → that
   commit. Tags `v4.1.2` (previous release; its APK stays in `release/`),
   `v4.1.1` (previous release; its APK stays in `release/`),

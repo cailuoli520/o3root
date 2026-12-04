@@ -2,10 +2,12 @@
 
 > Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
 
-**Scope:** v4.2.0 (2026-11-25); it builds on v4.1.2 (2026-11-21, app-only O1
-custom-`.ko` picker fix), v4.1.1 (2026-11-18), v4.1.0 (2026-11-17), v4.0.1
-(status-only companion) and on v4.0.0.0, whose payload was byte-identical to
-v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** v4.3.2 (2026-12-04, the first public build of the v4.3 companion
+line); it builds on v4.2.1 (2026-11-30, companion v9 — the previous public
+baseline), v4.2.0 (2026-11-25, optional wacom chain), v4.1.2 (2026-11-21,
+app-only O1 custom-`.ko` picker fix), v4.1.1 (2026-11-18), v4.1.0 (2026-11-17),
+v4.0.1 (status-only companion) and on v4.0.0.0, whose payload was byte-identical
+to v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
 
 v4.2.0 keeps the default chain unchanged (same source, rebuilt) and adds a
 **second, optional, default-OFF experimental root chain**, the wacom chain
@@ -18,6 +20,20 @@ app uids). The reclaim stage / `SAFE_ABORT` configuration, the embedded
 four-LKM set and the shadow shim are unchanged, so the supported-device matrix
 and the default-chain risk profile do not change — but the optional wacom chain
 has its own risk profile, documented below.
+
+v4.3.2's public delta over v4.2.1 is confined to the status companion and the
+wacom chain's companion parameter plumbing; the default CVE-2026-98260 chain,
+payload loader, device gates and O1 paths are unchanged. The public package
+`release/o3root2-v4.3.2.apk` is 14,673,800 B,
+`sha256 ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`,
+versionCode 40302, and is signed with the same project certificate as v4.2.1
+(`CN=Ennea O3V2 Patched`, certificate SHA-256
+`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`), so it
+upgrades in place. The companion is 256,344 B `sha256
+a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40` and
+`o3w` is 34,056 B `sha256
+feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`. Its
+verification boundary is in the status-companion section below.
 
 ## Read this first
 
@@ -127,10 +143,12 @@ the kernel**, so treat it as code, not data:
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see `docs/TESTING_O1.md`.
 
-### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 internal compatibility gate; v4.3.2 self execmem fix)
+### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 `enable_lsp` gate, public with v4.3.2; v4.3.2 self execmem fix)
 
-The APK embeds a second, optional module: `assets/o3selhide.ko` (companion v4,
-`payload/companion/o3selhide.c`, GPL-2.0, project code). The app stages it and
+The APK embeds a second, optional module: `assets/o3selhide.ko`
+(`payload/companion/o3selhide.c`, GPL-2.0, project code; the v4.1.x module was
+called companion v4, v4.2.1 shipped v9, and v4.3.2 ships the v31-audit-based
+build). The app stages it and
 the payload loads it with `finit_module` **before** KernelSU
 (`O3P_COMPANION_KO`, parameters via `O3P_COMPANION_PARAM`, default
 `min_uid=10000 enable_lsp=0`). It is **not** a KernelSU fork and loads independently of the
@@ -149,7 +167,8 @@ Traditional/Adaptive choice.
   ≥ `min_uid` whose first three fields contain "ksu" are scrubbed in place to
   `"zzz"` (same length, so the response shape is preserved); all other writes
   go to the original function.
-- **v4.3.0 internal gate:** `enable_lsp` defaults to 0 and is read at module
+- **v4.3.0 `enable_lsp` gate (internal first, public with v4.3.2):**
+  `enable_lsp` defaults to 0 and is read at module
   load. The app sets it to 1 only when the fingerprint contains
   `/yingtian/` or `/lhasa/` **and** the kernel release is exactly
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`. With the gate on, the
@@ -159,8 +178,11 @@ Traditional/Adaptive choice.
   preserving the other self bits. The access and
   context kprobes register as one unit; tx-filter unavailability or either
   registration failure rolls back to the v9 status/seqno behavior
-  (`lsp_state=-1`), never a half-applied rewrite. See
-  `docs/COMPANION-COMPATIBILITY.md`.
+  (`lsp_state=-1`), never a half-applied rewrite. v4.3.1 fixed the wacom chain
+  dropping the companion parameter (so `enable_lsp` stayed 0); v4.3.2 replaced
+  v4.3.1's `system_server/self` target substitution — which had also zeroed
+  legitimate self bits — with a single-bit `PROCESS__EXECMEM` clear plus
+  same-width hex writeback. See `docs/COMPANION-COMPATIBILITY.md`.
 - Limits: the KSU filter only covers the first three fields of app-uid
   `context`/`access` writes, the LSPosed rewrite is gated and itself still
   leaves timing/side-channel evidence, and the fake status page plus the
@@ -175,6 +197,19 @@ Traditional/Adaptive choice.
   KernelSU — and the "检测 SELinux Policy" card is gone (7 before the fix). The
   remaining items are unrelated. Treat these as one device's measurements, not
   a guarantee.
+- **v4.3.2 measured (2026-12-04, one `yingtian`, one cold boot → manual
+  Shizuku → wacom → LSPosed soft reboot):** `o3w.log` shows
+  `COMPANION_PARAM=min_uid=10000 enable_lsp=1` and
+  `COMPANION_MODULE_LIVE=1`, with the companion `.ko` on disk at `a3989ffc…`. Duck Build
+  1159 reports **2 DANGER (Dangerous Apps, TEE) / 2 WARNING / 20 READY**;
+  SELinux and LSPosed are CLEAR, `system_server/self execmem` and `apk_data
+  execute` are both DENIED/DENIED, DirtySepolicy `compatibility=OK` /
+  `Invalid=0`. 春秋 Native check-Eros 4.6.4 leaves only the USB-debugging
+  warning; the earlier `dsp_bypass system_server/self scrubbed verdict` did
+  not reappear. Maple was observed at 335/335. **Boundary:** one device, one
+  cold boot + soft reboot; TEE and Dangerous Apps are third-party/device
+  findings, not caused by the companion — do not claim the detectors are CLEAN
+  overall.
 
 
 ## Threat model
