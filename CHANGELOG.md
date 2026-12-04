@@ -12,6 +12,22 @@
 - **边界**：单台 yingtian、单次冷启动 + 软重启；春秋只剩 USB 调试 warning，不能宣称春秋整体 CLEAR；Duck 的 Dangerous Apps 本次回到 DANGER、TEE 仍 DANGER，均归因第三方环境/设备，不是 companion 修改。Maple 无文本导出。`release/o3root2-v4.3.2.apk` 与 `release/SHA256SUMS.txt` 已归档；本轮作为正式版发布，Codeberg `main` + tag `v4.3.2` 为发布源；GitLab 未推送、GitHub 仍 suspended。
 - **覆盖安装验证**：官方 v4.2.1 → v4.3.2 在 `yingtian` 上 `adb install -r` 返回 `Success`，同签名（安装签名哈希 `7afc2e04`）、versionCode 40302、`firstInstallTime` 保持 2026-12-04 19:01:38、`lastUpdateTime` 19:01:43；启动 `.Main` 正常并显示 v4.3.2。测试机原为测试签名包，验证前必须先卸载，因而旧测试数据被清空；正常官方 v4.2.1 升级不卸载。详见 `work/ktool/V432-UPGRADE-TEST.md`。
 
+## 从 v4.2.1 升级（v4.2.1 → v4.3.2 累计变更）
+
+### v4.3.0（相对 v4.2.1）
+· 内置 companion 加入 LSPosed 入口与 apk_data execute 隐藏；只在已验证的 yingtian/lhasa 同内核上自动开启，其他机型/内核保持关闭。
+· 增加加载期门控与失败回退：探针注册失败时整体回退，不保留半套改写。
+
+### v4.3.1（相对 v4.3.0）
+· 修复 wacom 链漏传 companion 参数：开启“实验性 Wacom 内核链”时也能正确启用 LSPosed/apk_data 隐藏，不再退回旧 v9 行为。
+· 该修复让 v4.3.0 的隐藏能力在 wacom 链上真正生效。
+
+### v4.3.2（相对 v4.3.1）
+· 修正 system_server/self 的 execmem 隐藏：只清 PROCESS__EXECMEM（0x02000000），保留 fork/getsched/setrlimit 等合法 self 权限。
+· 同宽回写，保持 selinuxfs 六字段响应布局；春秋 dsp_bypass system_server/self 告警消失，Duck 仍见 SELinux CLEAR。
+· 发布 APK：o3root2-v4.3.2.apk（14,673,800 B）sha256 ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538。
+· 包名 o3.st.root1 不变，官方 v4.2.1 可直接覆盖安装。
+
 ## v4.3.1 — 2026-12-04（内部版，未公开发布）
 
 - **修复 wacom 链的 companion 参数丢失**：`payload/o3w/o3w.c` 调 `ksu_relink` 加载 `companion_re.ko` 时，第三个 module-args 参数原来为空，导致 companion 以默认 `enable_lsp=0` 启动、LSPosed/`apk_data` 改写全部跳过，Duck 表现等同 v9。现在把 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）作为第三个参数传入，并写入 `COMPANION_PARAM=` 日志。
