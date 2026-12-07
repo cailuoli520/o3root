@@ -1,0 +1,105 @@
+package o3.st.root1;
+
+/**
+ * Single source of truth for the status card and the warning banner.
+ *
+ * <p>Views are only written by {@link Main#renderStatus()}; probe, lifecycle
+ * and payload callbacks update this model instead of touching TextViews
+ * directly. That keeps a late probe from erasing a firmware gate or a
+ * UID-0 success written by the payload.</p>
+ *
+ * <p>Uses int tones instead of a nested enum because the bundled D8
+ * (8.2.2-dev) crashes on enum class files produced by this JDK.</p>
+ */
+final class RunStatus {
+    static final int NORMAL = 0;
+    static final int MUTED = 1;
+    static final int OK = 2;
+    static final int WARN = 3;
+    static final int BAD = 4;
+    static final int ACCENT = 5;
+
+    static final String DEFAULT_WARNING =
+            "需要 Shizuku 以 shell 模式运行（无线调试启动，无需电脑）";
+
+    String shizuku = "未连接";
+    int shizukuTone = BAD;
+    String chain = "检测中…";
+    int chainTone = MUTED;
+    String selinux = "未知";
+    int selinuxTone = MUTED;
+    String companion = "伴生待定";
+    int companionTone = MUTED;
+    String ksu = "检测中…";
+    int ksuTone = MUTED;
+    String phase = "就绪";
+    int phaseTone = MUTED;
+    String gate = "";
+    int gateTone = MUTED;
+
+    String warning = DEFAULT_WARNING;
+    int warningTone = WARN;
+    String warningOwner = "default";
+    int warningPriority = 0;
+
+    void setShizuku(String text, int tone) {
+        shizuku = text == null ? "" : text;
+        shizukuTone = tone;
+    }
+
+    void setChain(String text, int tone) {
+        chain = text == null ? "" : text;
+        chainTone = tone;
+    }
+
+    void setSelinux(String text, int tone) {
+        selinux = text == null ? "" : text;
+        selinuxTone = tone;
+    }
+
+    void setCompanion(String text, int tone) {
+        companion = text == null ? "" : text;
+        companionTone = tone;
+    }
+
+    void setKsu(String text, int tone) {
+        ksu = text == null ? "" : text;
+        ksuTone = tone;
+    }
+
+    void setPhase(String text, int tone) {
+        phase = text == null ? "" : text;
+        phaseTone = tone;
+    }
+
+    void setGate(String text, int tone) {
+        gate = text == null ? "" : text;
+        gateTone = tone;
+    }
+
+    void clearGate() {
+        gate = "";
+        gateTone = MUTED;
+    }
+
+    /** Only a warning with equal or higher priority may replace the current one. */
+    void setWarning(String owner, int priority, String text, int tone) {
+        if (priority < warningPriority) {
+            return;
+        }
+        warningOwner = owner == null ? "unknown" : owner;
+        warningPriority = priority;
+        warning = text == null ? "" : text;
+        warningTone = tone;
+    }
+
+    /** Clear only the caller's own warning; another owner's warning is retained. */
+    void clearWarning(String owner) {
+        if (owner != null && owner.equals(warningOwner)) {
+            warningOwner = "default";
+            warningPriority = 0;
+            warning = DEFAULT_WARNING;
+            warningTone = WARN;
+        }
+    }
+}

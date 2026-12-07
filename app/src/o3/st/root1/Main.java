@@ -55,8 +55,10 @@ public class Main extends Activity implements PayloadSink {
     private boolean lastNight;
 
     private TextView tvShizuku;
+    private TextView tvChain;
     private TextView tvSelinux;
     private TextView tvKsu;
+    private TextView tvPhase;
     private TextView logView;
     private ScrollView logScroll;
     private Button btn;
@@ -94,6 +96,7 @@ public class Main extends Activity implements PayloadSink {
     private boolean o1Shadow;
     private boolean o1ShadowActive;
     private boolean o1Adaptive;
+    private final RunStatus status = new RunStatus();
     private byte[] shadowKoBytes;
     private int o1ShadowUid;
     private byte[] companionKoBytes;
@@ -111,8 +114,7 @@ public class Main extends Activity implements PayloadSink {
     static final String EXPECT_KERNEL =
             "6.18.21-android17-5-g805aa6adea19-abogki565292102-4k";
     /* O1 (XRING) device/kernel matching lives in O1Profile. */
-    static final String WARN_DEFAULT =
-            "需要 Shizuku 以 shell 模式运行（无线调试启动，无需电脑）";
+    static final String WARN_DEFAULT = RunStatus.DEFAULT_WARNING;
 
     private static final int REQ_KO = 1002;
     static final String KO_FILE = "custom-ko.ko";
@@ -168,6 +170,7 @@ public class Main extends Activity implements PayloadSink {
         Shizuku.addBinderDeadListener(new BindListener(this));
         Shizuku.addRequestPermissionResultListener(new PermListener(this));
         uiBinder(Shizuku.pingBinder());
+        renderStatus();
     }
 
     protected void onResume() {
@@ -185,6 +188,10 @@ public class Main extends Activity implements PayloadSink {
                 safeAbort = false;
                 safeAbortBootId = null;
                 append("重启后已清除安全中止状态");
+                status.clearWarning("safeAbort");
+                status.clearGate();
+                status.setPhase("就绪", RunStatus.MUTED);
+                renderStatus();
                 applyButton();
             }
         }
@@ -234,7 +241,6 @@ public class Main extends Activity implements PayloadSink {
         titleView.setTextColor(TEXT);
         subView.setTextColor(MUTED);
         devView.setTextColor(DEV);
-        warnView.setTextColor(WARN);
         logTitleView.setTextColor(MUTED);
         logScroll.setBackground(roundStroked(LOG_BG, 12, LOG_EDGE));
         logView.setTextColor(LOG);
@@ -252,14 +258,7 @@ public class Main extends Activity implements PayloadSink {
         if (koView != null) {
             updateKoView();
         }
-        tvShizuku.setTextColor(binderAlive ? OK : BAD);
-        if (binderAlive) {
-            tvSelinux.setTextColor(MUTED);
-            tvKsu.setTextColor(MUTED);
-        } else {
-            tvSelinux.setTextColor(MUTED);
-            tvKsu.setTextColor(MUTED);
-        }
+        renderStatus();
         applyWindowTheme();
         if (binderAlive && !running) {
             probeState();
@@ -324,6 +323,89 @@ public class Main extends Activity implements PayloadSink {
         return row;
     }
 
+    private int toneColor(int tone) {
+        switch (tone) {
+            case RunStatus.OK:
+                return OK;
+            case RunStatus.WARN:
+                return WARN;
+            case RunStatus.BAD:
+                return BAD;
+            case RunStatus.ACCENT:
+                return ACCENT;
+            case RunStatus.NORMAL:
+                return TEXT;
+            default:
+                return MUTED;
+        }
+    }
+
+    private static int toneRank(int tone) {
+        switch (tone) {
+            case RunStatus.BAD:
+                return 5;
+            case RunStatus.WARN:
+                return 4;
+            case RunStatus.ACCENT:
+                return 3;
+            case RunStatus.OK:
+                return 2;
+            case RunStatus.MUTED:
+                return 1;
+            default:
+                return 0;
+        }
+    }
+
+    private static int worse(int a, int b) {
+        return toneRank(a) >= toneRank(b) ? a : b;
+    }
+
+    /** Chain row is configuration, not a probe result. */
+    private void updateChainStatus() {
+        if (o1ShadowActive) {
+            String mode = o1Adaptive ? "自适应" : "tiann";
+            status.setChain("O1 影子表 + 内置 KSU（" + mode + "）",
+                    o1Adaptive ? RunStatus.WARN : RunStatus.ACCENT);
+        } else if (o1Profile) {
+            status.setChain("O1 rootd（不加载 LKM）", RunStatus.ACCENT);
+        } else if (wacomChain) {
+            status.setChain("Wacom 实验链", RunStatus.WARN);
+        } else {
+            status.setChain("CVE-2026-98260 默认链", RunStatus.MUTED);
+        }
+    }
+
+    private void updateCompanionGate() {
+        boolean on = CompanionPolicy.isVerifiedProfile(
+                Build.FINGERPRINT, System.getProperty("os.version", ""));
+        status.setCompanion(on ? "伴生 gate ON" : "伴生 gate OFF",
+                on ? RunStatus.OK : RunStatus.MUTED);
+    }
+
+    /** The only method allowed to write the status card and warning banner. */
+    void renderStatus() {
+        if (tvShizuku == null || tvChain == null || tvSelinux == null
+                || tvKsu == null || tvPhase == null || warnView == null) {
+            return;
+        }
+        updateChainStatus();
+        tvShizuku.setText(status.shizuku);
+        tvShizuku.setTextColor(toneColor(status.shizukuTone));
+        tvChain.setText(status.chain);
+        tvChain.setTextColor(toneColor(status.chainTone));
+        tvSelinux.setText(status.selinux + " · " + status.companion);
+        tvSelinux.setTextColor(toneColor(worse(status.selinuxTone, status.companionTone)));
+        tvKsu.setText(status.ksu);
+        tvKsu.setTextColor(toneColor(status.ksuTone));
+        boolean hasGate = status.gate != null && status.gate.length() > 0;
+        tvPhase.setText(hasGate ? status.gate : status.phase);
+        tvPhase.setTextColor(toneColor(hasGate ? status.gateTone : status.phaseTone));
+        warnView.setText(status.warning == null || status.warning.length() == 0
+                ? WARN_DEFAULT : status.warning);
+        warnView.setTextColor(toneColor(status.warningTone));
+    }
+
     private LinearLayout buildUi() {
         LinearLayout root = new LinearLayout(this);
         rootView = root;
@@ -367,11 +449,15 @@ public class Main extends Activity implements PayloadSink {
         root.addView(card, clp);
 
         tvShizuku = text("未连接", 13, BAD, false);
+        tvChain = text("检测中…", 13, MUTED, false);
         tvSelinux = text("未知", 13, MUTED, false);
         tvKsu = text("检测中…", 13, MUTED, false);
+        tvPhase = text("就绪", 13, MUTED, false);
         card.addView(statusRow("Shizuku", tvShizuku));
-        card.addView(statusRow("SELinux", tvSelinux));
+        card.addView(statusRow("内核链", tvChain));
+        card.addView(statusRow("SELinux / 伴生", tvSelinux));
         card.addView(statusRow("KernelSU", tvKsu));
+        card.addView(statusRow("阶段 / 门禁", tvPhase));
 
         TextView warn = text(WARN_DEFAULT, 11, WARN, false);
         warnView = warn;
@@ -709,8 +795,11 @@ public class Main extends Activity implements PayloadSink {
             } catch (Throwable t) {
                 ctx = "?";
             }
-            tvShizuku.setText("已连接 uid=" + uid + " " + ctx);
-            tvShizuku.setTextColor(OK);
+            status.setShizuku("已连接 uid=" + uid + " " + ctx, RunStatus.OK);
+            if (!running && (status.gate == null || status.gate.length() == 0)) {
+                status.setPhase("Shizuku 已连接，待启动", RunStatus.MUTED);
+            }
+            renderStatus();
             btn.setEnabled(!running);
             append("binder uid=" + uid + " ctx=" + ctx);
             if (!running) {
@@ -718,9 +807,12 @@ public class Main extends Activity implements PayloadSink {
                 probeState();
             }
         } else {
-            tvShizuku.setText("未连接");
-            tvShizuku.setTextColor(BAD);
-            tvKsu.setText("未知");
+            status.setShizuku("未连接", RunStatus.BAD);
+            if (!running) {
+                status.setKsu("未知", RunStatus.MUTED);
+                status.setPhase("等待 Shizuku 连接", RunStatus.MUTED);
+            }
+            renderStatus();
             btn.setEnabled(false);
             append("binder dead");
         }
@@ -732,6 +824,8 @@ public class Main extends Activity implements PayloadSink {
         append("fingerprint=" + fp);
         append("kernel=" + kv);
         append("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv));
+        status.clearWarning("firmware");
+        status.clearGate();
         boolean kernelOk = EXPECT_KERNEL.equals(kv);
         boolean o1Kernel = O1Profile.isAnalysedKernel(kv);
         /* OS4.0.0.x on O1 may carry other builds of the same 6.18.21
@@ -752,10 +846,12 @@ public class Main extends Activity implements PayloadSink {
             if (o1Kernel || o1Series) {
                 append("（检测到 O1 系列内核，但设备代号不是 dijun / jinghu / violin）");
             }
-            if (warnView != null) {
-                warnView.setText("当前内核与已验证版本不一致：" + kv + "；为避免写坏内核对象，已禁用一键提权");
-                warnView.setTextColor(BAD);
-            }
+            status.setGate("固件门禁未通过", RunStatus.BAD);
+            status.setWarning("firmware", 80,
+                    "当前内核与已验证版本不一致：" + kv + "；为避免写坏内核对象，已禁用一键提权",
+                    RunStatus.BAD);
+            status.setPhase("就绪", RunStatus.MUTED);
+            renderStatus();
             if (btn != null) {
                 btn.setEnabled(false);
             }
@@ -808,28 +904,23 @@ public class Main extends Activity implements PayloadSink {
                     koPickView.setTextColor(DEV);
                 }
             }
-            if (tvKsu != null) {
-                tvKsu.setText(o1ShadowActive ? "影子模式（待加载）" : "O1 不加载");
-                tvKsu.setTextColor(MUTED);
-            }
+            status.setKsu(o1ShadowActive ? "影子模式（待加载）" : "O1 不加载",
+                    RunStatus.MUTED);
             if (o1Kernel) {
                 if (o1ShadowActive) {
                     append("固件门禁通过（O1 影子模式：" + o1Dev + " / " + kv + "）");
                     append("⚠ O1 影子模式：加载 tiann KernelSU LKM 与 o3ksu_shadow 影子表垫片；"
                             + "需要 KernelSU 管理器；失败会自动卸载 LKM，重启可恢复，不写分区");
-                    if (warnView != null) {
-                        warnView.setText("O1 影子模式（实验性）：需 KernelSU 管理器；"
-                                + "失败自动回滚，重启可恢复");
-                        warnView.setTextColor(WARN);
-                    }
+                    status.setWarning("firmware", 80,
+                            "O1 影子模式（实验性）：需 KernelSU 管理器；失败自动回滚，重启可恢复",
+                            RunStatus.WARN);
                 } else {
                     append("固件门禁通过（O1 实验性：" + o1Dev + " / " + kv + "）");
                     append("⚠ O1 支持为社区实测（jinghu / OS4.0.0.16）反馈可用，维护者未独立复验；"
                             + "O1 模式不加载 KernelSU，root 由 @o3p_rootd 提供");
-                    if (warnView != null) {
-                        warnView.setText("O1 实验性支持（社区实测，维护者未复验）：不加载 KernelSU，root 由 rootd 提供");
-                        warnView.setTextColor(WARN);
-                    }
+                    status.setWarning("firmware", 80,
+                            "O1 实验性支持（社区实测，维护者未复验）：不加载 KernelSU，root 由 rootd 提供",
+                            RunStatus.WARN);
                 }
             } else {
                 if (o1Shadow) {
@@ -839,11 +930,13 @@ public class Main extends Activity implements PayloadSink {
                 append("固件门禁通过（O1 宽松模式：" + o1Dev + " / " + kv + "）");
                 append("⚠ 该内核构建未做静态分析：按 OS4.0.0 / 6.18.21-android17 系列放行，"
                         + "偏移可能不匹配；如失败请导出日志反馈");
-                if (warnView != null) {
-                    warnView.setText("O1 宽松模式（内核构建未验证）：如失败请导出日志反馈");
-                    warnView.setTextColor(WARN);
-                }
+                status.setWarning("firmware", 80,
+                        "O1 宽松模式（内核构建未验证）：如失败请导出日志反馈",
+                        RunStatus.WARN);
             }
+            status.setPhase("就绪", RunStatus.MUTED);
+            updateCompanionGate();
+            renderStatus();
             return;
         }
         if (yt && fp.contains("OS4.0.16.0.XBMCNXM")) {
@@ -861,15 +954,23 @@ public class Main extends Activity implements PayloadSink {
         } else {
             fwOk = false;
             append("固件门禁未通过：未识别的设备（支持 yingtian / lhasa；O1 实验性：dijun / jinghu / violin）");
-            if (warnView != null) {
-                warnView.setText("未识别的设备：" + fp + "；本版本支持 yingtian / lhasa，"
-                    + "以及 O1 系列（OS4.0.0.x、6.18.21-android17）");
-                warnView.setTextColor(BAD);
-            }
+            status.setGate("未识别的设备", RunStatus.BAD);
+            status.setWarning("firmware", 80,
+                    "未识别的设备：" + fp + "；本版本支持 yingtian / lhasa，"
+                            + "以及 O1 系列（OS4.0.0.x、6.18.21-android17）",
+                    RunStatus.BAD);
+            status.setPhase("就绪", RunStatus.MUTED);
             if (btn != null) {
                 btn.setEnabled(false);
             }
+            renderStatus();
+            return;
         }
+        status.clearGate();
+        status.clearWarning("firmware");
+        status.setPhase("就绪", RunStatus.MUTED);
+        updateCompanionGate();
+        renderStatus();
     }
 
     void installLog(String s) {
@@ -933,20 +1034,24 @@ public class Main extends Activity implements PayloadSink {
         if (!mgrOk) {
             adoptManager(detectManager());
         }
-        tvKsu.setText("未知");
-        tvKsu.setTextColor(MUTED);
-        tvSelinux.setText("未知");
-        tvSelinux.setTextColor(MUTED);
+        status.setSelinux("未知", RunStatus.MUTED);
+        if (!o1ShadowActive) {
+            status.setKsu("未知", RunStatus.MUTED);
+        }
+        status.setPhase("等待 Shizuku 授权", RunStatus.MUTED);
+        renderStatus();
         applyButton();
     }
 
     void probeFailed(String raw) {
         append("probe -> " + raw);
         adoptManager(detectManager());
-        tvKsu.setText("未知");
-        tvKsu.setTextColor(MUTED);
-        tvSelinux.setText("未知");
-        tvSelinux.setTextColor(MUTED);
+        status.setSelinux("未知", RunStatus.MUTED);
+        if (!o1ShadowActive) {
+            status.setKsu("未知", RunStatus.MUTED);
+        }
+        status.setPhase("状态探测失败", RunStatus.WARN);
+        renderStatus();
         applyButton();
         append("probe 失败：若 Shizuku 权限未授予，点按钮授权；否则导出日志反馈");
     }
@@ -1058,18 +1163,20 @@ public class Main extends Activity implements PayloadSink {
             append("manager -> fork=" + mgrFork + " pkg=" + mgrPkg);
         }
         if (enf.length() > 0) {
-            tvSelinux.setText(enf);
-            tvSelinux.setTextColor(enf.indexOf("Permissive") >= 0 ? OK : MUTED);
+            int selTone = enf.indexOf("Permissive") >= 0 ? RunStatus.BAD
+                    : (enf.indexOf("Enforcing") >= 0 ? RunStatus.OK : RunStatus.MUTED);
+            status.setSelinux(enf, selTone);
         }
-        if (cnt > 0) {
-            ksuOk = true;
-            tvKsu.setText("已加载");
-            tvKsu.setTextColor(OK);
-        } else if (cnt == 0) {
-            ksuOk = false;
-            tvKsu.setText(o1Profile ? "O1 不加载" : "未加载");
-            tvKsu.setTextColor(MUTED);
+        if (!o1ShadowActive) {
+            if (cnt > 0) {
+                ksuOk = true;
+                status.setKsu("已加载", RunStatus.OK);
+            } else if (cnt == 0) {
+                ksuOk = false;
+                status.setKsu(o1Profile ? "O1 不加载" : "未加载", RunStatus.MUTED);
+            }
         }
+        renderStatus();
         applyButton();
     }
 
@@ -1244,6 +1351,8 @@ public class Main extends Activity implements PayloadSink {
         }
         running = true;
         rootOk = false;
+        status.clearGate();
+        status.setPhase("载荷运行中", RunStatus.ACCENT);
         btn.setEnabled(false);
         btn.setText("运行中…");
         if (o1ShadowActive) {
@@ -1252,14 +1361,13 @@ public class Main extends Activity implements PayloadSink {
             if (wacomChain) {
                 append("O1 影子模式：Wacom 开关已禁用，本次仍走影子表链");
             }
-            tvKsu.setText("影子模式（加载中）");
-            tvKsu.setTextColor(MUTED);
+            status.setKsu("影子模式（加载中）", RunStatus.MUTED);
         } else if (o1Profile) {
             append("O1 模式：跳过内置 KernelSU LKM（sys_call_table 受 EL2 保护），"
                     + "root 由 @o3p_rootd 提供");
-            tvKsu.setText("O1 模式");
-            tvKsu.setTextColor(MUTED);
+            status.setKsu("O1 模式", RunStatus.MUTED);
         }
+        renderStatus();
         append("=== running payload as Shizuku shell ===");
         final String companionParam = CompanionPolicy.params(Build.FINGERPRINT,
                 System.getProperty("os.version", ""));
@@ -1311,27 +1419,31 @@ public class Main extends Activity implements PayloadSink {
         if (line.indexOf("Permissive") >= 0) {
             ui.post(new StatusTask(this, 1));
         }
+        if (line.indexOf("SELINUX_RESTORE") >= 0 && line.indexOf("enforce=1") >= 0) {
+            ui.post(new StatusTask(this, 7));
+        }
         if (line.indexOf("KSU_MODULE LIVE") >= 0) {
             // In shadow mode the LKM being listed is NOT enough: its initialisation
             // aborts if the dispatcher/shim fails. Only O3SHADOW_LOAD rc=0 means usable.
             if (!o1ShadowActive) {
                 ksuOk = true;
+                ui.post(new StatusTask(this, 3));
             }
-            ui.post(new StatusTask(this, 3));
         }
         if (line.indexOf("O3SHADOW_LOAD rc=-") >= 0) {
             ksuOk = false;
+            ui.post(new StatusTask(this, 6));
         }
         if (line.indexOf("KSU_PATCH_OK") >= 0) {
             ui.post(new StatusTask(this, 4));
         }
         if (line.indexOf("O3SHADOW_LOAD rc=0") >= 0) {
             ksuOk = true;
-            ui.post(new StatusTask(this, 3));
+            ui.post(new StatusTask(this, 5));
         }
         if (line.indexOf("O3SHADOW_ROLLBACK") >= 0) {
             ksuOk = false;
-            ui.post(new StatusTask(this, 4));
+            ui.post(new StatusTask(this, 6));
         }
         if (line.indexOf("SAFE_ABORT reason=") >= 0) {
             safeAbort = true;
@@ -1347,13 +1459,14 @@ public class Main extends Activity implements PayloadSink {
         running = false;
         btn.setText("重启设备后重试");
         btn.setEnabled(false);
-        if (warnView != null) {
-            warnView.setText("安全中止：本次没有拿到可验证的内核页，已停在安全的中间状态。"
-                    + "请重启设备后再试；重启时可能会看到一次系统异常重启，这是保护机制的预期表现。");
-            warnView.setTextColor(BAD);
-        }
-        tvKsu.setText("未完成");
-        tvKsu.setTextColor(BAD);
+        status.setPhase("安全中止", RunStatus.BAD);
+        status.setGate("需要重启", RunStatus.BAD);
+        status.setKsu("未完成", RunStatus.BAD);
+        status.setWarning("safeAbort", 90,
+                "安全中止：本次没有拿到可验证的内核页，已停在安全的中间状态。"
+                        + "请重启设备后再试；重启时可能会看到一次系统异常重启，这是保护机制的预期表现。",
+                RunStatus.BAD);
+        renderStatus();
         Toast.makeText(this, "已安全中止，请重启设备后重试", Toast.LENGTH_LONG).show();
     }
 
@@ -1368,16 +1481,20 @@ public class Main extends Activity implements PayloadSink {
         btn.setEnabled(true);
         if (o1ShadowActive && rootOk && ksuOk && code == 0) {
             btn.setText("打开 KernelSU");
-            tvKsu.setText("影子表已加载");
-            tvKsu.setTextColor(OK);
+            status.setKsu("影子表已加载", RunStatus.OK);
+            status.setPhase("完成", RunStatus.OK);
+            status.clearGate();
+            status.clearWarning("safeAbort");
+            renderStatus();
             append("✔ O1 影子模式成功：KernelSU LKM 工作中，@o3p_rootd 常驻；"
                     + "正在打开 KernelSU 管理器（若仍显示旧状态，请强停管理器后重开）；"
                     + "请回传日志与 /data/local/tmp/o3shadow_report.txt");
             new Thread(new DelayLaunch(this, 1200), "launch").start();
         } else if (o1ShadowActive && rootOk && (!ksuOk || code != 0)) {
             btn.setText("再次运行");
-            tvKsu.setText("影子表未加载");
-            tvKsu.setTextColor(WARN);
+            status.setKsu("影子表未加载", RunStatus.WARN);
+            status.setPhase("未完成", RunStatus.WARN);
+            renderStatus();
             append("⚠ O1 影子表未加载成功（payload exit=" + code + "）："
                     + (code != 0 ? "载荷在垫片/模块加载阶段非正常退出，KernelSU 可能只完成了一半初始化，管理器不会进入工作模式；"
                                  : "若日志出现 O3SHADOW_ROLLBACK，说明垫片安装失败且 KernelSU 已自动卸载；")
@@ -1385,17 +1502,26 @@ public class Main extends Activity implements PayloadSink {
                     + "/data/local/tmp/o3shadow_report.txt 发到 issue #3");
         } else if (o1Profile && rootOk && !ksuOk) {
             btn.setText("再次运行");
-            tvKsu.setText("O1 不加载");
-            tvKsu.setTextColor(ACCENT);
+            status.setKsu("O1 不加载", RunStatus.ACCENT);
+            status.setPhase("完成", RunStatus.OK);
+            status.clearGate();
+            status.clearWarning("safeAbort");
+            renderStatus();
             append("✔ 已获得 UID 0（O1 模式：@o3p_rootd 常驻；KernelSU 未加载）");
         } else if (ksuOk) {
             btn.setText("打开 KernelSU");
-            tvKsu.setText("已加载");
-            tvKsu.setTextColor(OK);
+            status.setKsu("已加载", RunStatus.OK);
+            status.setPhase("完成", RunStatus.OK);
+            status.clearGate();
+            status.clearWarning("safeAbort");
+            renderStatus();
             append("全部完成，正在打开 KernelSU…");
             new Thread(new DelayLaunch(this, 1200), "launch").start();
         } else {
             probeState();
+            status.setPhase(rootOk ? "UID 0 已获得，KSU 未加载" : "未完成",
+                    rootOk ? RunStatus.WARN : RunStatus.BAD);
+            renderStatus();
             if (rootOk) {
                 btn.setText("重试 KernelSU");
                 append("已获得 UID 0，但 KernelSU 未加载");
@@ -1408,18 +1534,25 @@ public class Main extends Activity implements PayloadSink {
 
     void statusNow(int what) {
         if (what == 1) {
-            tvSelinux.setText("Permissive");
-            tvSelinux.setTextColor(OK);
+            status.setSelinux("Permissive", RunStatus.BAD);
         } else if (what == 2) {
-            tvSelinux.setText("UID 0 已获得");
-            tvSelinux.setTextColor(OK);
+            status.setPhase("UID 0 已获得", RunStatus.OK);
         } else if (what == 3) {
-            tvKsu.setText("已加载");
-            tvKsu.setTextColor(OK);
+            if (!o1ShadowActive) {
+                status.setKsu("已加载", RunStatus.OK);
+            }
         } else if (what == 4) {
-            tvKsu.setText("打补丁完成");
-            tvKsu.setTextColor(WARN);
+            if (!o1ShadowActive) {
+                status.setKsu("打补丁完成", RunStatus.WARN);
+            }
+        } else if (what == 5) {
+            status.setKsu("影子表已加载", RunStatus.OK);
+        } else if (what == 6) {
+            status.setKsu("影子表未加载", RunStatus.WARN);
+        } else if (what == 7) {
+            status.setSelinux("Enforcing", RunStatus.OK);
         }
+        renderStatus();
     }
 
     String readBootId() {
