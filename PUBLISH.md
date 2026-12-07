@@ -8,7 +8,11 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-12-04)
+## Current publication state (2026-12-07)
+
+- **v4.3.3 is archived locally, not yet published.** `release/o3root2-v4.3.3.apk` is 14,681,992 B, sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`, versionCode 40303 / 4.3.3, official signer. `release/SHA256SUMS.txt` and `release/RELEASE_NOTES_v4.3.3.md` are updated. Codeberg still points at v4.3.2; pushing `main` + tag `v4.3.3` and creating the remote release await owner confirmation.
+
+### v4.3.2 (published 2026-12-04)
 
 - **v4.3.2 is published from `main` with tag `v4.3.2`.** The release source is
   the Codeberg mirror `ssh://git@codeberg.org/zsw125/1.git`. This is the first
