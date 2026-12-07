@@ -7,7 +7,7 @@
 - **状态卡统一为 5 行**：Shizuku、内核链、SELinux/伴生、KernelSU、阶段/门禁；新增单一 `RunStatus` 模型，载荷、探测、生命周期回调不再各自改 TextView，迟到的 probe 不会覆盖固件门禁或 UID 0 结果。
 - **状态语义修正**：Shizuku 未运行/未安装分开；O1 影子模式显示“影子表已加载/未加载”，不再被 probe 写成“O1 不加载”；SELinux Enforcing 为正常色、Permissive 为告警色；warning 按 owner/priority 合并。
 - **配置摘要与伴生状态**：阶段行第二行显示链、自定义 KO、管理器 fork、伴生 gate；解析载荷实际回显的 `COMPANION_PARAM=`、`COMPANION_MODULE_LIVE=`、`COMPANION load rc=`，并按 boot_id 缓存实际参数。
-- **观察能力**：StateProbe 的 rootd 探针改为查 `/proc/net/unix` 的 `@o3p_rootd`；本次 wacom 运行中 rootd 确实启动并响应（`ROOTD_OUT`），但载荷退出后 socket 不再可达，因此 UI 仍显示 `rootd=0`，属 rootd 生命周期而非旧 `ps` 名称误判。新增“诊断包”按钮，后台合并内存日志、完整 `run.log`、`/data/local/tmp/o3w/o3w.log` 与 `o3shadow_report.txt` 后分享；`run.log` 改由 LogWriter 批量写盘并限制 2 MiB。
+- **观察能力**：StateProbe 的 rootd 探针改为查 `/proc/net/unix` 的 `@o3p_rootd`；诊断包里的 ROOTD 启动/响应来自此前一次默认链运行；本次 wacom 运行未拉起 rootd，UI 显示 `rootd=0` 符合实际。rootd 探针已改查 `@o3p_rootd`，wacom 链的 rootd 生命周期仍待载荷迭代。新增“诊断包”按钮，后台合并内存日志、完整 `run.log`、`/data/local/tmp/o3w/o3w.log` 与 `o3shadow_report.txt` 后分享；`run.log` 改由 LogWriter 批量写盘并限制 2 MiB。
 - **复核整改**：修复 5 个实机 Bug（成功退出后补 `probeState`、伴生加载/参数拆分、模式/自定义 KO 切换刷新并禁用 Wacom 下选择、rootd 探针改查 `@o3p_rootd`、O1 影子 KSU 状态）和 3 处遗漏（动态副标题/volatile、LogWriter flush/诊断包分节、Shizuku 入口与 Permissive 告警色）；连接 Shizuku 后隐藏过期的启动提示。提交 `ace3c38`、`eba4a90`、`34fcbe5`。
 - **交互收口**：自定义 `.ko` 增加显式“清除”入口；Wacom 模式保留已选 `.ko` 文件但提示“不参与本次”；O1 影子模式的 Wacom 设置明确显示“忽略”；“导出缓存”文案和文件头说明 200000 字符上限，不再冒充完整日志。
 - **产物**：官方证书 RC `work/ktool/o3root2-v4.3.3-rc.apk` 14,681,992 B，sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`，versionCode 40303 / versionName 4.3.3，签名证书与 v4.3.2 相同；`scripts/verify.sh` 稳定版 + beta 版均通过。companion/o3w/payload 与 `release/` 未改。
