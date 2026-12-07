@@ -66,12 +66,11 @@ public class Main extends Activity implements PayloadSink {
     private Button btn;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final StringBuilder logBuf = new StringBuilder();
     private LogWriter logWriter;
+    private final LogStore logs = new LogStore();
     private boolean autoFollowLog = true;
     private boolean userTouchingLog;
     private boolean programmaticScroll;
-    private final ArrayList<String> logLines = new ArrayList<>();
     private int logFilter;
     private TextView logFilterView;
     private TextView copyView;
@@ -297,7 +296,7 @@ public class Main extends Activity implements PayloadSink {
         for (TextView ml : mutedLabels) {
             ml.setTextColor(MUTED);
         }
-        if (logView != null && !logLines.isEmpty()) {
+        if (logView != null && !logs.isEmpty()) {
             rebuildLogView();
         }
         btn.setBackground(round(ACCENT, 14));
@@ -676,14 +675,7 @@ public class Main extends Activity implements PayloadSink {
     }
 
     void appendNow(String line) {
-        if (logBuf.length() > 200000) {
-            logBuf.delete(0, 80000);
-        }
-        logBuf.append(line).append('\n');
-        logLines.add(line);
-        while (logLines.size() > 4000) {
-            logLines.remove(0);
-        }
+        logs.append(line);
         boolean follow = autoFollowLog && !userTouchingLog;
         if (logLevel(line) >= logFilter) {
             appendToView(line);
@@ -766,7 +758,7 @@ public class Main extends Activity implements PayloadSink {
         }
         programmaticScroll = true;
         ed.clear();
-        for (String line : logLines) {
+        for (String line : logs.lines()) {
             if (logLevel(line) >= logFilter) {
                 ed.append(decor(line));
                 ed.append("\n");
@@ -1827,7 +1819,7 @@ public class Main extends Activity implements PayloadSink {
                 append("复制失败: 剪贴板不可用");
                 return;
             }
-            cm.setPrimaryClip(ClipData.newPlainText("Oxygen Root log", logBuf.toString()));
+            cm.setPrimaryClip(ClipData.newPlainText("Oxygen Root log", logs.text()));
             Toast.makeText(this, "日志已复制", Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
             append("复制失败: " + t);
@@ -1845,7 +1837,7 @@ public class Main extends Activity implements PayloadSink {
             OutputStreamWriter w = new OutputStreamWriter(out, "UTF-8");
             w.write("# 内存日志缓存（最多 200000 字符；完整 run.log 在应用私有目录）\n");
             w.write("# boot_id=" + readBootId() + "\n");
-            w.write(logBuf.toString());
+            w.write(logs.text());
             w.close();
             append("log -> " + f.getAbsolutePath());
             shareLog(f);
@@ -1872,7 +1864,7 @@ public class Main extends Activity implements PayloadSink {
                 .append(" ksu=").append(status.ksu)
                 .append(" phase=").append(status.phase)
                 .append(" gate=").append(status.gate).append("\n");
-        String memoryLog = logBuf.toString();
+        String memoryLog = logs.text();
         new Thread(new DiagnosticsTask(this, meta.toString(), memoryLog), "diagnostics").start();
     }
 
@@ -1952,7 +1944,7 @@ public class Main extends Activity implements PayloadSink {
         if (o1Profile && rootOk && !o1ShadowActive) {
             return;
         }
-        String s = logBuf.toString();
+        String s = logs.text();
         int mark = s.lastIndexOf("=== running payload");
         if (mark >= 0) {
             s = s.substring(mark);
