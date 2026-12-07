@@ -15,7 +15,7 @@ public class PayloadRunner implements Runnable {
     private final String customKoExtPath;
     private final boolean customKoForce;
     private final String selinuxProfile;
-    private final byte[] shadowKo;
+    private byte[] shadowKo;
     private final boolean o1Shadow;
     private final int shadowUid;
     private byte[] companionKo;
@@ -24,6 +24,13 @@ public class PayloadRunner implements Runnable {
     private byte[] wacomFixcred;
     private byte[] wacomFsfix;
     private byte[] wacomRelink;
+    private AssetStore assets;
+    private String shadowAsset;
+    private String companionAsset;
+    private String wacomBinAsset;
+    private String wacomFixcredAsset;
+    private String wacomFsfixAsset;
+    private String wacomRelinkAsset;
 
     public PayloadRunner(String payloadPath, PayloadSink sink) {
         this(payloadPath, sink, null, null, null, null, false);
@@ -66,6 +73,7 @@ public class PayloadRunner implements Runnable {
 
     public void run() {
         try {
+            loadAssets();
             String env = "";
             if (o1Shadow) {
                 /* O1 shadow mode: load the tiann KernelSU LKM and install
@@ -225,6 +233,55 @@ public class PayloadRunner implements Runnable {
         this.wacomFixcred = fixcred;
         this.wacomFsfix = fsfix;
         this.wacomRelink = relink;
+    }
+
+    void setAssets(AssetStore store) {
+        this.assets = store;
+    }
+
+    void setShadowAsset(String name) {
+        this.shadowAsset = name;
+    }
+
+    void setCompanionAsset(String name) {
+        this.companionAsset = name;
+    }
+
+    void setWacomAssets(String bin, String fixcred, String fsfix, String relink) {
+        this.wacomBinAsset = bin;
+        this.wacomFixcredAsset = fixcred;
+        this.wacomFsfixAsset = fsfix;
+        this.wacomRelinkAsset = relink;
+    }
+
+    /** Called on the payload worker so the Activity thread never reads assets. */
+    private void loadAssets() {
+        if (assets == null) {
+            return;
+        }
+        if (shadowKo == null && shadowAsset != null) {
+            shadowKo = assets.read(shadowAsset);
+            if (shadowKo == null) {
+                sink.onLine("shadow ko: 资产读取失败");
+            }
+        }
+        if (companionKo == null && companionAsset != null) {
+            companionKo = assets.read(companionAsset);
+            if (companionKo == null) {
+                sink.onLine("status companion: 资产读取失败");
+            }
+        }
+        if (wacomBin == null && wacomBinAsset != null) {
+            wacomBin = assets.read(wacomBinAsset);
+            wacomFixcred = assets.read(wacomFixcredAsset);
+            wacomFsfix = assets.read(wacomFsfixAsset);
+            wacomRelink = assets.read(wacomRelinkAsset);
+            if (wacomBin == null || wacomFixcred == null || wacomFsfix == null
+                    || wacomRelink == null) {
+                sink.onLine("wacom chain: 资产读取失败，回退默认链");
+                wacomBin = null;
+            }
+        }
     }
 
     private String stageExecBlob(byte[] data, String path, String label) {

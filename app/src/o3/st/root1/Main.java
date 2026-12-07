@@ -102,15 +102,10 @@ public class Main extends Activity implements PayloadSink {
     private boolean o1ShadowActive;
     private boolean o1Adaptive;
     private final RunStatus status = new RunStatus();
-    private byte[] shadowKoBytes;
+    private AssetStore assets;
     private int o1ShadowUid;
-    private byte[] companionKoBytes;
     private boolean wacomChain;
     private TextView wacomModeView;
-    private byte[] wacomBinBytes;
-    private byte[] wacomFixcredBytes;
-    private byte[] wacomFsfixBytes;
-    private byte[] wacomRelinkBytes;
     private TextView o1ModeView;
     private O1LkmValidator o1KoCheck;
 
@@ -143,30 +138,24 @@ public class Main extends Activity implements PayloadSink {
         applyWindowTheme();
         append("Oxygen Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
         append("payload=" + payloadPath);
+        assets = AssetStore.open(this);
         if (BuildInfo.O1_SHADOW) {
-            shadowKoBytes = loadAsset("o3ksu_shadow.ko");
-            if (shadowKoBytes == null) {
+            if (!assets.has(AssetStore.SHADOW_KO)) {
                 o1Shadow = false;
                 append("O1 shadow build：垫片资产缺失，已回退 O1 skip-KSU 模式");
             } else {
                 o1Shadow = true;
-                append("O1 shadow build（垫片 " + shadowKoBytes.length + " B）");
+                append("O1 shadow build（垫片资产就绪）");
             }
         }
-        companionKoBytes = loadAsset("o3selhide.ko");
-        if (companionKoBytes == null) {
+        if (!assets.has(AssetStore.COMPANION_KO)) {
             append("status companion：资产缺失，SELinux status 隐藏不可用");
         } else {
-            append("status companion（" + companionKoBytes.length + " B）");
+            append("status companion（资产就绪）");
         }
-        wacomBinBytes = loadAsset("o3w");
-        wacomFixcredBytes = loadAsset("fixcred.ko");
-        wacomFsfixBytes = loadAsset("fsfix.ko");
-        wacomRelinkBytes = loadAsset("ksu_relink");
         wacomChain = getSharedPreferences(PREFS, 0).getBoolean("wacom_chain", false);
-        if (wacomBinBytes != null && wacomFixcredBytes != null && wacomFsfixBytes != null
-                && wacomRelinkBytes != null) {
-            append("wacom chain（实验性）: 资产就绪 " + wacomBinBytes.length + " B");
+        if (assets.hasWacom()) {
+            append("wacom chain（实验性）: 资产就绪");
         }
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
@@ -1542,17 +1531,31 @@ public class Main extends Activity implements PayloadSink {
                     + (customKoBytes != null ? "，使用自定义 .ko" : ""));
             PayloadRunner pr = new PayloadRunner(payloadPath, this, of,
                     customKoBytes, customKoLabel, customKoExtPath, customKoForced,
-                    "o1", shadowKoBytes, true, o1ShadowUid);
-            pr.setCompanion(companionKoBytes, companionParam);
+                    "o1", null, true, o1ShadowUid);
+            pr.setAssets(assets);
+            pr.setShadowAsset(AssetStore.SHADOW_KO);
+            if (assets.has(AssetStore.COMPANION_KO)) {
+                pr.setCompanionAsset(AssetStore.COMPANION_KO);
+                pr.setCompanion(null, companionParam);
+            }
             new Thread(pr, "payload").start();
         } else {
             PayloadRunner pr2 = new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
-            pr2.setCompanion(companionKoBytes, companionParam);
+            pr2.setAssets(assets);
+            if (assets.has(AssetStore.COMPANION_KO)) {
+                pr2.setCompanionAsset(AssetStore.COMPANION_KO);
+                pr2.setCompanion(null, companionParam);
+            }
             if (wacomChain && (!o1Profile
                     || O1Profile.supportsWacom(System.getProperty("os.version", "")))) {
-                append("Wacom 链: 本次运行使用实验性 wacom 路径（默认链不参与）");
-                pr2.setWacom(wacomBinBytes, wacomFixcredBytes, wacomFsfixBytes, wacomRelinkBytes);
+                if (assets.hasWacom()) {
+                    append("Wacom 链: 本次运行使用实验性 wacom 路径（默认链不参与）");
+                    pr2.setWacomAssets(AssetStore.WACOM_BIN, AssetStore.WACOM_FIXCRED,
+                            AssetStore.WACOM_FSFIX, AssetStore.WACOM_RELINK);
+                } else {
+                    append("Wacom 链: 资产缺失，本次回退默认链");
+                }
             }
             new Thread(pr2, "payload").start();
         }
@@ -1781,23 +1784,6 @@ public class Main extends Activity implements PayloadSink {
             e.putString("companion_loaded_" + id, loaded.booleanValue() ? "1" : "0");
         }
         e.apply();
-    }
-
-    private byte[] loadAsset(String name) {
-        try {
-            java.io.InputStream in = getAssets().open(name);
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int n;
-            while ((n = in.read(b)) > 0) {
-                bos.write(b, 0, n);
-            }
-            in.close();
-            return bos.toByteArray();
-        } catch (Throwable t) {
-            append("asset " + name + " 读取失败: " + t);
-            return null;
-        }
     }
 
     private int managerUid(String pkg) {
@@ -2304,8 +2290,7 @@ public class Main extends Activity implements PayloadSink {
             return;
         }
         wacomModeView.setVisibility(View.VISIBLE);
-        boolean ready = wacomBinBytes != null && wacomFixcredBytes != null
-                && wacomFsfixBytes != null && wacomRelinkBytes != null;
+        boolean ready = assets != null && assets.hasWacom();
         if (!ready) {
             wacomModeView.setText("实验性 Wacom 内核链: 资产缺失，不可用");
             wacomModeView.setTextColor(WARN);
@@ -2341,8 +2326,7 @@ public class Main extends Activity implements PayloadSink {
             append("Wacom 链仅支持 yingtian/lhasa（O3）与 O1 当前内核，O1 旧代内核不可用");
             return;
         }
-        boolean ready = wacomBinBytes != null && wacomFixcredBytes != null
-                && wacomFsfixBytes != null && wacomRelinkBytes != null;
+        boolean ready = assets != null && assets.hasWacom();
         if (!ready) {
             append("Wacom 链资产缺失，无法开启");
             return;
