@@ -2,6 +2,16 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
+## v4.3.3 — 2026-12-07（内部版，未公开发布）
+
+- **状态卡统一为 5 行**：Shizuku、内核链、SELinux/伴生、KernelSU、阶段/门禁；新增单一 `RunStatus` 模型，载荷、探测、生命周期回调不再各自改 TextView，迟到的 probe 不会覆盖固件门禁或 UID 0 结果。
+- **状态语义修正**：Shizuku 未运行/未安装分开；O1 影子模式显示“影子表已加载/未加载”，不再被 probe 写成“O1 不加载”；SELinux Enforcing 为正常色、Permissive 为告警色；warning 按 owner/priority 合并。
+- **配置摘要与伴生状态**：阶段行第二行显示链、自定义 KO、管理器 fork、伴生 gate；解析载荷实际回显的 `COMPANION_PARAM=`、`COMPANION_MODULE_LIVE=`、`COMPANION load rc=`，并按 boot_id 缓存实际参数。
+- **观察能力**：StateProbe 增加 O1 `@o3p_rootd` 存活探测；新增“诊断包”按钮，后台合并内存日志、完整 `run.log`、`/data/local/tmp/o3w/o3w.log` 与 `o3shadow_report.txt` 后分享；`run.log` 改由 LogWriter 批量写盘并限制 2 MiB。
+- **交互收口**：自定义 `.ko` 增加显式“清除”入口；Wacom 模式保留已选 `.ko` 文件但提示“不参与本次”；O1 影子模式的 Wacom 设置明确显示“忽略”；“导出缓存”文案和文件头说明 200000 字符上限，不再冒充完整日志。
+- **产物**：内部测试 APK `app/o3root2.apk` 14,673,798 B，sha256 `1ef7bb3675b0e1786d3d5219eb0a60d3fd5f678cad44e52fa319f4732c795034`，versionCode 40303 / versionName 4.3.3，测试签名；`scripts/verify.sh` 稳定版 + beta 版均通过。companion/o3w/payload 均未改，官方 v4.3.2 发布包与 `release/` 未变。
+- **边界**：本版只做 App 状态/日志/诊断层；未改动 companion、o3w 或提权链，未在真机安装 4.3.3 测试包，也没有新的 Duck/Maple/春秋数据。正式发布前仍需按单台 yingtian 流程复测，并用官方证书重签。
+
 ## v4.3.2 — 2026-12-04（公开发布）
 
 - **system_server/self 单 bit 修正**：v4.3.1 在 `u:r:system_server:s0 -> u:r:system_server:s0` class 2 查询中把 target 换成 `u:r:untrusted_app:s0`，把 self 的 fork/getsched/setsched/getcap/setcap/getattr/setrlimit 等合法位一并清零，春秋因此报 `dsp_bypass system_server/self scrubbed verdict`。v4.3.2 不再换 target，只在返回的 allowed 掩码里清 `PROCESS__EXECMEM`（0x02000000），其余 self 位保留。
