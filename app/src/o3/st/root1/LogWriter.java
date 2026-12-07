@@ -41,10 +41,16 @@ final class LogWriter implements Runnable {
             queue.poll();
             queue.offer(line);
         }
+        synchronized (gate) {
+            gate.notifyAll();
+        }
     }
 
     void close() {
         closed = true;
+        synchronized (gate) {
+            gate.notifyAll();
+        }
         worker.interrupt();
         try {
             worker.join(1000);
@@ -84,22 +90,20 @@ final class LogWriter implements Runnable {
                    itself busy, and return before the batch is on disk. */
                 synchronized (gate) {
                     first = queue.poll();
-                    if (first != null) {
-                        writing = true;
-                    }
-                }
-                if (first == null) {
-                    if (closed) {
-                        break;
-                    }
-                    try {
-                        Thread.sleep(20);
-                    } catch (InterruptedException e) {
+                    if (first == null) {
                         if (closed) {
                             break;
                         }
+                        try {
+                            gate.wait();
+                        } catch (InterruptedException e) {
+                            if (closed) {
+                                break;
+                            }
+                        }
+                        continue;
                     }
-                    continue;
+                    writing = true;
                 }
                 StringBuilder batch = new StringBuilder(first).append('\n');
                 /* Give the producer a short window so a burst becomes one
