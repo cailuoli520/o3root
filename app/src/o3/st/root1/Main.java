@@ -12,7 +12,6 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
-import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -27,7 +26,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -412,6 +410,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         value.setTextSize(13);
         value.setTextColor(TEXT);
         value.setGravity(Gravity.END);
+        value.setPadding(dp(12), 0, 0, 0);
         row.addView(value, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return row;
@@ -751,9 +750,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         return root;
     }
 
-    /** Tablet / unfolded devices get a side-by-side log instead of a short strip. */
+    /** Landscape tablets get a side-by-side log; portrait tablets keep the long single column. */
     private boolean isWideLayout() {
-        return getResources().getConfiguration().screenWidthDp >= 720;
+        Configuration cfg = getResources().getConfiguration();
+        return cfg.screenWidthDp >= 720 && cfg.screenWidthDp > cfg.screenHeightDp;
     }
 
     /** Edge-to-edge root padding: content safe from status/navigation bars and cutouts. */
@@ -764,13 +764,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         final int bottom = dp(16);
         root.setPadding(left, top, right, bottom);
         getWindow().setDecorFitsSystemWindows(false);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout());
-            v.setPadding(left + bars.left, top + bars.top,
-                    right + bars.right, bottom + bars.bottom);
-            return insets;
-        });
+        root.setOnApplyWindowInsetsListener(new RootInsetsListener(left, top, right, bottom));
     }
 
     public void append(final String line) {
