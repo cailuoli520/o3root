@@ -38,6 +38,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 import rikka.shizuku.Shizuku;
@@ -71,6 +72,8 @@ public class Main extends Activity implements PayloadSink {
     private final ArrayList<String> logLines = new ArrayList<>();
     private int logFilter;
     private TextView logFilterView;
+    private TextView copyView;
+    private TextView exportView;
     private String payloadPath;
     private TextView koView;
     private TextView koPickView;
@@ -121,15 +124,17 @@ public class Main extends Activity implements PayloadSink {
     static final String KO_META = "custom-ko.meta";
     static final String PREFS = "o3root";
 
-    private static Main INSTANCE;
+    private static WeakReference<Main> INSTANCE = new WeakReference<>(null);
+    private BindListener bindListener;
+    private PermListener permListener;
 
     static Main instance() {
-        return INSTANCE;
+        return INSTANCE.get();
     }
 
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        INSTANCE = this;
+        INSTANCE = new WeakReference<>(this);
         payloadPath = getApplicationInfo().nativeLibraryDir + "/libo3p.so";
         applyPalette();
         lastNight = isNight();
@@ -166,9 +171,11 @@ public class Main extends Activity implements PayloadSink {
         restoreCustomKo();
         checkFirmware();
         updateWacomModeView();
-        Shizuku.addBinderReceivedListenerSticky(new BindListener(this));
-        Shizuku.addBinderDeadListener(new BindListener(this));
-        Shizuku.addRequestPermissionResultListener(new PermListener(this));
+        bindListener = new BindListener(this);
+        permListener = new PermListener(this);
+        Shizuku.addBinderReceivedListenerSticky(bindListener);
+        Shizuku.addBinderDeadListener(bindListener);
+        Shizuku.addRequestPermissionResultListener(permListener);
         uiBinder(Shizuku.pingBinder());
         renderStatus();
     }
@@ -195,6 +202,23 @@ public class Main extends Activity implements PayloadSink {
                 applyButton();
             }
         }
+    }
+
+    protected void onDestroy() {
+        if (bindListener != null) {
+            Shizuku.removeBinderReceivedListener(bindListener);
+            Shizuku.removeBinderDeadListener(bindListener);
+            bindListener = null;
+        }
+        if (permListener != null) {
+            Shizuku.removeRequestPermissionResultListener(permListener);
+            permListener = null;
+        }
+        if (INSTANCE.get() == this) {
+            INSTANCE.clear();
+        }
+        ui.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     private boolean isNight() {
@@ -257,6 +281,22 @@ public class Main extends Activity implements PayloadSink {
         btn.setTextColor(BTN_TEXT);
         if (koView != null) {
             updateKoView();
+        }
+        if (koPickView != null) {
+            boolean blocked = o1Profile && !o1ShadowActive;
+            koPickView.setText(blocked ? "O1 不支持" : "选择 .ko");
+            koPickView.setTextColor(blocked ? DEV : ACCENT);
+        }
+        updateO1ModeView();
+        updateWacomModeView();
+        if (logFilterView != null) {
+            logFilterView.setTextColor(ACCENT);
+        }
+        if (copyView != null) {
+            copyView.setTextColor(ACCENT);
+        }
+        if (exportView != null) {
+            exportView.setTextColor(ACCENT);
         }
         renderStatus();
         applyWindowTheme();
@@ -513,10 +553,12 @@ public class Main extends Activity implements PayloadSink {
         logFilterView.setOnClickListener(new ClickLogFilter(this));
         lh.addView(logFilterView);
         TextView cp = text("复制", 11, ACCENT, false);
+        copyView = cp;
         cp.setPadding(0, 0, dp(14), 0);
         cp.setOnClickListener(new ClickCopyLog(this));
         lh.addView(cp);
         TextView ex = text("导出日志", 11, ACCENT, false);
+        exportView = ex;
         ex.setOnClickListener(new ClickExport(this));
         lh.addView(ex);
         root.addView(lh);
@@ -1290,7 +1332,7 @@ public class Main extends Activity implements PayloadSink {
         String kv = System.getProperty("os.version", "");
         AlertDialog.Builder b = new AlertDialog.Builder(this);
         b.setTitle("O1 影子模式：风险与说明");
-        b.setMessage("这是 O1 影子模式（v3.3.7.2 正式版）：会在 O1 上加载 tiann KernelSU LKM，"
+        b.setMessage("这是 O1 影子模式（v" + BuildInfo.VERSION + "）：会在 O1 上加载 tiann KernelSU LKM，"
                 + "并安装 o3ksu_shadow 影子 syscall 表垫片。\n"
                 + "设备：" + dev + "\n" + kv + "\n\n"
                 + "开始前请确认：\n"

@@ -39,6 +39,12 @@ final class DeviceNames {
         if ("jinghu".equals(d)) {
             return "Xiaomi Pad 7 Ultra";
         }
+        if ("dijun".equals(d)) {
+            return "Xiaomi 15S Pro";
+        }
+        if ("violin".equals(d)) {
+            return "Xiaomi Pad 7S Pro";
+        }
         if (isO1(d)) {
             return "Xiaomi O1 设备";
         }

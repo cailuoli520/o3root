@@ -10,6 +10,9 @@
 
     <queries>
         <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="com.sukisu.nova" />
+        <package android:name="com.sukisu.ultra" />
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 
