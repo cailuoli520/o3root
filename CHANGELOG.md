@@ -12,7 +12,7 @@
 - **交互收口**：自定义 `.ko` 增加显式“清除”入口；Wacom 模式保留已选 `.ko` 文件但提示“不参与本次”；O1 影子模式的 Wacom 设置明确显示“忽略”；“导出缓存”文案和文件头说明 200000 字符上限，不再冒充完整日志。
 - **产物**：正式包 `release/o3root2-v4.3.3.apk` 14,681,992 B，sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`，versionCode 40303 / versionName 4.3.3，签名证书与 v4.3.2 相同；`scripts/verify.sh` 稳定版 + beta 版均通过。companion/o3w/payload 未改；`release/SHA256SUMS.txt` 与 `release/RELEASE_NOTES_v4.3.3.md` 已同步。
 - **真机验证（2026-12-07，yingtian）**：官方 v4.3.2→RC 覆盖安装成功（`firstInstallTime` 保留）；冷启动 boot `a9813081-a771-4fff-b488-3854cb11f679` 后，Shizuku shell → wacom 链 → KSU 加载，最终 SELinux `Enforcing`，伴生显示“已加载 · 实际参数 `min_uid=10000 enable_lsp=1`”，`COMPANION_PARAM` 与 `COMPANION_MODULE_LIVE` 都保留；Wacom 开关、五段状态和诊断包冒烟通过。
-- **边界**：本版只做 App 状态/日志/诊断层；未改动 companion、o3w 或提权链。没有新的 Duck/Maple/春秋数据；rootd 在载荷退出后不可达，UI 仍显示 `rootd=0`。已归档到 `release/`，并推送 Codeberg `main` + tag `v4.3.3`、创建 release；GitLab/GitHub 未推送。
+- **边界**：本版只做 App 状态/日志/诊断层；未改动 companion、o3w 或提权链。没有新的 Duck/Maple/春秋数据；rootd 在载荷退出后不可达，UI 仍显示 `rootd=0`。已归档到 `release/`，并推送 Codeberg `main` + tag `v4.3.3`；release 页面因 API token 过期尚未创建，GitLab/GitHub 未推送。
 
 ## v4.3.2 — 2026-12-04（公开发布）
 

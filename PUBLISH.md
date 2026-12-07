@@ -10,7 +10,7 @@ and **Codeberg second mirror** (`https://codeberg.org/zsw125/1`). See
 
 ## Current publication state (2026-12-07)
 
-- **v4.3.3 is published from `main` with tag `v4.3.3`.** Release: <https://codeberg.org/zsw125/1/releases/tag/v4.3.3> (assets: `o3root2-v4.3.3.apk`, `SHA256SUMS.txt`, `RELEASE_NOTES_v4.3.3.md`). `release/o3root2-v4.3.3.apk` is 14,681,992 B, sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`, versionCode 40303 / 4.3.3, official signer. GitLab and GitHub are not updated.
+- **v4.3.3 git refs are pushed; the remote release page is pending.** Codeberg `main` is at `d5cafd6` and tag `v4.3.3` is present. The release page/asset upload could not be created because the stored Codeberg API token is expired; create it in the web UI or renew the token. `release/o3root2-v4.3.3.apk` is 14,681,992 B, sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`, versionCode 40303 / 4.3.3, official signer. GitLab and GitHub are not updated.
 
 ### v4.3.2 (published 2026-12-04)
 
