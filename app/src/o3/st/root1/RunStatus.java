@@ -30,8 +30,10 @@ final class RunStatus {
     int selinuxTone = MUTED;
     String companion = "伴生待定";
     int companionTone = MUTED;
-    String companionDetail = "";
-    int companionDetailTone = MUTED;
+    String companionLoad = "";
+    int companionLoadTone = MUTED;
+    String companionParam = "";
+    int companionParamTone = MUTED;
     String ksu = "检测中…";
     int ksuTone = MUTED;
     String phase = "就绪";
@@ -64,9 +66,14 @@ final class RunStatus {
         companionTone = tone;
     }
 
-    void setCompanionDetail(String text, int tone) {
-        companionDetail = text == null ? "" : text;
-        companionDetailTone = tone;
+    void setCompanionLoad(String text, int tone) {
+        companionLoad = text == null ? "" : text;
+        companionLoadTone = tone;
+    }
+
+    void setCompanionParam(String text, int tone) {
+        companionParam = text == null ? "" : text;
+        companionParamTone = tone;
     }
 
     void setKsu(String text, int tone) {

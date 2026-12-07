@@ -21,6 +21,8 @@ final class LogWriter implements Runnable {
     private final File file;
     private final ArrayBlockingQueue<String> queue = new ArrayBlockingQueue<>(QUEUE_LIMIT);
     private final Thread worker;
+    private final Object gate = new Object();
+    private boolean writing;
     private volatile boolean closed;
 
     LogWriter(File file) {
@@ -45,27 +47,84 @@ final class LogWriter implements Runnable {
     void close() {
         closed = true;
         worker.interrupt();
+        try {
+            worker.join(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        drainRemaining();
+    }
+
+    /** Wait until the batcher has written everything queued before a read. */
+    void flush() {
+        long deadline = System.currentTimeMillis() + 1500;
+        while (System.currentTimeMillis() < deadline) {
+            boolean idle;
+            synchronized (gate) {
+                idle = queue.isEmpty() && !writing;
+            }
+            if (idle) {
+                return;
+            }
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     public void run() {
         try {
-            while (!closed) {
+            while (true) {
                 String first = queue.poll(1, TimeUnit.SECONDS);
                 if (first == null) {
+                    if (closed) {
+                        break;
+                    }
                     continue;
                 }
                 StringBuilder batch = new StringBuilder(first).append('\n');
                 /* Give the producer a short window so a burst becomes one
                    append instead of one syscall per line. */
-                Thread.sleep(120);
+                synchronized (gate) {
+                    writing = true;
+                }
+                try {
+                    Thread.sleep(120);
+                } catch (InterruptedException ignored) {
+                    /* close() interrupts us; still write the batch already taken. */
+                }
                 String next;
                 while (batch.length() < 64 * 1024 && (next = queue.poll()) != null) {
                     batch.append(next).append('\n');
                 }
                 append(batch.toString());
+                synchronized (gate) {
+                    writing = false;
+                }
+                if (closed) {
+                    break;
+                }
             }
         } catch (InterruptedException ignored) {
         } catch (Throwable ignored) {
+        } finally {
+            synchronized (gate) {
+                writing = false;
+            }
+        }
+    }
+
+    private void drainRemaining() {
+        StringBuilder rest = new StringBuilder();
+        String line;
+        while ((line = queue.poll()) != null) {
+            rest.append(line).append('\n');
+        }
+        if (rest.length() > 0) {
+            append(rest.toString());
         }
     }
 

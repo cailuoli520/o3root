@@ -11,11 +11,12 @@ public class StateProbe implements Runnable {
 
     static String probeCommand() {
         return "grep -c kernelsu /proc/modules 2>/dev/null; getenforce 2>/dev/null; "
+                + "echo shim=$(grep -c o3ksu_shadow /proc/modules 2>/dev/null); "
                 + "pm path me.weishu.kernelsu >/dev/null 2>&1 && echo tiann; "
                 + "pm path com.rifsxd.ksunext >/dev/null 2>&1 && echo next; "
                 + "pm path com.sukisu.nova >/dev/null 2>&1 && echo sukisu-nova; "
                 + "pm path com.sukisu.ultra >/dev/null 2>&1 && echo sukisu; "
-                + "echo rootd=$(ps -A 2>/dev/null | grep -c '[o]3p_rootd'); true";
+                + "echo rootd=$(grep -c '@o3p_rootd' /proc/net/unix 2>/dev/null); true";
     }
 
     public void run() {

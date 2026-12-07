@@ -87,10 +87,10 @@ public class Main extends Activity implements PayloadSink {
     private KoResult customKoCheck;
     private boolean customKoForced;
     private boolean running;
-    private boolean safeAbort;
+    private volatile boolean safeAbort;
     private String safeAbortBootId;
-    private boolean rootOk;
-    private boolean ksuOk;
+    private volatile boolean rootOk;
+    private volatile boolean ksuOk;
     private boolean rootdAlive;
     private String runBootId;
     private boolean fwOk;
@@ -186,7 +186,14 @@ public class Main extends Activity implements PayloadSink {
         String cachedParam = getSharedPreferences(PREFS, 0)
                 .getString("companion_actual_" + readBootId(), "");
         if (cachedParam.length() > 0) {
-            status.setCompanionDetail("实际参数 " + cachedParam, RunStatus.MUTED);
+            status.setCompanionParam(cachedParam, RunStatus.MUTED);
+        }
+        String cachedLoad = getSharedPreferences(PREFS, 0)
+                .getString("companion_loaded_" + readBootId(), "");
+        if ("1".equals(cachedLoad)) {
+            status.setCompanionLoad("已加载", RunStatus.OK);
+        } else if ("0".equals(cachedLoad)) {
+            status.setCompanionLoad("加载失败", RunStatus.BAD);
         }
         renderStatus();
     }
@@ -297,11 +304,7 @@ public class Main extends Activity implements PayloadSink {
         if (koView != null) {
             updateKoView();
         }
-        if (koPickView != null) {
-            boolean blocked = o1Profile && !o1ShadowActive;
-            koPickView.setText(blocked ? "O1 不支持" : "选择 .ko");
-            koPickView.setTextColor(blocked ? DEV : ACCENT);
-        }
+        updateKoPickView();
         if (clearKoView != null) {
             clearKoView.setTextColor(WARN);
         }
@@ -468,6 +471,24 @@ public class Main extends Activity implements PayloadSink {
                 + " · 伴生 " + (on ? "ON" : "OFF");
     }
 
+    /** Keep the subtitle honest about which chain is active. */
+    private void updateSubtitle() {
+        if (subView == null) {
+            return;
+        }
+        String chain;
+        if (o1ShadowActive) {
+            chain = "O1 影子表";
+        } else if (o1Profile) {
+            chain = "O1 rootd";
+        } else if (wacomChain) {
+            chain = "Wacom 实验链";
+        } else {
+            chain = "CVE-2026-98260";
+        }
+        subView.setText("v" + BuildInfo.VERSION + " · " + chain + " · OS4");
+    }
+
     /** The only method allowed to write the status card and warning banner. */
     void renderStatus() {
         if (tvShizuku == null || tvChain == null || tvSelinux == null
@@ -475,15 +496,21 @@ public class Main extends Activity implements PayloadSink {
             return;
         }
         updateChainStatus();
+        updateSubtitle();
         tvShizuku.setText(status.shizuku);
         tvShizuku.setTextColor(toneColor(status.shizukuTone));
         tvChain.setText(status.chain);
         tvChain.setTextColor(toneColor(status.chainTone));
-        String companion = status.companionDetail == null || status.companionDetail.length() == 0
-                ? status.companion : status.companion + " · " + status.companionDetail;
+        String companion = status.companion;
+        if (status.companionLoad != null && status.companionLoad.length() > 0) {
+            companion = companion + " · " + status.companionLoad;
+        }
+        if (status.companionParam != null && status.companionParam.length() > 0) {
+            companion = companion + " · 实际参数 " + status.companionParam;
+        }
         tvSelinux.setText(status.selinux + " · " + companion);
         tvSelinux.setTextColor(toneColor(worse(worse(status.selinuxTone, status.companionTone),
-                status.companionDetailTone)));
+                worse(status.companionLoadTone, status.companionParamTone))));
         tvKsu.setText(o1Profile && rootdAlive ? status.ksu + " · rootd 运行中" : status.ksu);
         tvKsu.setTextColor(toneColor(status.ksuTone));
         boolean hasGate = status.gate != null && status.gate.length() > 0;
@@ -537,6 +564,7 @@ public class Main extends Activity implements PayloadSink {
         root.addView(card, clp);
 
         tvShizuku = text("未连接", 13, BAD, false);
+        tvShizuku.setOnClickListener(new ClickShizuku(this));
         tvChain = text("检测中…", 13, MUTED, false);
         tvSelinux = text("未知", 13, MUTED, false);
         tvKsu = text("检测中…", 13, MUTED, false);
@@ -1273,6 +1301,17 @@ public class Main extends Activity implements PayloadSink {
                 }
             }
         }
+        int shim = -1;
+        for (int i = 2; i < parts.length; i++) {
+            String f = parts[i].trim();
+            if (f.startsWith("shim=")) {
+                try {
+                    shim = Integer.parseInt(f.substring("shim=".length()));
+                } catch (Throwable ignored) {
+                    shim = -1;
+                }
+            }
+        }
         if (fork == null) {
             fork = detectManager();
         }
@@ -1281,11 +1320,22 @@ public class Main extends Activity implements PayloadSink {
             append("manager -> fork=" + mgrFork + " pkg=" + mgrPkg);
         }
         if (enf.length() > 0) {
-            int selTone = enf.indexOf("Permissive") >= 0 ? RunStatus.BAD
+            int selTone = enf.indexOf("Permissive") >= 0 ? RunStatus.WARN
                     : (enf.indexOf("Enforcing") >= 0 ? RunStatus.OK : RunStatus.MUTED);
             status.setSelinux(enf, selTone);
         }
-        if (!o1ShadowActive) {
+        if (o1ShadowActive) {
+            if (cnt > 0 && shim > 0) {
+                ksuOk = true;
+                status.setKsu("影子表已加载", RunStatus.OK);
+            } else if (cnt > 0) {
+                ksuOk = false;
+                status.setKsu("KSU 已加载 · 影子表未确认", RunStatus.WARN);
+            } else {
+                ksuOk = false;
+                status.setKsu("影子模式（待加载）", RunStatus.MUTED);
+            }
+        } else {
             if (cnt > 0) {
                 ksuOk = true;
                 status.setKsu("已加载", RunStatus.OK);
@@ -1522,18 +1572,29 @@ public class Main extends Activity implements PayloadSink {
         int cp = line.indexOf("COMPANION_PARAM=");
         if (cp >= 0) {
             String p = line.substring(cp + "COMPANION_PARAM=".length()).trim();
-            getSharedPreferences(PREFS, 0).edit()
-                    .putString("companion_actual_" + readBootId(), p).apply();
+            cacheCompanion(p, null);
             ui.post(new StatusTask(this, 8, p));
         }
         if (line.indexOf("COMPANION_MODULE_LIVE=") >= 0) {
-            ui.post(new StatusTask(this, line.indexOf("COMPANION_MODULE_LIVE=1") >= 0 ? 9 : 10));
+            boolean live = line.indexOf("COMPANION_MODULE_LIVE=1") >= 0;
+            cacheCompanion(null, Boolean.valueOf(live));
+            ui.post(new StatusTask(this, live ? 9 : 10));
         }
         if (line.indexOf("COMPANION load rc=") >= 0) {
             boolean ok = line.indexOf("COMPANION load rc=0") >= 0;
+            cacheCompanion(null, Boolean.valueOf(ok));
+            int pp = line.indexOf("param=");
+            if (pp >= 0) {
+                String p = line.substring(pp + "param=".length()).trim();
+                if (p.length() > 0) {
+                    cacheCompanion(p, null);
+                    ui.post(new StatusTask(this, 8, p));
+                }
+            }
             ui.post(new StatusTask(this, ok ? 9 : 10));
         }
         if (line.indexOf("COMPANION open_err=") >= 0) {
+            cacheCompanion(null, Boolean.FALSE);
             ui.post(new StatusTask(this, 10));
         }
         if (line.indexOf("UIDNOW uid=0") >= 0) {
@@ -1666,11 +1727,16 @@ public class Main extends Activity implements PayloadSink {
                 append("未获得 UID 0，可再试一次");
             }
         }
+        // KernelSU restores Enforcing itself on O3; the payload's transient
+        // Permissive line must not stay red after a successful run.
+        if (code == 0 && (rootOk || ksuOk)) {
+            probeState();
+        }
     }
 
     void statusNow(int what, String value) {
         if (what == 1) {
-            status.setSelinux("Permissive", RunStatus.BAD);
+            status.setSelinux("Permissive", RunStatus.WARN);
         } else if (what == 2) {
             status.setPhase("UID 0 已获得", RunStatus.OK);
         } else if (what == 3) {
@@ -1688,11 +1754,11 @@ public class Main extends Activity implements PayloadSink {
         } else if (what == 7) {
             status.setSelinux("Enforcing", RunStatus.OK);
         } else if (what == 8) {
-            status.setCompanionDetail(value == null ? "" : value, RunStatus.MUTED);
+            status.setCompanionParam(value == null ? "" : value, RunStatus.MUTED);
         } else if (what == 9) {
-            status.setCompanionDetail("已加载", RunStatus.OK);
+            status.setCompanionLoad("已加载", RunStatus.OK);
         } else if (what == 10) {
-            status.setCompanionDetail("加载失败", RunStatus.BAD);
+            status.setCompanionLoad("加载失败", RunStatus.BAD);
         }
         renderStatus();
     }
@@ -1709,6 +1775,21 @@ public class Main extends Activity implements PayloadSink {
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    private void cacheCompanion(String param, Boolean loaded) {
+        String id = readBootId();
+        if (id == null || id.length() == 0) {
+            return;
+        }
+        android.content.SharedPreferences.Editor e = getSharedPreferences(PREFS, 0).edit();
+        if (param != null) {
+            e.putString("companion_actual_" + id, param);
+        }
+        if (loaded != null) {
+            e.putString("companion_loaded_" + id, loaded.booleanValue() ? "1" : "0");
+        }
+        e.apply();
     }
 
     private byte[] loadAsset(String name) {
@@ -1783,7 +1864,8 @@ public class Main extends Activity implements PayloadSink {
                 .append(" chain=").append(status.chain)
                 .append(" selinux=").append(status.selinux)
                 .append(" companion=").append(status.companion)
-                .append(" companion_detail=").append(status.companionDetail)
+                .append(" companion_load=").append(status.companionLoad)
+                .append(" companion_param=").append(status.companionParam)
                 .append(" ksu=").append(status.ksu)
                 .append(" phase=").append(status.phase)
                 .append(" gate=").append(status.gate).append("\n");
@@ -1795,11 +1877,25 @@ public class Main extends Activity implements PayloadSink {
         StringBuilder sb = new StringBuilder();
         sb.append(meta).append("\n");
         sb.append("=== in-memory log (capped) ===\n").append(memoryLog).append("\n");
+        LogWriter writer = logWriter;
+        if (writer != null) {
+            writer.flush();
+        }
         sb.append("=== run.log ===\n").append(readText(new File(getFilesDir(), "run.log"), 2 * 1024 * 1024)).append("\n");
-        String remote = PayloadRunner.runShellSync(
-                "cat /data/local/tmp/o3w/o3w.log 2>/dev/null; "
-                        + "echo '=== o3shadow_report ==='; "
-                        + "cat /data/local/tmp/o3shadow_report.txt 2>/dev/null");
+        String remote;
+        if (!Shizuku.pingBinder()) {
+            remote = "(Shizuku 未连接：无法读取 o3w.log / o3shadow_report.txt)";
+        } else {
+            try {
+                remote = PayloadRunner.runShellSync(
+                        "echo '=== o3w.log ==='; "
+                                + "cat /data/local/tmp/o3w/o3w.log 2>/dev/null; "
+                                + "echo '=== o3shadow_report ==='; "
+                                + "cat /data/local/tmp/o3shadow_report.txt 2>/dev/null");
+            } catch (Throwable t) {
+                remote = "(读取 shell 日志失败: " + t + ")";
+            }
+        }
         sb.append("=== shell logs ===\n").append(remote).append("\n");
         return sb.toString();
     }
@@ -1910,6 +2006,11 @@ public class Main extends Activity implements PayloadSink {
     // ---- custom .ko (user supplied LKM) ----
 
     void pickKo() {
+        if (wacomChain && !o1ShadowActive) {
+            append("Wacom 链使用内置自适应模块；已选自定义 .ko 会保留但不参与，关闭 Wacom 后可继续选择");
+            Toast.makeText(this, "Wacom 链不参与自定义 .ko；关闭 Wacom 后可选择", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (o1Profile && !o1ShadowActive) {
             append("O1 模式不支持自定义内核模块：sys_call_table 受 EL2 Stage-2 只读保护，"
                     + "KernelSU 系 LKM 的 hook 会让 pid1/zygote/adbd 的系统调用返回 -ENOSYS；"
@@ -1982,6 +2083,7 @@ public class Main extends Activity implements PayloadSink {
             customKoCheck = null;
             customKoForced = false;
             updateKoView();
+            renderStatus();
             append("custom ko: 读取失败 " + (err == null ? "" : err) + "；继续使用自适应");
             return;
         }
@@ -2043,6 +2145,7 @@ public class Main extends Activity implements PayloadSink {
         customKoForced = forced;
         customKoExtPath = persistKo(data, label, forced);
         updateKoView();
+        renderStatus();
         append("custom ko: 已采用 " + label + (forced ? "（未通过验证，强制使用）" : "")
                 + "；加载失败时载荷会自动退回内置模块；下次启动自动沿用");
     }
@@ -2055,6 +2158,7 @@ public class Main extends Activity implements PayloadSink {
         customKoExtPath = null;
         deleteKoFiles();
         updateKoView();
+        renderStatus();
         append("custom ko: " + why);
     }
 
@@ -2191,6 +2295,7 @@ public class Main extends Activity implements PayloadSink {
         if (koView == null) {
             return;
         }
+        updateKoPickView();
         if (clearKoView != null) {
             clearKoView.setVisibility(customKoBytes != null ? View.VISIBLE : View.GONE);
         }
@@ -2250,6 +2355,25 @@ public class Main extends Activity implements PayloadSink {
             koView.setTextColor(OK);
         }
         koView.setText(s);
+    }
+
+    private void updateKoPickView() {
+        if (koPickView == null) {
+            return;
+        }
+        boolean blocked = (o1Profile && !o1ShadowActive)
+                || (wacomChain && !o1ShadowActive);
+        String label;
+        if (blocked && wacomChain) {
+            label = "Wacom 链不参与";
+        } else if (blocked) {
+            label = "O1 不支持";
+        } else {
+            label = "选择 .ko";
+        }
+        koPickView.setText(label);
+        koPickView.setTextColor(blocked ? DEV : ACCENT);
+        koPickView.setAlpha(blocked ? 0.55f : 1f);
     }
 
     void updateO1ModeView() {
@@ -2333,6 +2457,7 @@ public class Main extends Activity implements PayloadSink {
         getSharedPreferences(PREFS, 0).edit().putBoolean("wacom_chain", on).apply();
         updateWacomModeView();
         updateKoView();
+        renderStatus();
     }
 
     void showWacomWarning() {
@@ -2432,6 +2557,7 @@ public class Main extends Activity implements PayloadSink {
         getSharedPreferences(PREFS, 0).edit().putBoolean("o1_adaptive", v).apply();
         updateO1ModeView();
         updateKoView();
+        renderStatus();
     }
 
     void applyO1KoRead(String label, byte[] data) {
@@ -2441,6 +2567,7 @@ public class Main extends Activity implements PayloadSink {
         customKoForced = false;
         customKoExtPath = persistKo(data, label, false);
         updateKoView();
+        renderStatus();
         append("O1 自定义模块: " + label + " — "
                 + (o1KoCheck.level == CustomKo.FAIL ? "不通过"
                    : (o1KoCheck.level == CustomKo.WARN ? "警告" : "通过"))
@@ -2464,6 +2591,7 @@ public class Main extends Activity implements PayloadSink {
         customKoForced = o1KoCheck != null && o1KoCheck.level == CustomKo.FAIL;
         customKoExtPath = persistKo(customKoBytes, customKoLabel, customKoForced);
         updateKoView();
+        renderStatus();
         append("O1 自定义模块: 已采用 " + customKoLabel
                 + (customKoForced ? "（未通过验证，强制使用）" : ""));
     }
@@ -2497,6 +2625,25 @@ public class Main extends Activity implements PayloadSink {
         String top = PayloadRunner.runShellSync(
                 "dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity");
         append("top -> " + oneLine(top));
+    }
+
+    void openShizuku() {
+        String pkg = "moe.shizuku.privileged.api";
+        Intent i = null;
+        try {
+            i = getPackageManager().getLaunchIntentForPackage(pkg);
+        } catch (Throwable ignored) {
+        }
+        if (i == null) {
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg));
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+            append("打开 Shizuku：启动 " + pkg);
+        } catch (Throwable t) {
+            append("打开 Shizuku 失败: " + t);
+        }
     }
 
     private static String oneLine(String s) {
