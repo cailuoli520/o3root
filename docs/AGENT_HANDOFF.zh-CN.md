@@ -12,7 +12,7 @@ v4.3.2 为 v4.3 companion 线首个公开发布。`release/o3root2-v4.3.2.apk` 1
 
 ## 内部构建（v4.3.3，未发布）
 
-本地 `app/o3root2.apk` 14,673,798 B，sha256 `1ef7bb3675b0e1786d3d5219eb0a60d3fd5f678cad44e52fa319f4732c795034`，versionCode 40303 / versionName 4.3.3，测试签名。本版只改 App 状态/日志/诊断层：`RunStatus` 单一状态模型与 5 行状态卡、warning 优先级、Shizuku 未运行/未安装细分、O1 影子 KSU 状态、载荷实际 `COMPANION_PARAM` 解析与 boot_id 缓存、配置摘要、O1 rootd 存活探测、管理器 fork 展示、LogWriter、自定义 `.ko` 清除入口、单文件诊断包（合并内存日志/完整 `run.log`/`o3w.log`/`o3shadow_report.txt`）。companion/o3w/payload 均未改；`release/`、公开 APK 与 SHA256SUMS 未变；未安装到真机，未产生新的 Duck/Maple/春秋结果。`scripts/verify.sh` 稳定版 + beta 均通过。提交 `b360654`。
+本地官方 RC `work/ktool/o3root2-v4.3.3-rc.apk` 14,681,992 B，sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`，versionCode 40303 / versionName 4.3.3，官方签名（CN=Ennea O3V2 Patched，与 v4.3.2 同证书）。本版只改 App 状态/日志/诊断层：`RunStatus` 单一状态模型与 5 行状态卡、复核 5 Bug + 3 遗漏、动态副标题、警告未连接隐藏、Shizuku 入口、实际 `COMPANION_PARAM` 解析与 boot_id 缓存、O1 rootd 探针改查 `@o3p_rootd`、LogWriter、单文件诊断包。companion/o3w/payload 与 `release/` 未改。提交 `ace3c38`、`eba4a90`、`34fcbe5`；`scripts/verify.sh` 稳定版 + beta 均通过。2026-12-07 在 yingtian 官方 v4.3.2 上覆盖安装 RC（`firstInstallTime` 保留），冷启动 boot `a9813081-a771-4fff-b488-3854cb11f679` 后走 wacom 链：KSU 加载，最终 SELinux `Enforcing`，伴生显示“已加载 · 实际参数 `min_uid=10000 enable_lsp=1`”，`COMPANION_PARAM` 与 `COMPANION_MODULE_LIVE` 都保留；Wacom 开关/诊断包/五段状态冒烟通过。rootd 本次启动并响应（`ROOTD_OUT`），但载荷退出后 socket 不可达，UI 仍显示 `rootd=0`；没有新的 Duck/Maple/春秋数据，RC 未进入 `release/`、未打 tag、未上传。
 
 ## 内部构建（v4.3.1，未发布）
 
