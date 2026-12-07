@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Off-main-thread append-only writer for run.log.
@@ -78,19 +77,33 @@ final class LogWriter implements Runnable {
     public void run() {
         try {
             while (true) {
-                String first = queue.poll(1, TimeUnit.SECONDS);
+                String first;
+                /* The take and the writing flag must move under the same lock.
+                   Otherwise flush() can observe an empty queue with writing=false
+                   after poll() removed the line but before this thread marked
+                   itself busy, and return before the batch is on disk. */
+                synchronized (gate) {
+                    first = queue.poll();
+                    if (first != null) {
+                        writing = true;
+                    }
+                }
                 if (first == null) {
                     if (closed) {
                         break;
+                    }
+                    try {
+                        Thread.sleep(20);
+                    } catch (InterruptedException e) {
+                        if (closed) {
+                            break;
+                        }
                     }
                     continue;
                 }
                 StringBuilder batch = new StringBuilder(first).append('\n');
                 /* Give the producer a short window so a burst becomes one
                    append instead of one syscall per line. */
-                synchronized (gate) {
-                    writing = true;
-                }
                 try {
                     Thread.sleep(120);
                 } catch (InterruptedException ignored) {
@@ -108,7 +121,6 @@ final class LogWriter implements Runnable {
                     break;
                 }
             }
-        } catch (InterruptedException ignored) {
         } catch (Throwable ignored) {
         } finally {
             synchronized (gate) {
