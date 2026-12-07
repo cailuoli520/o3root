@@ -11,6 +11,7 @@
 - **宽屏 UI 与安全区**：横屏且 `screenWidthDp >= 720` 时左侧约 40% 放标题/状态/主按钮/配置，右侧 60% 放全高日志；窄屏回退单列。root 改用 `WindowInsets`（system bars + cutout），日志操作与 KO/Wacom 次级操作提升到 48dp 触控高度；状态卡标签与长参数值分开占位，避免窄栏换行挤压。
 - **验证**：`scripts/verify.sh` stable + beta 通过（4.4.0 / 40400；4.4.0-o1-test / 40401）。冷启动后跑通 Wacom 链：KSU 加载、`uid=0`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`；日志与完成态正确。运行中 `selinux enforce=0` 现能在状态卡显示为 `Permissive`，density 重建后仍保持“载荷运行中”，完成后恢复 `Enforcing`；启动行均只有 1 份。详见 `work/ktool/APP-4.4.0-REBIND-TEST.md` 与 `work/ktool/APP-4.4.0-AUDIT-FIX.md`。
 - **产物**：内部测试 APK `work/ktool/o3root2-v4.4.0-internal.apk` 14,681,990 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`（官方证书 RC；内部测试签名构建为 C58AB8E…），versionCode 40400 / versionName 4.4.0，测试签名；`app/o3root2.apk` 同 hash。
+- **官方 RC**：`work/ktool/o3root2-v4.4.0-rc.apk` 14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，官方证书 `454260ca…09953`。已卸载测试签名包后安装成功，设备内 base.apk hash 一致；横屏双栏、竖屏单列、安全区截图通过。新 UID 的 Shizuku 授权尚未重新授予，未重跑提权链。
 - **边界**：companion、o3w、payload 与公开 `release/` 未改；当前公开版本仍为 v4.3.3。未推送、未打 tag；4.4.0 不是公开发布。
 
 ## v4.3.3 — 2026-12-07（本地发布就绪）
