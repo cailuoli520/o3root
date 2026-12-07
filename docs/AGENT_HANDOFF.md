@@ -7,6 +7,10 @@ This is the second document an automated contributor should read after
 experiments that already failed (so they are not repeated), and the remaining
 work with rough effort estimates.
 
+## Internal 4.4.0 test build (not released)
+
+The 2026-12-08 internal build `work/ktool/o3root2-v4.4.0-internal.apk` (14,677,894 B, sha256 `86517932e2801c6f31c303292c43f5f580cfa8635f3572b6592a572b92746385`, versionCode 40400 / versionName 4.4.0, test signer) extracts `CustomKoStore`, `LogStore`, `AssetStore` and `PayloadCoordinator`. Payload assets are read on the payload thread; the Activity may be destroyed and rebound while the run continues, with status/log replay. `scripts/verify.sh` stable + beta passed. A cold-boot Wacom run loaded KSU, reached `uid=0`, kept `COMPANION_PARAM=min_uid=10000 enable_lsp=1` and `COMPANION_MODULE_LIVE=1`, and exited 0. Public release remains v4.3.3; companion/o3w/payload and `release/` are unchanged, and this test build is not pushed or tagged.
+
 ## Project state
 
 | item | value |
