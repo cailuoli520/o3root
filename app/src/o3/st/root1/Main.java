@@ -42,7 +42,7 @@ import java.util.ArrayList;
 
 import rikka.shizuku.Shizuku;
 
-public class Main extends Activity implements PayloadSink {
+public class Main extends Activity implements PayloadSink, PayloadCoordinator.Listener {
 
     // palette, filled by applyPalette() from the current system night mode
     private int BG, CARD, CARD_EDGE, TEXT, MUTED, ACCENT, WARN, LOG, OK, BAD;
@@ -64,8 +64,7 @@ public class Main extends Activity implements PayloadSink {
     private Button btn;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private LogWriter logWriter;
-    private final LogStore logs = new LogStore();
+    private PayloadCoordinator coordinator;
     private boolean autoFollowLog = true;
     private boolean userTouchingLog;
     private boolean programmaticScroll;
@@ -101,7 +100,7 @@ public class Main extends Activity implements PayloadSink {
     private boolean o1Shadow;
     private boolean o1ShadowActive;
     private boolean o1Adaptive;
-    private final RunStatus status = new RunStatus();
+    private RunStatus status;
     private AssetStore assets;
     private int o1ShadowUid;
     private boolean wacomChain;
@@ -130,12 +129,15 @@ public class Main extends Activity implements PayloadSink {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         INSTANCE = new WeakReference<>(this);
-        logWriter = new LogWriter(new File(getFilesDir(), "run.log"));
+        coordinator = PayloadCoordinator.init(this);
+        status = coordinator.status();
         payloadPath = getApplicationInfo().nativeLibraryDir + "/libo3p.so";
         applyPalette();
         lastNight = isNight();
         setContentView(buildUi());
         applyWindowTheme();
+        coordinator.bind(this);
+        replayCoordinator();
         append("Oxygen Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
         append("payload=" + payloadPath);
         assets = AssetStore.open(this);
@@ -183,6 +185,22 @@ public class Main extends Activity implements PayloadSink {
         renderStatus();
     }
 
+    /** Reattach a recreated Activity to the still-running coordinator. */
+    private void replayCoordinator() {
+        running = coordinator.running();
+        safeAbort = coordinator.safeAbort();
+        rootOk = coordinator.rootOk();
+        ksuOk = coordinator.ksuOk();
+        safeAbortBootId = coordinator.safeAbortBootId();
+        if (logView != null) {
+            for (String line : coordinator.logs().lines()) {
+                if (logLevel(line) >= logFilter) {
+                    appendToView(line);
+                }
+            }
+        }
+    }
+
     protected void onResume() {
         super.onResume();
         if (autoFollowLog) {
@@ -193,10 +211,12 @@ public class Main extends Activity implements PayloadSink {
             probeState();
         }
         if (safeAbort) {
+            safeAbortBootId = coordinator.safeAbortBootId();
             String id = readBootId();
             if (id != null && !id.equals(safeAbortBootId)) {
                 safeAbort = false;
                 safeAbortBootId = null;
+                coordinator.clearSafeAbort();
                 append("重启后已清除安全中止状态");
                 status.clearWarning("safeAbort");
                 status.clearGate();
@@ -220,10 +240,7 @@ public class Main extends Activity implements PayloadSink {
         if (INSTANCE.get() == this) {
             INSTANCE.clear();
         }
-        if (logWriter != null) {
-            logWriter.close();
-            logWriter = null;
-        }
+        coordinator.unbind(this);
         ui.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -281,7 +298,7 @@ public class Main extends Activity implements PayloadSink {
         for (TextView ml : mutedLabels) {
             ml.setTextColor(MUTED);
         }
-        if (logView != null && !logs.isEmpty()) {
+        if (logView != null && !coordinator.logs().isEmpty()) {
             rebuildLogView();
         }
         btn.setBackground(round(ACCENT, 14));
@@ -656,11 +673,11 @@ public class Main extends Activity implements PayloadSink {
     }
 
     public void append(final String line) {
+        coordinator.record(line);
         ui.post(new AppendTask(this, line));
     }
 
     void appendNow(String line) {
-        logs.append(line);
         boolean follow = autoFollowLog && !userTouchingLog;
         if (logLevel(line) >= logFilter) {
             appendToView(line);
@@ -743,7 +760,7 @@ public class Main extends Activity implements PayloadSink {
         }
         programmaticScroll = true;
         ed.clear();
-        for (String line : logs.lines()) {
+        for (String line : coordinator.logs().lines()) {
             if (logLevel(line) >= logFilter) {
                 ed.append(decor(line));
                 ed.append("\n");
@@ -869,13 +886,6 @@ public class Main extends Activity implements PayloadSink {
         }
         int y = logScroll.getScrollY();
         return y + logScroll.getHeight() >= logView.getBottom() - dp(24);
-    }
-
-    void writeFile(String line) {
-        LogWriter w = logWriter;
-        if (w != null) {
-            w.write(line);
-        }
     }
 
     public void uiBinder(boolean alive) {
@@ -1529,7 +1539,7 @@ public class Main extends Activity implements PayloadSink {
             String of = (o1Adaptive && mgrFork != null) ? mgrFork : "tiann";
             append("O1 影子模式（" + (o1Adaptive ? "自适应" : "传统") + "）：fork=" + of
                     + (customKoBytes != null ? "，使用自定义 .ko" : ""));
-            PayloadRunner pr = new PayloadRunner(payloadPath, this, of,
+            PayloadRunner pr = new PayloadRunner(payloadPath, coordinator, of,
                     customKoBytes, customKoLabel, customKoExtPath, customKoForced,
                     "o1", null, true, o1ShadowUid);
             pr.setAssets(assets);
@@ -1538,9 +1548,9 @@ public class Main extends Activity implements PayloadSink {
                 pr.setCompanionAsset(AssetStore.COMPANION_KO);
                 pr.setCompanion(null, companionParam);
             }
-            new Thread(pr, "payload").start();
+            coordinator.start(pr, true);
         } else {
-            PayloadRunner pr2 = new PayloadRunner(payloadPath, this, mgrFork, customKoBytes, customKoLabel,
+            PayloadRunner pr2 = new PayloadRunner(payloadPath, coordinator, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
             pr2.setAssets(assets);
             if (assets.has(AssetStore.COMPANION_KO)) {
@@ -1557,12 +1567,12 @@ public class Main extends Activity implements PayloadSink {
                     append("Wacom 链: 资产缺失，本次回退默认链");
                 }
             }
-            new Thread(pr2, "payload").start();
+            coordinator.start(pr2, false);
         }
     }
 
     public void onLine(String line) {
-        append(line);
+        ui.post(new AppendTask(this, line));
         int cp = line.indexOf("COMPANION_PARAM=");
         if (cp >= 0) {
             String p = line.substring(cp + "COMPANION_PARAM=".length()).trim();
@@ -1639,6 +1649,7 @@ public class Main extends Activity implements PayloadSink {
         if (line.indexOf("SAFE_ABORT reason=") >= 0) {
             safeAbort = true;
             safeAbortBootId = readBootId();
+            coordinator.setSafeAbortBootId(safeAbortBootId);
             running = false;
             rootOk = false;
             ksuOk = false;
@@ -1801,7 +1812,7 @@ public class Main extends Activity implements PayloadSink {
                 append("复制失败: 剪贴板不可用");
                 return;
             }
-            cm.setPrimaryClip(ClipData.newPlainText("Oxygen Root log", logs.text()));
+            cm.setPrimaryClip(ClipData.newPlainText("Oxygen Root log", coordinator.logs().text()));
             Toast.makeText(this, "日志已复制", Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
             append("复制失败: " + t);
@@ -1819,7 +1830,7 @@ public class Main extends Activity implements PayloadSink {
             OutputStreamWriter w = new OutputStreamWriter(out, "UTF-8");
             w.write("# 内存日志缓存（最多 200000 字符；完整 run.log 在应用私有目录）\n");
             w.write("# boot_id=" + readBootId() + "\n");
-            w.write(logs.text());
+            w.write(coordinator.logs().text());
             w.close();
             append("log -> " + f.getAbsolutePath());
             shareLog(f);
@@ -1846,7 +1857,7 @@ public class Main extends Activity implements PayloadSink {
                 .append(" ksu=").append(status.ksu)
                 .append(" phase=").append(status.phase)
                 .append(" gate=").append(status.gate).append("\n");
-        String memoryLog = logs.text();
+        String memoryLog = coordinator.logs().text();
         new Thread(new DiagnosticsTask(this, meta.toString(), memoryLog), "diagnostics").start();
     }
 
@@ -1854,7 +1865,7 @@ public class Main extends Activity implements PayloadSink {
         StringBuilder sb = new StringBuilder();
         sb.append(meta).append("\n");
         sb.append("=== in-memory log (capped) ===\n").append(memoryLog).append("\n");
-        LogWriter writer = logWriter;
+        LogWriter writer = coordinator.writer();
         if (writer != null) {
             writer.flush();
         }
@@ -1926,7 +1937,7 @@ public class Main extends Activity implements PayloadSink {
         if (o1Profile && rootOk && !o1ShadowActive) {
             return;
         }
-        String s = logs.text();
+        String s = coordinator.logs().text();
         int mark = s.lastIndexOf("=== running payload");
         if (mark >= 0) {
             s = s.substring(mark);

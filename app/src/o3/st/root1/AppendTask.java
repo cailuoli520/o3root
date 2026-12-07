@@ -10,7 +10,6 @@ public class AppendTask implements Runnable {
     }
 
     public void run() {
-        main.writeFile(line);
         main.appendNow(line);
     }
 }
