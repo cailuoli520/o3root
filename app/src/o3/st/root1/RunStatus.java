@@ -45,6 +45,7 @@ final class RunStatus {
     int warningTone = WARN;
     String warningOwner = "default";
     int warningPriority = 0;
+    boolean shizukuConnected = false;
 
     void setShizuku(String text, int tone) {
         shizuku = text == null ? "" : text;
@@ -110,6 +111,22 @@ final class RunStatus {
     /** Clear only the caller's own warning; another owner's warning is retained. */
     void clearWarning(String owner) {
         if (owner != null && owner.equals(warningOwner)) {
+            warningOwner = shizukuConnected ? "none" : "default";
+            warningPriority = 0;
+            warning = shizukuConnected ? "" : DEFAULT_WARNING;
+            warningTone = shizukuConnected ? MUTED : WARN;
+        }
+    }
+
+    /** Connected Shizuku makes the startup reminder obsolete. */
+    void setShizukuConnected(boolean connected) {
+        shizukuConnected = connected;
+        if (connected && "default".equals(warningOwner)) {
+            warningOwner = "none";
+            warningPriority = 0;
+            warning = "";
+            warningTone = MUTED;
+        } else if (!connected && "none".equals(warningOwner)) {
             warningOwner = "default";
             warningPriority = 0;
             warning = DEFAULT_WARNING;

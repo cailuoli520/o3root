@@ -517,8 +517,9 @@ public class Main extends Activity implements PayloadSink {
         boolean hasGate = status.gate != null && status.gate.length() > 0;
         tvPhase.setText((hasGate ? status.gate : status.phase) + "\n" + configSummary());
         tvPhase.setTextColor(toneColor(hasGate ? status.gateTone : status.phaseTone));
-        warnView.setText(status.warning == null || status.warning.length() == 0
-                ? WARN_DEFAULT : status.warning);
+        boolean hasWarning = status.warning != null && status.warning.length() > 0;
+        warnView.setVisibility(hasWarning ? View.VISIBLE : View.GONE);
+        warnView.setText(hasWarning ? status.warning : WARN_DEFAULT);
         warnView.setTextColor(toneColor(status.warningTone));
     }
 
@@ -917,6 +918,7 @@ public class Main extends Activity implements PayloadSink {
 
     void binderNow(boolean alive) {
         binderAlive = alive;
+        status.setShizukuConnected(alive);
         if (alive) {
             String uid;
             String ctx;
