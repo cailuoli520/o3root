@@ -87,8 +87,6 @@ public class Main extends Activity implements PayloadSink {
     private boolean mgrOk;
     private String mgrFork;
     private String mgrPkg;
-    private boolean netRisk;
-    private boolean netRiskShown;
     private boolean o1Profile;
     private boolean o1Confirmed;
     private String o1DevName;
@@ -1001,9 +999,6 @@ public class Main extends Activity implements PayloadSink {
         } else if (!mgrOk && (!o1Profile || o1ShadowActive)) {
             btn.setText("安装 KernelSU 管理器");
             btn.setEnabled(true);
-        } else if (netRisk) {
-            btn.setText("恢复 SELinux 宽容模式");
-            btn.setEnabled(Shizuku.pingBinder());
         } else if (o1Profile) {
             btn.setText(rootOk ? "再次运行" : "Continue to UID 0");
             btn.setEnabled(Shizuku.pingBinder());
@@ -1075,27 +1070,6 @@ public class Main extends Activity implements PayloadSink {
             tvKsu.setText(o1Profile ? "O1 不加载" : "未加载");
             tvKsu.setTextColor(MUTED);
         }
-        boolean risk = false; /* v3: Enforcing is the normal end state (clean policycap) */
-        netRisk = risk;
-        if (risk) {
-            tvSelinux.setText("Enforcing ⚠");
-            tvSelinux.setTextColor(WARN);
-            if (!netRiskShown) {
-                netRiskShown = true;
-                append("⚠ SELinux 已回到 Enforcing：policycap 仍是被污染的，网络会中断");
-                append("⚠ 点按钮可一键恢复（先 su setenforce 0，失败则重跑载荷）");
-            }
-            if (warnView != null) {
-                warnView.setText("SELinux 已回到 Enforcing：网络可能中断，点按钮恢复 Permissive");
-                warnView.setTextColor(BAD);
-            }
-        } else {
-            netRiskShown = false;
-            if (warnView != null) {
-                warnView.setText(WARN_DEFAULT);
-                warnView.setTextColor(WARN);
-            }
-        }
         applyButton();
     }
 
@@ -1108,7 +1082,7 @@ public class Main extends Activity implements PayloadSink {
         if (grant == 0) {
             adoptManager(detectManager());
             append("已授权：仅刷新状态，请点击按钮继续");
-            new Thread(new PermProbe(this), "permprobe").start();
+            probeState();
         } else {
             append("权限未授予，未开始执行");
         }
@@ -1158,52 +1132,12 @@ public class Main extends Activity implements PayloadSink {
             Shizuku.requestPermission(1001);
             return;
         }
-        if (netRisk) {
-            recoverNow();
-            return;
-        }
         if (ksuOk) {
             append("KernelSU 已加载，直接打开");
             new Thread(new DelayLaunch(this, 100), "launch").start();
             return;
         }
         startPayload();
-    }
-
-    void recoverNow() {
-        btn.setEnabled(false);
-        btn.setText("恢复中…");
-        append("== 恢复 SELinux 宽容模式：su -c setenforce 0");
-        new Thread(new RecoverRunner(this), "recover").start();
-    }
-
-    public void recoverDone(String out) {
-        ui.post(new RecoverTask(this, out));
-    }
-
-    void recoverApply(String out) {
-        String[] lines = out == null ? new String[0] : out.split("\n");
-        for (int i = 0; i < lines.length; i++) {
-            String t = lines[i].trim();
-            if (t.length() > 0) {
-                append("recover: " + t);
-            }
-        }
-        boolean ok = out != null && out.indexOf("Permissive") >= 0;
-        if (ok) {
-            append("✔ 已恢复 SELinux 宽容模式（网络应已恢复）");
-            tvSelinux.setText("Permissive");
-            tvSelinux.setTextColor(OK);
-            netRisk = false;
-            netRiskShown = false;
-            btn.setEnabled(true);
-            btn.setText(o1Profile ? "再次运行" : "打开 KernelSU");
-            probeState();
-        } else {
-            append("⚠ su 恢复失败，改为重跑载荷（会重新执行提权链）");
-            btn.setEnabled(true);
-            startPayload();
-        }
     }
 
     void startPayload() {
