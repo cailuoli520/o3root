@@ -16,7 +16,7 @@ final class LogStore {
     private final StringBuilder text = new StringBuilder();
     private final ArrayList<String> lines = new ArrayList<>();
 
-    void append(String line) {
+    synchronized void append(String line) {
         if (text.length() > TEXT_CAP) {
             text.delete(0, TEXT_TRIM);
         }
@@ -27,15 +27,15 @@ final class LogStore {
         }
     }
 
-    boolean isEmpty() {
+    synchronized boolean isEmpty() {
         return lines.isEmpty();
     }
 
-    List<String> lines() {
-        return lines;
+    synchronized List<String> lines() {
+        return new ArrayList<>(lines);
     }
 
-    String text() {
+    synchronized String text() {
         return text.toString();
     }
 }
