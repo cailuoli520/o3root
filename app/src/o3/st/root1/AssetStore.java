@@ -4,14 +4,11 @@ import android.content.Context;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 
 /**
  * Main-thread-safe existence checks plus payload-thread-only byte reads.
  *
- * <p>Only names are kept in memory. The actual .ko/o3w blobs are read on the
+ * <p>Only existence flags are kept in memory. The actual .ko/o3w blobs are read on the
  * payload worker after the user has started the run.</p>
  */
 final class AssetStore {
@@ -22,29 +19,49 @@ final class AssetStore {
     static final String WACOM_FSFIX = "fsfix.ko";
     static final String WACOM_RELINK = "ksu_relink";
 
-    private final Context context;
-    private final List<String> entries;
+    private static final String[] KNOWN = {
+            SHADOW_KO, COMPANION_KO, WACOM_BIN, WACOM_FIXCRED, WACOM_FSFIX, WACOM_RELINK
+    };
 
-    private AssetStore(Context context, List<String> entries) {
+    private final Context context;
+    private final boolean[] present;
+
+    private AssetStore(Context context, boolean[] present) {
         this.context = context;
-        this.entries = entries;
+        this.present = present;
     }
 
     static AssetStore open(Context c) {
         Context app = c.getApplicationContext();
-        List<String> names = new ArrayList<>();
-        try {
-            String[] list = app.getAssets().list("");
-            if (list != null) {
-                names.addAll(Arrays.asList(list));
-            }
-        } catch (Throwable ignored) {
+        boolean[] present = new boolean[KNOWN.length];
+        for (int i = 0; i < KNOWN.length; i++) {
+            present[i] = probe(app, KNOWN[i]);
         }
-        return new AssetStore(app, names);
+        return new AssetStore(app, present);
+    }
+
+    /**
+     * Probe by opening the fixed asset instead of enumerating the asset root.
+     * Incremental installs (IncrementalFS / APK v4) and some ROMs return an
+     * empty {@code list("")} even though the individual assets open fine.
+     */
+    private static boolean probe(Context app, String name) {
+        try {
+            InputStream in = app.getAssets().open(name);
+            in.close();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     boolean has(String name) {
-        return name != null && entries.contains(name);
+        for (int i = 0; i < KNOWN.length; i++) {
+            if (KNOWN[i].equals(name)) {
+                return present[i];
+            }
+        }
+        return false;
     }
 
     boolean hasWacom() {

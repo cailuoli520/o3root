@@ -259,7 +259,8 @@ final class PayloadCoordinator implements PayloadSink {
         if (line.indexOf("KSU_PATCH_OK") >= 0 && !o1Shadow) {
             status.setKsu("打补丁完成", RunStatus.WARN);
         }
-        if (line.indexOf("Permissive") >= 0) {
+        if (line.indexOf("Permissive") >= 0
+                || line.indexOf("selinux enforce=0") >= 0) {
             status.setSelinux("Permissive", RunStatus.WARN);
         }
         if (line.indexOf("SELINUX_RESTORE") >= 0 && line.indexOf("enforce=1") >= 0) {
