@@ -47,6 +47,50 @@ final class RunStatus {
     int warningPriority = 0;
     boolean shizukuConnected = false;
 
+    /** Immutable-enough copy used to protect a live run from onCreate re-probing. */
+    static final class Snapshot {
+        String shizuku, chain, selinux, companion, companionLoad, companionParam;
+        String ksu, phase, gate, warning, warningOwner;
+        int shizukuTone, chainTone, selinuxTone, companionTone, companionLoadTone;
+        int companionParamTone, ksuTone, phaseTone, gateTone, warningTone, warningPriority;
+        boolean shizukuConnected;
+    }
+
+    Snapshot snapshot() {
+        Snapshot s = new Snapshot();
+        s.shizuku = shizuku; s.shizukuTone = shizukuTone;
+        s.chain = chain; s.chainTone = chainTone;
+        s.selinux = selinux; s.selinuxTone = selinuxTone;
+        s.companion = companion; s.companionTone = companionTone;
+        s.companionLoad = companionLoad; s.companionLoadTone = companionLoadTone;
+        s.companionParam = companionParam; s.companionParamTone = companionParamTone;
+        s.ksu = ksu; s.ksuTone = ksuTone;
+        s.phase = phase; s.phaseTone = phaseTone;
+        s.gate = gate; s.gateTone = gateTone;
+        s.warning = warning; s.warningTone = warningTone;
+        s.warningOwner = warningOwner; s.warningPriority = warningPriority;
+        s.shizukuConnected = shizukuConnected;
+        return s;
+    }
+
+    void restore(Snapshot s) {
+        if (s == null) {
+            return;
+        }
+        shizuku = s.shizuku; shizukuTone = s.shizukuTone;
+        chain = s.chain; chainTone = s.chainTone;
+        selinux = s.selinux; selinuxTone = s.selinuxTone;
+        companion = s.companion; companionTone = s.companionTone;
+        companionLoad = s.companionLoad; companionLoadTone = s.companionLoadTone;
+        companionParam = s.companionParam; companionParamTone = s.companionParamTone;
+        ksu = s.ksu; ksuTone = s.ksuTone;
+        phase = s.phase; phaseTone = s.phaseTone;
+        gate = s.gate; gateTone = s.gateTone;
+        warning = s.warning; warningTone = s.warningTone;
+        warningOwner = s.warningOwner; warningPriority = s.warningPriority;
+        shizukuConnected = s.shizukuConnected;
+    }
+
     void setShizuku(String text, int tone) {
         shizuku = text == null ? "" : text;
         shizukuTone = tone;

@@ -39,6 +39,7 @@ import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.List;
 
 import rikka.shizuku.Shizuku;
 
@@ -82,7 +83,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private String customKoExtPath;
     private KoResult customKoCheck;
     private boolean customKoForced;
-    private boolean running;
+    private volatile boolean running;
     private volatile boolean safeAbort;
     private String safeAbortBootId;
     private volatile boolean rootOk;
@@ -107,6 +108,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private TextView wacomModeView;
     private TextView o1ModeView;
     private O1LkmValidator o1KoCheck;
+    private boolean firmwareLog = true;
 
     static final String EXPECT_FP =
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
@@ -136,32 +138,49 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         lastNight = isNight();
         setContentView(buildUi());
         applyWindowTheme();
-        coordinator.bind(this);
-        replayCoordinator();
-        append("Oxygen Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
-        append("payload=" + payloadPath);
+        List<String> snapshot = coordinator.bindAndSnapshot(this);
+        boolean firstStart = coordinator.claimStartup();
+        replayCoordinator(snapshot);
+        if (firstStart) {
+            append("Oxygen Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
+            append("payload=" + payloadPath);
+        }
         assets = AssetStore.open(this);
         if (BuildInfo.O1_SHADOW) {
             if (!assets.has(AssetStore.SHADOW_KO)) {
                 o1Shadow = false;
-                append("O1 shadow build：垫片资产缺失，已回退 O1 skip-KSU 模式");
+                if (firstStart) {
+                    append("O1 shadow build：垫片资产缺失，已回退 O1 skip-KSU 模式");
+                }
             } else {
                 o1Shadow = true;
-                append("O1 shadow build（垫片资产就绪）");
+                if (firstStart) {
+                    append("O1 shadow build（垫片资产就绪）");
+                }
             }
         }
         if (!assets.has(AssetStore.COMPANION_KO)) {
-            append("status companion：资产缺失，SELinux status 隐藏不可用");
+            if (firstStart) {
+                append("status companion：资产缺失，SELinux status 隐藏不可用");
+            }
         } else {
-            append("status companion（资产就绪）");
+            if (firstStart) {
+                append("status companion（资产就绪）");
+            }
         }
         wacomChain = getSharedPreferences(PREFS, 0).getBoolean("wacom_chain", false);
-        if (assets.hasWacom()) {
+        if (firstStart && assets.hasWacom()) {
             append("wacom chain（实验性）: 资产就绪");
         }
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
+        RunStatus.Snapshot saved = coordinator.hasRunState() ? status.snapshot() : null;
+        firmwareLog = firstStart;
         checkFirmware();
+        firmwareLog = true;
+        if (saved != null) {
+            status.restore(saved);
+        }
         updateWacomModeView();
         updateKoView();
         bindListener = new BindListener(this);
@@ -183,22 +202,24 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             status.setCompanionLoad("加载失败", RunStatus.BAD);
         }
         renderStatus();
+        applyButton();
     }
 
     /** Reattach a recreated Activity to the still-running coordinator. */
-    private void replayCoordinator() {
+    private void replayCoordinator(List<String> snapshot) {
         running = coordinator.running();
         safeAbort = coordinator.safeAbort();
         rootOk = coordinator.rootOk();
         ksuOk = coordinator.ksuOk();
         safeAbortBootId = coordinator.safeAbortBootId();
         if (logView != null) {
-            for (String line : coordinator.logs().lines()) {
+            for (String line : snapshot) {
                 if (logLevel(line) >= logFilter) {
                     appendToView(line);
                 }
             }
         }
+        applyButton();
     }
 
     protected void onResume() {
@@ -213,7 +234,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (safeAbort) {
             safeAbortBootId = coordinator.safeAbortBootId();
             String id = readBootId();
-            if (id != null && !id.equals(safeAbortBootId)) {
+            if (id != null && safeAbortBootId != null && !id.equals(safeAbortBootId)) {
                 safeAbort = false;
                 safeAbortBootId = null;
                 coordinator.clearSafeAbort();
@@ -920,11 +941,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 ctx = "?";
             }
             status.setShizuku("已连接 uid=" + uid + " " + ctx, RunStatus.OK);
-            if (!running && (status.gate == null || status.gate.length() == 0)) {
+            if (!running && !safeAbort && !rootOk && !ksuOk
+                    && (status.gate == null || status.gate.length() == 0)) {
                 status.setPhase("Shizuku 已连接，待启动", RunStatus.MUTED);
             }
             renderStatus();
-            btn.setEnabled(!running);
+            applyButton();
             append("binder uid=" + uid + " ctx=" + ctx);
             if (!running) {
                 adoptManager(detectManager());
@@ -939,7 +961,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         installed ? RunStatus.MUTED : RunStatus.BAD);
             }
             renderStatus();
-            btn.setEnabled(false);
+            applyButton();
             append("binder dead");
         }
     }
@@ -947,9 +969,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private void checkFirmware() {
         String fp = Build.FINGERPRINT;
         String kv = System.getProperty("os.version", "");
-        append("fingerprint=" + fp);
-        append("kernel=" + kv);
-        append("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv));
+        flog("fingerprint=" + fp);
+        flog("kernel=" + kv);
+        flog("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv));
         status.clearWarning("firmware");
         status.clearGate();
         boolean kernelOk = EXPECT_KERNEL.equals(kv);
@@ -967,10 +989,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         boolean o1Gate = o1Dev != null && (o1Kernel || o1Series);
         if (!kernelOk && !o1Gate) {
             fwOk = false;
-            append("固件门禁未通过：内核不是已验证的 yingtian/lhasa 构建，"
+            flog("固件门禁未通过：内核不是已验证的 yingtian/lhasa 构建，"
                     + "也不属于受支持的 O1 系列");
             if (o1Kernel || o1Series) {
-                append("（检测到 O1 系列内核，但设备代号不是 dijun / jinghu / violin）");
+                flog("（检测到 O1 系列内核，但设备代号不是 dijun / jinghu / violin）");
             }
             status.setGate("固件门禁未通过", RunStatus.BAD);
             status.setWarning("firmware", 80,
@@ -990,7 +1012,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             o1Exact = o1Kernel;
             o1ShadowActive = o1Shadow && o1Kernel;
             if (o1Shadow) {
-                append("O1 影子模式 资产就绪；"
+                flog("O1 影子模式 资产就绪；"
                         + (o1ShadowActive ? "精确内核对齐，启用影子表模式"
                                          : "当前为未分析内核构建，回退 skip-KSU 模式"));
             }
@@ -1006,7 +1028,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 }
                 if (customKoBytes != null) {
                     o1KoCheck = O1LkmValidator.validate(customKoBytes, kv);
-                    append("O1 自定义模块验证: "
+                    flog("O1 自定义模块验证: "
                             + (o1KoCheck.level == CustomKo.FAIL ? "不通过"
                                : (o1KoCheck.level == CustomKo.WARN ? "警告" : "通过"))
                             + " — " + o1KoCheck.reason);
@@ -1034,15 +1056,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                     RunStatus.MUTED);
             if (o1Kernel) {
                 if (o1ShadowActive) {
-                    append("固件门禁通过（O1 影子模式：" + o1Dev + " / " + kv + "）");
-                    append("⚠ O1 影子模式：加载 tiann KernelSU LKM 与 o3ksu_shadow 影子表垫片；"
+                    flog("固件门禁通过（O1 影子模式：" + o1Dev + " / " + kv + "）");
+                    flog("⚠ O1 影子模式：加载 tiann KernelSU LKM 与 o3ksu_shadow 影子表垫片；"
                             + "需要 KernelSU 管理器；失败会自动卸载 LKM，重启可恢复，不写分区");
                     status.setWarning("firmware", 80,
                             "O1 影子模式（实验性）：需 KernelSU 管理器；失败自动回滚，重启可恢复",
                             RunStatus.WARN);
                 } else {
-                    append("固件门禁通过（O1 实验性：" + o1Dev + " / " + kv + "）");
-                    append("⚠ O1 支持为社区实测（jinghu / OS4.0.0.16）反馈可用，维护者未独立复验；"
+                    flog("固件门禁通过（O1 实验性：" + o1Dev + " / " + kv + "）");
+                    flog("⚠ O1 支持为社区实测（jinghu / OS4.0.0.16）反馈可用，维护者未独立复验；"
                             + "O1 模式不加载 KernelSU，root 由 @o3p_rootd 提供");
                     status.setWarning("firmware", 80,
                             "O1 实验性支持（社区实测，维护者未复验）：不加载 KernelSU，root 由 rootd 提供",
@@ -1050,11 +1072,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 }
             } else {
                 if (o1Shadow) {
-                    append("O1 影子模式仅支持已分析的精确内核构建；"
+                    flog("O1 影子模式仅支持已分析的精确内核构建；"
                             + "当前为未分析构建，已回退到 skip-KSU 实验模式");
                 }
-                append("固件门禁通过（O1 宽松模式：" + o1Dev + " / " + kv + "）");
-                append("⚠ 该内核构建未做静态分析：按 OS4.0.0 / 6.18.21-android17 系列放行，"
+                flog("固件门禁通过（O1 宽松模式：" + o1Dev + " / " + kv + "）");
+                flog("⚠ 该内核构建未做静态分析：按 OS4.0.0 / 6.18.21-android17 系列放行，"
                         + "偏移可能不匹配；如失败请导出日志反馈");
                 status.setWarning("firmware", 80,
                         "O1 宽松模式（内核构建未验证）：如失败请导出日志反馈",
@@ -1067,19 +1089,19 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (yt && fp.contains("OS4.0.16.0.XBMCNXM")) {
             fwOk = true;
-            append("固件门禁通过（yingtian / OS4.0.16.0.XBMCNXM）");
+            flog("固件门禁通过（yingtian / OS4.0.16.0.XBMCNXM）");
         } else if (lh) {
             fwOk = true;
-            append("固件门禁通过（lhasa；内核与 yingtian OS4.0.16 为同一 build，偏移/符号通用）");
+            flog("固件门禁通过（lhasa；内核与 yingtian OS4.0.16 为同一 build，偏移/符号通用）");
             if (!fp.contains("OS4.0.26.0.XPNCNXM")) {
-                append("提示：lhasa build 串与已验证的 OS4.0.26.0.XPNCNXM 不同，但内核一致，继续执行");
+                flog("提示：lhasa build 串与已验证的 OS4.0.26.0.XPNCNXM 不同，但内核一致，继续执行");
             }
         } else if (yt) {
             fwOk = true;
-            append("固件门禁通过（yingtian；build 串非 4.0.16，但内核一致，继续执行）");
+            flog("固件门禁通过（yingtian；build 串非 4.0.16，但内核一致，继续执行）");
         } else {
             fwOk = false;
-            append("固件门禁未通过：未识别的设备（支持 yingtian / lhasa；O1 实验性：dijun / jinghu / violin）");
+            flog("固件门禁未通过：未识别的设备（支持 yingtian / lhasa；O1 实验性：dijun / jinghu / violin）");
             status.setGate("未识别的设备", RunStatus.BAD);
             status.setWarning("firmware", 80,
                     "未识别的设备：" + fp + "；本版本支持 yingtian / lhasa，"
@@ -1218,6 +1240,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     private void applyButton() {
         if (running) {
+            btn.setText("运行中…");
+            btn.setEnabled(false);
             return;
         }
         if (safeAbort) {
@@ -1239,6 +1263,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         } else {
             btn.setText("Continue to UID 0");
             btn.setEnabled(Shizuku.pingBinder());
+        }
+    }
+
+    /** Firmware probe logs are useful once per process, not on every rebind. */
+    private void flog(String s) {
+        if (firmwareLog) {
+            append(s);
         }
     }
 
@@ -1332,6 +1363,14 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             } else if (cnt == 0) {
                 ksuOk = false;
                 status.setKsu(o1Profile ? "O1 不加载" : "未加载", RunStatus.MUTED);
+            }
+        }
+        if (!running && !safeAbort) {
+            if (ksuOk) {
+                status.setPhase(o1ShadowActive ? "影子表已加载" : "KernelSU 已加载",
+                        RunStatus.OK);
+            } else if (o1Profile && rootdAlive) {
+                status.setPhase("rootd 运行中", RunStatus.OK);
             }
         }
         renderStatus();
@@ -1572,6 +1611,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     public void onLine(String line) {
+        running = coordinator.running();
+        safeAbort = coordinator.safeAbort();
+        rootOk = coordinator.rootOk();
+        ksuOk = coordinator.ksuOk();
+        safeAbortBootId = coordinator.safeAbortBootId();
         ui.post(new AppendTask(this, line));
         int cp = line.indexOf("COMPANION_PARAM=");
         if (cp >= 0) {
@@ -1680,6 +1724,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         running = false;
         append("payload exit=" + code);
         diagnose();
+        if (safeAbort) {
+            // SAFE_ABORT already locked the UI into "reboot required"; a later
+            // process exit must not re-enable the run button.
+            onSafeAbort();
+            return;
+        }
         btn.setEnabled(true);
         if (o1ShadowActive && rootOk && ksuOk && code == 0) {
             btn.setText("打开 KernelSU");
@@ -1769,17 +1819,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     String readBootId() {
-        try {
-            java.io.FileInputStream in = new java.io.FileInputStream("/proc/sys/kernel/random/boot_id");
-            byte[] b = new byte[64];
-            int n = in.read(b);
-            in.close();
-            if (n > 0) {
-                return new String(b, 0, n, "UTF-8").trim();
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
+        return coordinator == null ? null : coordinator.bootId();
     }
 
     private void cacheCompanion(String param, Boolean loaded) {
