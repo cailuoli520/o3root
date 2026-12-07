@@ -8,8 +8,9 @@
 - **运行与重绑**：`PayloadCoordinator` 进程级持有 `RunStatus`/`LogStore`/`LogWriter`/运行标志；Activity 退出或重建只解绑/重绑 UI，不取消正在跑的 payload；重开时回放状态与日志。按 4.3.3 的结论，不引入 ForegroundService。
 - **重绑复核**：修复用户审计的 5 点（headless `SAFE_ABORT` 的 boot_id/终态、`onCreate` 幂等、`bindAndSnapshot` 原子重绑、已加载 KSU 的阶段行、运行态按钮），提交 `81189ed`。真机在 Wacom payload 运行中用 `wm density 420` 强制 Activity 重建：重绑后仍显示“载荷运行中”、按钮“运行中…”，payload 继续跑完；恢复 density 后 Activity 再次重建。两次重建后启动版本头、资产行、固件门禁行和 `payload exit=0` 在 UI dump 中均只有 1 份；最终 KSU 加载、Enforcing、伴生参数正确。
 - **资产/状态细化**：按复核意见，`AssetStore` 改为对 6 个固定资产逐个 `open()`/`close()` 探测，不再依赖 `AssetManager.list("")`；普通 `adb install -r` 增量安装后三类资产仍显示就绪（首次启动可能受 IncrementalFS 影响较慢）。`PayloadCoordinator` 同时识别 Wacom 的 `selinux enforce=0`；`Main.onLine()` 只追加日志并投递 `RefreshTask`，删除重复的 `StatusTask`/`statusNow`/`cacheCompanion`；移除 `RunStatus.Snapshot/restore`，`checkFirmware()` 在 `coordinator.hasRunState()` 时跳过 gate/warning/phase/KSU 写入，避免重建回滚运行状态。提交 `463f76b`。
+- **宽屏 UI 与安全区**：`screenWidthDp >= 720` 时左侧约 40% 放标题/状态/主按钮/配置，右侧 60% 放全高日志；窄屏回退单列。root 改用 `WindowInsets`（system bars + cutout），日志操作与 KO/Wacom 次级操作提升到 48dp 触控高度；状态卡标签与长参数值分开占位，避免窄栏换行挤压。
 - **验证**：`scripts/verify.sh` stable + beta 通过（4.4.0 / 40400；4.4.0-o1-test / 40401）。冷启动后跑通 Wacom 链：KSU 加载、`uid=0`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`；日志与完成态正确。运行中 `selinux enforce=0` 现能在状态卡显示为 `Permissive`，density 重建后仍保持“载荷运行中”，完成后恢复 `Enforcing`；启动行均只有 1 份。详见 `work/ktool/APP-4.4.0-REBIND-TEST.md` 与 `work/ktool/APP-4.4.0-AUDIT-FIX.md`。
-- **产物**：内部测试 APK `work/ktool/o3root2-v4.4.0-internal.apk` 14,681,990 B，sha256 `F2097693DF2487E5F3AC8F7F5A6C6FEC559DA6F4E920FE96C8318EC6AE493B04`，versionCode 40400 / versionName 4.4.0，测试签名；`app/o3root2.apk` 同 hash。
+- **产物**：内部测试 APK `work/ktool/o3root2-v4.4.0-internal.apk` 14,681,990 B，sha256 `A3B0E11919D2F5493260B061384DF74AFA32F3D673774FAC49FBB83F9AB2959A`，versionCode 40400 / versionName 4.4.0，测试签名；`app/o3root2.apk` 同 hash。
 - **边界**：companion、o3w、payload 与公开 `release/` 未改；当前公开版本仍为 v4.3.3。未推送、未打 tag；4.4.0 不是公开发布。
 
 ## v4.3.3 — 2026-12-07（本地发布就绪）

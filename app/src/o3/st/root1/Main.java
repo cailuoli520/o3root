@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
+import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -26,6 +27,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -54,6 +56,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private TextView titleView, subView, devView, warnView, logTitleView;
     private boolean binderAlive;
     private boolean lastNight;
+    private boolean lastWide;
 
     private TextView tvShizuku;
     private TextView tvChain;
@@ -353,6 +356,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     public void onConfigurationChanged(Configuration cfg) {
         super.onConfigurationChanged(cfg);
+        if (isWideLayout() != lastWide) {
+            recreate();
+            return;
+        }
         boolean night = (cfg.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         if (night == lastNight) {
             return;
@@ -399,13 +406,14 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         row.setPadding(0, dp(6), 0, dp(6));
         TextView l = text(label, 13, MUTED, false);
         mutedLabels.add(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         row.addView(l, lp);
         value.setTextSize(13);
         value.setTextColor(TEXT);
-        row.addView(value, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        value.setGravity(Gravity.END);
+        row.addView(value, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return row;
     }
 
@@ -545,15 +553,24 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     private LinearLayout buildUi() {
+        boolean wide = isWideLayout();
+        lastWide = wide;
         LinearLayout root = new LinearLayout(this);
         rootView = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(18), dp(26), dp(18), dp(16));
+        applyRootInsets(root);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
 
         TextView title = text("Oxygen Root", 30, TEXT, true);
         titleView = title;
-        root.addView(title);
+        left.addView(title);
 
         TextView sub = text("v" + BuildInfo.VERSION + " · CVE-2026-98260 · OS4", 12, MUTED, false);
         subView = sub;
@@ -561,20 +578,20 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (BuildInfo.CONSOLE) {
             sub.setOnLongClickListener(new ConsoleEntry(this));
         }
-        root.addView(sub);
+        left.addView(sub);
 
         String dev = DeviceNames.line();
         TextView devv = text(dev, 11, DEV, false);
         devView = devv;
         devv.setPadding(0, dp(10), 0, 0);
-        root.addView(devv);
+        left.addView(devv);
 
         String supTxt = DeviceNames.supported()
                 + "\n内核：" + System.getProperty("os.version");
         TextView sup = text(supTxt, 11, MUTED, false);
         supView = sup;
         sup.setPadding(0, dp(3), 0, 0);
-        root.addView(sup);
+        left.addView(sup);
 
         LinearLayout card = new LinearLayout(this);
         cardView = card;
@@ -584,7 +601,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(16);
-        root.addView(card, clp);
+        left.addView(card, clp);
 
         tvShizuku = text("未连接", 13, BAD, false);
         tvShizuku.setOnClickListener(new ClickShizuku(this));
@@ -601,7 +618,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         TextView warn = text(WARN_DEFAULT, 11, WARN, false);
         warnView = warn;
         warn.setPadding(0, dp(14), 0, 0);
-        root.addView(warn);
+        left.addView(warn);
 
         btn = new Button(this);
         btn.setText("Continue to UID 0");
@@ -614,7 +631,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
         blp.topMargin = dp(14);
-        root.addView(btn, blp);
+        left.addView(btn, blp);
 
         LinearLayout koRow = new LinearLayout(this);
         koRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -624,26 +641,35 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         koRow.addView(koView, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         koPickView = text("选择 .ko", 11, ACCENT, false);
+        koPickView.setGravity(Gravity.CENTER);
+        koPickView.setMinHeight(dp(48));
+        koPickView.setPadding(dp(6), 0, dp(6), 0);
         koPickView.setOnClickListener(new ClickPickKo(this));
         koRow.addView(koPickView);
         clearKoView = text("清除", 11, WARN, false);
+        clearKoView.setGravity(Gravity.CENTER);
+        clearKoView.setMinHeight(dp(48));
         clearKoView.setPadding(dp(12), 0, 0, 0);
         clearKoView.setVisibility(View.GONE);
         clearKoView.setOnClickListener(new ClickClearKo(this));
         koRow.addView(clearKoView);
         koRow.setOnLongClickListener(new LongClearKo(this));
-        root.addView(koRow);
+        left.addView(koRow);
 
         o1ModeView = text("O1 内核模块模式: 传统（tiann + 影子表；点按切换）", 11, ACCENT, false);
         o1ModeView.setPadding(0, dp(8), 0, 0);
+        o1ModeView.setGravity(Gravity.CENTER_VERTICAL);
+        o1ModeView.setMinHeight(dp(48));
         o1ModeView.setVisibility(View.GONE);
         o1ModeView.setOnClickListener(new ClickO1Mode(this));
-        root.addView(o1ModeView);
+        left.addView(o1ModeView);
 
         wacomModeView = text("实验性 Wacom 内核链: 关闭（点按切换；未真机验证）", 11, MUTED, false);
         wacomModeView.setPadding(0, dp(8), 0, 0);
+        wacomModeView.setGravity(Gravity.CENTER_VERTICAL);
+        wacomModeView.setMinHeight(dp(48));
         wacomModeView.setOnClickListener(new ClickWacomMode(this));
-        root.addView(wacomModeView);
+        left.addView(wacomModeView);
 
         TextView lt = text("LogBox", 11, MUTED, false);
         logTitleView = lt;
@@ -651,32 +677,45 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         lh.setOrientation(LinearLayout.HORIZONTAL);
         lh.setGravity(Gravity.CENTER_VERTICAL);
         lh.setPadding(0, dp(16), 0, dp(6));
+        lh.setMinimumHeight(dp(48));
         lh.addView(lt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         logFilterView = text("日志: 全部", 11, ACCENT, false);
-        logFilterView.setPadding(0, 0, dp(14), 0);
+        logFilterView.setGravity(Gravity.CENTER);
+        logFilterView.setMinHeight(dp(48));
+        logFilterView.setMinWidth(dp(64));
+        logFilterView.setPadding(dp(6), 0, dp(6), 0);
         logFilterView.setOnClickListener(new ClickLogFilter(this));
         lh.addView(logFilterView);
         TextView cp = text("复制", 11, ACCENT, false);
         copyView = cp;
-        cp.setPadding(0, 0, dp(14), 0);
+        cp.setGravity(Gravity.CENTER);
+        cp.setMinHeight(dp(48));
+        cp.setMinWidth(dp(48));
         cp.setOnClickListener(new ClickCopyLog(this));
         lh.addView(cp);
         TextView ex = text("导出缓存", 11, ACCENT, false);
         exportView = ex;
-        ex.setPadding(0, 0, dp(14), 0);
+        ex.setGravity(Gravity.CENTER);
+        ex.setMinHeight(dp(48));
+        ex.setMinWidth(dp(48));
+        ex.setPadding(dp(6), 0, dp(6), 0);
         ex.setOnClickListener(new ClickExport(this));
         lh.addView(ex);
         TextView dg = text("诊断包", 11, ACCENT, false);
         diagView = dg;
+        dg.setGravity(Gravity.CENTER);
+        dg.setMinHeight(dp(48));
+        dg.setMinWidth(dp(48));
+        dg.setPadding(dp(6), 0, dp(6), 0);
         dg.setOnClickListener(new ClickDiagnostics(this));
         lh.addView(dg);
-        root.addView(lh);
+        right.addView(lh);
 
         logScroll = new ScrollView(this);
         logScroll.setBackground(roundStroked(LOG_BG, 12, LOG_EDGE));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        root.addView(logScroll, slp);
+        right.addView(logScroll, slp);
 
         logView = new TextView(this);
         logView.setTextSize(9);
@@ -689,7 +728,49 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         logScroll.setOnScrollChangeListener(new LogScrollTracker(this));
         logScroll.setOnTouchListener(new LogTouchTracker(this));
         logView.addOnLayoutChangeListener(new LogLayoutTracker(this));
+
+        if (wide) {
+            ScrollView leftScroll = new ScrollView(this);
+            leftScroll.setFillViewport(true);
+            leftScroll.addView(left, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            content.addView(leftScroll, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0.40f));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0.60f);
+            rlp.leftMargin = dp(16);
+            content.addView(right, rlp);
+        } else {
+            content.addView(left, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            content.addView(right, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
+        root.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         return root;
+    }
+
+    /** Tablet / unfolded devices get a side-by-side log instead of a short strip. */
+    private boolean isWideLayout() {
+        return getResources().getConfiguration().screenWidthDp >= 720;
+    }
+
+    /** Edge-to-edge root padding: content safe from status/navigation bars and cutouts. */
+    private void applyRootInsets(final LinearLayout root) {
+        final int left = dp(18);
+        final int top = dp(18);
+        final int right = dp(18);
+        final int bottom = dp(16);
+        root.setPadding(left, top, right, bottom);
+        getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+            v.setPadding(left + bars.left, top + bars.top,
+                    right + bars.right, bottom + bars.bottom);
+            return insets;
+        });
     }
 
     public void append(final String line) {
