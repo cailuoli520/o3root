@@ -33,11 +33,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -124,8 +122,6 @@ public class Main extends Activity implements PayloadSink {
     static final String WARN_DEFAULT = RunStatus.DEFAULT_WARNING;
 
     private static final int REQ_KO = 1002;
-    static final String KO_FILE = "custom-ko.ko";
-    static final String KO_META = "custom-ko.meta";
     static final String PREFS = "o3root";
 
     private static WeakReference<Main> INSTANCE = new WeakReference<>(null);
@@ -2138,7 +2134,10 @@ public class Main extends Activity implements PayloadSink {
         customKoLabel = label;
         customKoCheck = r;
         customKoForced = forced;
-        customKoExtPath = persistKo(data, label, forced);
+        customKoExtPath = CustomKoStore.persist(this, data, label, forced);
+        if (customKoExtPath == null) {
+            append("custom ko: 外部暂存失败");
+        }
         updateKoView();
         renderStatus();
         append("custom ko: 已采用 " + label + (forced ? "（未通过验证，强制使用）" : "")
@@ -2151,7 +2150,7 @@ public class Main extends Activity implements PayloadSink {
         customKoCheck = null;
         customKoForced = false;
         customKoExtPath = null;
-        deleteKoFiles();
+        CustomKoStore.delete(this);
         updateKoView();
         renderStatus();
         append("custom ko: " + why);
@@ -2169,121 +2168,30 @@ public class Main extends Activity implements PayloadSink {
         }
     }
 
-    private File koDir() {
-        return getExternalFilesDir(null);
-    }
-
-    private File koFile() {
-        File d = koDir();
-        return d == null ? null : new File(d, KO_FILE);
-    }
-
-    private File koMeta() {
-        File d = koDir();
-        return d == null ? null : new File(d, KO_META);
-    }
-
-    private void deleteKoFiles() {
-        try {
-            File f = koFile();
-            if (f != null && f.exists()) {
-                f.delete();
-            }
-            File m = koMeta();
-            if (m != null && m.exists()) {
-                m.delete();
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private String persistKo(byte[] data, String label, boolean forced) {
-        try {
-            File f = koFile();
-            File m = koMeta();
-            if (f == null || m == null) {
-                return null;
-            }
-            FileOutputStream out = new FileOutputStream(f);
-            out.write(data);
-            out.close();
-            OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(m), "UTF-8");
-            w.write((forced ? "1" : "0") + "\n"
-                    + (label == null || label.length() == 0 ? "custom.ko" : label) + "\n");
-            w.close();
-            return f.getAbsolutePath();
-        } catch (Throwable t) {
-            append("custom ko: 外部暂存失败 " + t);
-            return null;
-        }
-    }
-
     void restoreCustomKo() {
-        File f = koFile();
-        if (f == null || !f.exists()) {
+        CustomKoStore.Stored s = CustomKoStore.load(this);
+        if (s == null) {
             return;
         }
-        boolean forced = false;
-        String label = "custom.ko";
-        try {
-            File m = koMeta();
-            if (m != null && m.exists()) {
-                BufferedReader r = new BufferedReader(
-                        new InputStreamReader(new FileInputStream(m), "UTF-8"));
-                String l1 = r.readLine();
-                String l2 = r.readLine();
-                r.close();
-                forced = "1".equals(l1 == null ? "" : l1.trim());
-                if (l2 != null && l2.trim().length() > 0) {
-                    label = l2.trim();
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        long len = f.length();
-        if (len <= 0 || len > CustomKo.MAX_BYTES) {
-            deleteKoFiles();
-            append("custom ko: 上次选择的文件已失效，已清除");
+        if (s.error != null) {
+            CustomKoStore.delete(this);
+            append("custom ko: " + s.error);
             return;
         }
-        byte[] data = null;
-        try {
-            FileInputStream in = new FileInputStream(f);
-            data = new byte[(int) len];
-            int off = 0;
-            while (off < data.length) {
-                int n = in.read(data, off, data.length - off);
-                if (n <= 0) {
-                    break;
-                }
-                off += n;
-            }
-            in.close();
-            if (off != data.length) {
-                data = null;
-            }
-        } catch (Throwable t) {
-            data = null;
-        }
-        if (data == null) {
-            deleteKoFiles();
-            append("custom ko: 上次选择的文件读取失败，已清除");
-            return;
-        }
-        KoResult r = CustomKo.validate(data, System.getProperty("os.version", ""));
-        if (r.level == CustomKo.FAIL && !forced) {
-            deleteKoFiles();
+        KoResult r = CustomKo.validate(s.data, System.getProperty("os.version", ""));
+        if (r.level == CustomKo.FAIL && !s.forced) {
+            CustomKoStore.delete(this);
             append("custom ko: 上次选择的文件未通过验证（" + r.reason + "），已清除");
             return;
         }
-        customKoBytes = data;
-        customKoLabel = label;
+        customKoBytes = s.data;
+        customKoLabel = s.label;
         customKoCheck = r;
-        customKoForced = forced;
-        customKoExtPath = f.getAbsolutePath();
+        customKoForced = s.forced;
+        customKoExtPath = s.file.getAbsolutePath();
         updateKoView();
-        append("custom ko: 已恢复上次选择 " + label
-                + (forced ? "（强制）" : "") + " name=" + r.name);
+        append("custom ko: 已恢复上次选择 " + s.label
+                + (s.forced ? "（强制）" : "") + " name=" + r.name);
     }
 
     void updateKoView() {
@@ -2560,7 +2468,7 @@ public class Main extends Activity implements PayloadSink {
         customKoBytes = data;
         customKoLabel = label;
         customKoForced = false;
-        customKoExtPath = persistKo(data, label, false);
+        customKoExtPath = CustomKoStore.persist(this, data, label, false);
         updateKoView();
         renderStatus();
         append("O1 自定义模块: " + label + " — "
@@ -2584,7 +2492,7 @@ public class Main extends Activity implements PayloadSink {
             return;
         }
         customKoForced = o1KoCheck != null && o1KoCheck.level == CustomKo.FAIL;
-        customKoExtPath = persistKo(customKoBytes, customKoLabel, customKoForced);
+        customKoExtPath = CustomKoStore.persist(this, customKoBytes, customKoLabel, customKoForced);
         updateKoView();
         renderStatus();
         append("O1 自定义模块: 已采用 " + customKoLabel
