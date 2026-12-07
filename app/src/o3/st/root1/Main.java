@@ -177,6 +177,7 @@ public class Main extends Activity implements PayloadSink {
         restoreCustomKo();
         checkFirmware();
         updateWacomModeView();
+        updateKoView();
         bindListener = new BindListener(this);
         permListener = new PermListener(this);
         Shizuku.addBinderReceivedListenerSticky(bindListener);
