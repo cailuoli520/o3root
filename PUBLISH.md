@@ -8,9 +8,12 @@ mirrors — **GitLab private primary** (`https://gitlab.com/125-group1/o3rrrr`)
 and **Codeberg second mirror** (`https://codeberg.org/zsw125/1`). See
 `docs/MIRRORS.md` for the mirror map and the offline bundle.
 
-## Current publication state (2026-12-07)
+## Current publication state (2026-12-08)
 
-- **v4.3.3 is published from `main` with tag `v4.3.3`.** Release: <https://codeberg.org/zsw125/1/releases/tag/v4.3.3>, release id 14308862, with three assets: `o3root2-v4.3.3.apk` (14,681,992 B, sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`, versionCode 40303 / 4.3.3, official signer), `SHA256SUMS.txt` and `RELEASE_NOTES_v4.3.3.md`. The downloaded APK was re-hashed and matches. GitLab and GitHub are not updated.
+- **v4.4.0 is the current release**, published from `main` with tag `v4.4.0` and Codeberg release <https://codeberg.org/zsw125/1/releases/tag/v4.4.0>. Artifacts: `o3root2-v4.4.0.apk` (14,686,088 B, sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`, versionCode 40400 / 4.4.0, official signer `454260ca…09953`), `SHA256SUMS.txt` and `RELEASE_NOTES_v4.4.0.md`.
+- Official RC validation: cold-boot default-chain E2E reached `UID 0`, `KSU_MODULE LIVE`, `payload exit=0`, final `Enforcing`, and the manager opened; v4.3.3 -> 4.4.0 upgrade preserved `firstInstallTime` and the Wacom preference. Direct downgrade to v4.3.3 is rejected by the system (`INSTALL_FAILED_VERSION_DOWNGRADE`).
+- The v4.4.0 APK is an App-only runtime/status/UI release; companion, `o3w` and payload are byte-identical to v4.3.3. No new Duck/Maple/Chunqiu run; v4.3.2 detector evidence applies to the same companion.
+- GitLab and GitHub are not updated for this release. The public mirror remains Codeberg. The netdisk 05 update package and 04 source bundle are generated for v4.4.0.
 
 ### v4.3.2 (published 2026-12-04)
 

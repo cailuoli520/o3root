@@ -2,7 +2,7 @@
 
 > 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
 
-## v4.4.0 — 2026-12-08（内部测试，未公开发布）
+## v4.4.0 — 2026-12-08（公开发布）
 
 - **App 结构整理**：抽出 `CustomKoStore`、`LogStore`、`AssetStore` 与 `PayloadCoordinator`；payload 资产只在后台线程按需读取，`Main` 不再常驻多个 `byte[]`；`LogWriter` 改为入队唤醒、批量写盘，`run.log` 上限 2 MiB。
 - **运行与重绑**：`PayloadCoordinator` 进程级持有 `RunStatus`/`LogStore`/`LogWriter`/运行标志；Activity 退出或重建只解绑/重绑 UI，不取消正在跑的 payload；重开时回放状态与日志。按 4.3.3 的结论，不引入 ForegroundService。
@@ -10,12 +10,12 @@
 - **资产/状态细化**：按复核意见，`AssetStore` 改为对 6 个固定资产逐个 `open()`/`close()` 探测，不再依赖 `AssetManager.list("")`；普通 `adb install -r` 增量安装后三类资产仍显示就绪（首次启动可能受 IncrementalFS 影响较慢）。`PayloadCoordinator` 同时识别 Wacom 的 `selinux enforce=0`；`Main.onLine()` 只追加日志并投递 `RefreshTask`，删除重复的 `StatusTask`/`statusNow`/`cacheCompanion`；移除 `RunStatus.Snapshot/restore`，`checkFirmware()` 在 `coordinator.hasRunState()` 时跳过 gate/warning/phase/KSU 写入，避免重建回滚运行状态。提交 `463f76b`。
 - **宽屏 UI 与安全区**：横屏且 `screenWidthDp >= 720` 时左侧约 40% 放标题/状态/主按钮/配置，右侧 60% 放全高日志；窄屏回退单列。root 改用 `WindowInsets`（system bars + cutout），日志操作与 KO/Wacom 次级操作提升到 48dp 触控高度；状态卡标签与长参数值分开占位，避免窄栏换行挤压。
 - **验证**：`scripts/verify.sh` stable + beta 通过（4.4.0 / 40400；4.4.0-o1-test / 40401）。冷启动后跑通 Wacom 链：KSU 加载、`uid=0`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`；日志与完成态正确。运行中 `selinux enforce=0` 现能在状态卡显示为 `Permissive`，density 重建后仍保持“载荷运行中”，完成后恢复 `Enforcing`；启动行均只有 1 份。详见 `work/ktool/APP-4.4.0-REBIND-TEST.md` 与 `work/ktool/APP-4.4.0-AUDIT-FIX.md`。
-- **产物**：内部测试 APK `work/ktool/o3root2-v4.4.0-internal.apk` 14,681,990 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`（官方证书 RC；内部测试签名构建为 C58AB8E…），versionCode 40400 / versionName 4.4.0，测试签名；`app/o3root2.apk` 同 hash。
+- **产物**：正式 APK `release/o3root2-v4.4.0.apk` 14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode 40400 / versionName 4.4.0，官方证书 `454260ca…09953`（与 v4.3.3 相同，可直接覆盖升级）。
 - **官方 RC**：`work/ktool/o3root2-v4.4.0-rc.apk` 14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，官方证书 `454260ca…09953`。已安装，设备内 base.apk hash 一致；横屏双栏、竖屏单列、安全区截图通过。冷启动 boot `3ed72bed…` 上默认链完整跑通：`UID 0`、`KSU_MODULE LIVE`、`payload exit=0`、最终 Enforcing、管理器正常打开；证据 `work/ktool/rc_done.png`。
 - **覆盖安装**：v4.3.3→4.4.0 RC 已验证：卸载 RC→安装官方 v4.3.3→开启 Wacom→`adb install -r RC`，versionCode 40400、`firstInstallTime` 保留、Wacom 开关继承。直接降级到 v4.3.3 被系统 `INSTALL_FAILED_VERSION_DOWNGRADE` 拒绝，属预期版本约束。详见 `work/ktool/RC-4.4.0-FINAL-CHECKS.md`。
-- **边界**：companion、o3w、payload 与公开 `release/` 未改；当前公开版本仍为 v4.3.3。未推送、未打 tag；4.4.0 不是公开发布。
+- **发布状态**：v4.4.0 已进入正式发布流程；`release/SHA256SUMS.txt`、release notes 和网盘 05/04 以此文件为准。companion/o3w/payload 未改；GitLab/GitHub 不推送。
 
-## v4.3.3 — 2026-12-07（本地发布就绪）
+## v4.3.3 — 2026-12-07（公开发布）
 
 - **状态卡统一为 5 行**：Shizuku、内核链、SELinux/伴生、KernelSU、阶段/门禁；新增单一 `RunStatus` 模型，载荷、探测、生命周期回调不再各自改 TextView，迟到的 probe 不会覆盖固件门禁或 UID 0 结果。
 - **状态语义修正**：Shizuku 未运行/未安装分开；O1 影子模式显示“影子表已加载/未加载”，不再被 probe 写成“O1 不加载”；SELinux Enforcing 为正常色、Permissive 为告警色；warning 按 owner/priority 合并。
