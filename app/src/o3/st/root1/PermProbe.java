@@ -10,23 +10,7 @@ public class PermProbe implements Runnable {
     public void run() {
         String out = PayloadRunner.runShellSync(StateProbe.probeCommand());
         main.probeNow(out);
-        if (out == null) {
-            return;
-        }
-        String s = out.trim();
-        if (s.length() == 0 || s.startsWith("ERR")) {
-            return;
-        }
-        int nl = s.indexOf('\n');
-        String first = (nl < 0 ? s : s.substring(0, nl)).trim();
-        int cnt;
-        try {
-            cnt = Integer.parseInt(first);
-        } catch (Throwable t) {
-            return;
-        }
-        if (cnt == 0) {
-            main.startAfterGrant();
-        }
+        // Permission is granted by the user, but starting the payload is a
+        // separate, explicit action. Only refresh the status here.
     }
 }

@@ -162,10 +162,10 @@ public class Main extends Activity implements PayloadSink {
                 && wacomRelinkBytes != null) {
             append("wacom chain（实验性）: 资产就绪 " + wacomBinBytes.length + " B");
         }
-        updateWacomModeView();
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
         checkFirmware();
+        updateWacomModeView();
         Shizuku.addBinderReceivedListenerSticky(new BindListener(this));
         Shizuku.addBinderDeadListener(new BindListener(this));
         Shizuku.addRequestPermissionResultListener(new PermListener(this));
@@ -1107,16 +1107,11 @@ public class Main extends Activity implements PayloadSink {
         append("permission result=" + grant);
         if (grant == 0) {
             adoptManager(detectManager());
+            append("已授权：仅刷新状态，请点击按钮继续");
             new Thread(new PermProbe(this), "permprobe").start();
+        } else {
+            append("权限未授予，未开始执行");
         }
-    }
-
-    void startAfterGrant() {
-        if (running || netRisk) {
-            return;
-        }
-        append("已授权：KSU 未加载，开始执行载荷");
-        startPayload();
     }
 
     public void onStartClicked() {
@@ -1320,6 +1315,9 @@ public class Main extends Activity implements PayloadSink {
         if (o1ShadowActive) {
             append("O1 影子模式：加载 tiann KernelSU LKM（6.18.32 build）与 "
                     + "o3ksu_shadow 垫片；影子表接管后真实 sys_call_table 不被写入");
+            if (wacomChain) {
+                append("O1 影子模式：Wacom 开关已禁用，本次仍走影子表链");
+            }
             tvKsu.setText("影子模式（加载中）");
             tvKsu.setTextColor(MUTED);
         } else if (o1Profile) {
@@ -1970,6 +1968,12 @@ public class Main extends Activity implements PayloadSink {
         if (wacomModeView == null) {
             return;
         }
+        if (o1ShadowActive) {
+            wacomModeView.setVisibility(View.VISIBLE);
+            wacomModeView.setText("实验性 Wacom 内核链: O1 影子模式暂不支持（点按查看原因）");
+            wacomModeView.setTextColor(MUTED);
+            return;
+        }
         if (o1Profile && !O1Profile.supportsWacom(System.getProperty("os.version", ""))) {
             wacomModeView.setVisibility(View.GONE);
             return;
@@ -1996,6 +2000,18 @@ public class Main extends Activity implements PayloadSink {
     }
 
     void onWacomModeClicked() {
+        if (o1ShadowActive) {
+            append("O1 影子模式：Wacom 链已禁用（影子表链与 Wacom 链组合尚未验证）");
+            new AlertDialog.Builder(this)
+                    .setTitle("O1 影子模式暂不支持 Wacom 链")
+                    .setMessage("当前 O1 精确内核走影子表链，Wacom 链与影子表的组合尚未在真机验证。\n\n"
+                            + "为避免在未验证路径上改写内核对象，O1 影子模式已禁用 Wacom 开关；"
+                            + "本次仍使用默认影子表链。\n\n"
+                            + "持久化设置不会被清除：切回 O3 后仍按原开关生效。")
+                    .setPositiveButton("知道了", null)
+                    .show();
+            return;
+        }
         if (o1Profile && !O1Profile.supportsWacom(System.getProperty("os.version", ""))) {
             append("Wacom 链仅支持 yingtian/lhasa（O3）与 O1 当前内核，O1 旧代内核不可用");
             return;
@@ -2031,7 +2047,7 @@ public class Main extends Activity implements PayloadSink {
                         + "· 无僵尸进程、无 POSIX timer，不会出现 reap 触发的 rb_next panic；\n"
                         + "· 首次运行会短暂接管内核 file_systems 并自动还原；\n"
                         + "· 仍需一次冷启动机会，失败可能需重启；仅作实验选项，默认链不受影响。\n\n"
-                        + "确定要为本次运行启用吗？")
+                        + "确定要启用吗？启用后会保持开启，直到手动关闭。")
                 .setPositiveButton("启用", new WacomEnable(this))
                 .setNegativeButton("取消", null)
                 .show();
