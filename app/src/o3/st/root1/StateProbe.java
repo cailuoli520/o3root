@@ -14,7 +14,8 @@ public class StateProbe implements Runnable {
                 + "pm path me.weishu.kernelsu >/dev/null 2>&1 && echo tiann; "
                 + "pm path com.rifsxd.ksunext >/dev/null 2>&1 && echo next; "
                 + "pm path com.sukisu.nova >/dev/null 2>&1 && echo sukisu-nova; "
-                + "pm path com.sukisu.ultra >/dev/null 2>&1 && echo sukisu; true";
+                + "pm path com.sukisu.ultra >/dev/null 2>&1 && echo sukisu; "
+                + "echo rootd=$(ps -A 2>/dev/null | grep -c '[o]3p_rootd'); true";
     }
 
     public void run() {
