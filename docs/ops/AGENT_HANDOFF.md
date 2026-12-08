@@ -17,12 +17,12 @@
 3. **清理与校验加固**：已清理根目录由 `tools/probe_payload.py` 留下的未跟踪文件 `ota_extract_manifest.bin`；`scripts/verify.sh` 已同步新路径并新增文档断链/残留 `.zh-CN.md`/本地路径泄漏检查。
 4. **边界**：重构仅调整文档、`.github/ISSUE_TEMPLATE/` 与 `scripts/verify.sh`，未改动任何 `app/`、`payload/`、`release/` 代码或二进制产物。
 
-## 当前发布态与实机验证矩阵（v4.4.0）
+## 当前发布态与实机验证矩阵（v4.4.1）
 
 | 维度 | 状态与实测边界 |
 |---|---|
-| **当前正式版** | **v4.4.0**（2026-12-08，`release/o3root2-v4.4.0.apk`，14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode `40400`，官方证书 `454260ca…09953`）。Codeberg `main` + tag `v4.4.0` 已发布（GitLab/GitHub 未推）。App-only 升级，companion/o3w/payload 未改。 |
-| **`yingtian`（Pad 9 Pro Max）** | **默认链**：v4.4.0 官方 RC 冷启动（`boot 3ed72bed…`）端到端通过（`UID 0`、`COMPANION load rc=0 param=min_uid=10000 enable_lsp=1`、`KSU_MODULE LIVE`、`payload exit=0`、最终 `Enforcing`、管理器打开）；`v4.3.3 → v4.4.0` 覆盖安装保留 `firstInstallTime` 与 Wacom 偏好；reclaim v2 历史冷启动成功率 **8/10**（已冻结，见 `docs/research/SUCCESS_RATE.md`）。<br>**Wacom 链（可选，默认关）**：v4.4.0 测试包（同代码基线）完成冷启动、运行中 `selinux enforce=0` 显示 `Permissive`、`wm density 420` 强杀 Activity 重建不丢失运行态、完成后恢复 `Enforcing` 与双栏/竖屏安全区验证；v4.3.2 同一 companion 在 `yingtian` 跑过 Duck Build 1159（SELinux/LSPosed CLEAR、`execmem`/`apk_data execute` DENIED/DENIED、DirtySepolicy=OK）、春秋（仅剩 USB 调试）、Maple（335/335）。 |
+| **当前正式版** | **v4.4.1**（2026-12-09，`release/o3root2-v4.4.1.apk`，14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401`，官方证书 `454260ca…09953`）。Codeberg `main` + tag `v4.4.1` 已发布（GitLab/GitHub 未推）。App-only 升级，companion/o3w/payload 未改。 |
+| **`yingtian`（Pad 9 Pro Max）** | **默认链**：v4.4.1 RC 首次 clean boot（`boot 82792ce7…`）触发 `NO_RECLAIM` / `SAFE_ABORT`，按提示重启；历史 v4.4.0 默认链 cold boot 通过（`UID 0`、`COMPANION load rc=0 param=min_uid=10000 enable_lsp=1`、`KSU_MODULE LIVE`、`payload exit=0`、最终 `Enforcing`）；reclaim v2 历史冷启动成功率 **8/10**（已冻结，见 `docs/research/SUCCESS_RATE.md`），失败需重启重试。<br>**Wacom 链（可选，默认关）**：v4.4.1 clean boot（`boot 9789ddb6…`）→ Shizuku shell → Wacom 约 50s 通过，`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`，最终 Enforcing；深色/浅色、横屏双栏、竖屏单列与方向切换后状态保持。v4.4.0 测试包还验证过运行中 Permissive、`wm density 420` 重绑不丢运行态；v4.3.2 同一 companion 在 `yingtian` 跑过 Duck Build 1159（SELinux/LSPosed CLEAR、`execmem`/`apk_data execute` DENIED/DENIED、DirtySepolicy=OK）、春秋（仅剩 USB 调试）、Maple（335/335）。 |
 | **`lhasa`（18 Fold）** | 内核镜像与 `yingtian` 逐字节一致（`cde87cd7…`），默认链与 companion 门禁通过（`enable_lsp=1`）；**无独立实机运行证据**；Wacom 链未适配。 |
 | **O1（`dijun`/`jinghu`/`violin`）** | 仅 `jinghu` 有两条社区报告（OS4.0.5.0 影子模式 1 次、OS4.0.0.16 skip-KSU rootd 1 次），**维护者未独立复验**；`dijun`/`violin`、重启复测、管理器授权/`su`/模块、自适应模式与自定义 `.ko` 均未在 O1 实测。**v4.3.3 起 O1 影子模式明确禁用 Wacom 开关（忽略历史开关并弹窗解释原因）。** |
 | **SukiSU Nova / 原版 Shizuku** | Nova LKM（tag 4）仅静态符号校验通过（259 UNDEF 均匹配，未实机加载）；Shizuku 仅测过 ShizukuX 13.7，原版 Shizuku 流程未实测。 |
@@ -59,9 +59,9 @@
 
 ## 待办 / 后续候选
 
-1. **App v4.4.x UI 与运行态打磨（已落地至本地，待设备实机截图验证）**：
-   - 已落地：启动/转屏去重 `binder` 与 `probe` 日志（`PayloadCoordinator` 签名去重 + readable summary）、横竖屏 `recreate()` 持久化 `logFilter`、`RunStatus` 全量 `synchronized`、状态驱动中文主按钮/Shizuku 授权区分/兼容弹窗主题修复、`WindowInsets` 宽竖屏居中与选项开关 Card 化、`o1Profile` 无头退出修正；
-   - 待真机补采：开启 Shizuku 并完整跑通一次提权后的 post-run E2E UI 截图（含 `KernelSU 已加载` / `打开 KernelSU` 终态）。
+1. **App v4.4.x UI 与运行态打磨（4.4.1 已发布）**：
+   - 已由 v4.4.1 真机验证：启动/转屏去重 `binder` 与 `probe` 日志、横竖屏 `recreate()` 持久化 `logFilter`、`RunStatus` 全量 `synchronized`、状态驱动中文主按钮/Shizuku 授权区分/兼容弹窗主题修复、`WindowInsets` 宽竖屏居中与选项开关 Card 化、`o1Profile` 无头退出修正；
+   - post-run E2E 已覆盖 `KernelSU 已加载` / `打开 KernelSU` 终态、深/浅色与横/竖屏；Wacom 链通过，默认链首次 `NO_RECLAIM` 作为既有可靠性问题保留。
 2. **Wacom 链 `@o3p_rootd` 生命周期补齐**：目前 Wacom 链加载完 KSU 后未拉起 `@o3p_rootd`（探针报告 `rootd=0`）。
 3. **O1 硬件独立复验**：收集 O1 影子模式冷启/重启/`su`/模块操作、自适应模式、自定义 `.ko` 及 `dijun`/`violin` 实测日志；核对 `o3selhide` 在 `enable_lsp=0` 路径的加载检查。
 4. **`lhasa` 与 Wacom 扩展**：取得 `lhasa` 实机验证与 `lhasa` Wacom 偏移/符号适配；排查默认僵尸链下 ADB Root 挂起根因。

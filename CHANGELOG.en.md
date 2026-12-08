@@ -3,6 +3,15 @@
 > Chinese primary: [`CHANGELOG.md`](CHANGELOG.md). If the two versions differ, the Chinese primary document is authoritative.
 > This file is the **sole chronological record** of releases and verification artifacts across the project (strictly reverse-chronological). Technical deep dives live in [`docs/tech/`](docs/tech/ARCHITECTURE.en.md) and [`docs/research/`](docs/research/README.en.md).
 
+## v4.4.1 — 2026-12-09 (public release)
+
+- **App UI hierarchy polish**: landscape widths now use a 42/58 split (status/actions/options left, full-height log right) with the device title back at full width; portrait tablets use a 640dp centered single column; status dividers and a separate options card; log text raised to 10.5sp with pill-style actions.
+- **Status & log consolidation**: RunStatus is fully synchronized and StateProbe returns to the UI thread; Shizuku not-installed/not-running/authorized/non-shell states are distinguished; the primary button follows state; Wacom uses a Switch with the confirmation dialog; the O1 skip-KSU terminal message is explicit; duplicate binder/probe/manager lines are deduplicated while exports remain complete.
+- **Dialogs & Console**: unified dialog theme; test-only Console colors and Insets aligned.
+- **Artifact**: release/o3root2-v4.4.1.apk 14,690,184 B, sha256 6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda, versionCode 40401 / 4.4.1, official signer 454260ca…09953; scripts/verify.sh stable + beta passed. Companion/o3w/payload unchanged (companion 256,344 B / a3989ffc…ff40).
+- **Hardware check (2026-12-09, yingtian)**: official RC overwrite install left the device base.apk hash identical to the release file; clean boot (boot 9789ddb6…) → Shizuku shell → Wacom chain passed in ~50s with WACOM_CHAIN rc=0, WACOM_KSU_LIVE=1, COMPANION_PARAM=min_uid=10000 enable_lsp=1, COMPANION_MODULE_LIVE=1, payload exit=0, final Enforcing and manager opened; dark/light, landscape two-column, and portrait single-column checks passed and state survived orientation/theme changes.
+- **Boundary**: the first clean-boot default-chain attempt hit VERDICT NO_RECLAIM / SAFE_ABORT zombie=1 reboot_required=1; this is the existing payload reclaim failure path (payload unchanged in 4.4.1), so the default chain keeps its 8/10 rate and reboot-before-retry rule. Single yingtian, single Wacom E2E; lhasa/O1 boundaries unchanged.
+
 ## v4.4.0 — 2026-12-08 (public release)
 
 - **App runtime modularization**: extracted `CustomKoStore`, `LogStore`, `AssetStore`, and `PayloadCoordinator`; payload assets are read lazily on the worker thread instead of retaining byte arrays in `Main`; `LogWriter` batches disk writes with condition-variable wakeups (`run.log` capped at 2 MiB).

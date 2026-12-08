@@ -3,14 +3,14 @@
 > 本手册面向维护者（单语中文）。镜像背景与离线包说明见 [`docs/guides/MIRRORS.md`](../guides/MIRRORS.md)。
 > 原 GitHub 仓库已停用（suspended），所有旧 GitHub 链接仅作历史存档，勿作为发布目标。
 
-## 1. 当前发布态（2026-12-08）
+## 1. 当前发布态（2026-12-09）
 
-- **当前最新版本**：**v4.4.0**，已从 `main` 打 tag `v4.4.0` 发布到 **Codeberg**（`https://codeberg.org/zsw125/1/releases/tag/v4.4.0`）。
+- **当前最新版本**：**v4.4.1**，已从 `main` 打 tag `v4.4.1` 发布到 **Codeberg**（`https://codeberg.org/zsw125/1/releases/tag/v4.4.1`）。
 - **核心产物**：
-  - `release/o3root2-v4.4.0.apk`（14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode `40400` / `4.4.0`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）
+  - `release/o3root2-v4.4.1.apk`（14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401` / `4.4.1`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）
   - `release/SHA256SUMS.txt`
-  - `release/RELEASE_NOTES_v4.4.0.md`
-- **镜像同步边界**：v4.3.2、v4.3.3、v4.4.0 均以 Codeberg 为公开主发布源（网盘同步 05 更新包与 04 源码包）；**GitLab 私有镜像**（`https://gitlab.com/125-group1/o3rrrr`）在这些版本未自动推送，需另行授权后再推。
+  - `release/RELEASE_NOTES_v4.4.1.md`
+- **镜像同步边界**：v4.3.2、v4.3.3、v4.4.0、v4.4.1 均以 Codeberg 为公开主发布源（网盘同步 05 更新包与 04 源码包）；**GitLab 私有镜像**（`https://gitlab.com/125-group1/o3rrrr`）在这些版本未自动推送，需另行授权后再推。
 - **Codeberg 可见性注意**：API 若显示仓库为 private，公开访问策略需由仓库所有者显式决定，勿擅自修改权限设置。
 
 ## 2. 仓库初始化与远端配置
@@ -38,8 +38,8 @@ git push -u origin main --tags
 2. **打标签与推送**（确认工作树干净后执行）：
 
    ```bash
-   git tag -a v4.4.0 -m "release: v4.4.0"
-   git push codeberg main v4.4.0
+   git tag -a v4.4.1 -m "release: v4.4.1"
+   git push codeberg main v4.4.1
    ```
 
 3. **创建 Release 并回读校验**：
@@ -49,8 +49,8 @@ git push -u origin main --tags
 
 ## 4. versionCode 与覆盖安装规则
 
-- v4.0.0.0 起 `versionCode` 跃升至 `40000+`（v4.3.2=`40302`、v4.3.3=`40303`、v4.4.0=`40400`），且延续同一正式签名与包名 `o3.st.root1`，可原地 `adb install --no-incremental -r` 覆盖升级（保留 `firstInstallTime` 与 Wacom/KO 偏好）。
-- 本地 `VERIFY_BETA=1` 验证包（如 `40401`）`versionCode` 高于同代正式版，恢复正式版前必须先卸载测试包，否则系统报 `INSTALL_FAILED_VERSION_DOWNGRADE`。
+- v4.0.0.0 起 `versionCode` 跃升至 `40000+`（v4.3.2=`40302`、v4.3.3=`40303`、v4.4.0=`40400`、v4.4.1=`40401`），且延续同一正式签名与包名 `o3.st.root1`，可原地 `adb install --no-incremental -r` 覆盖升级（保留 `firstInstallTime` 与 Wacom/KO 偏好）。
+- 本地 `VERIFY_BETA=1` 验证包（如 `4.4.1-o1-test / 40402`）`versionCode` 高于同代正式版，恢复正式版前必须先卸载测试包，否则系统报 `INSTALL_FAILED_VERSION_DOWNGRADE`。
 - 历史上已从 `release/` 撤回的旧包（如 `v3.3.7.2`、`v3.3.7.3`、`v3.3.7.4`）仅保留在 git tag 历史中，不重新放回 `release/`。
 
 ## 5. 仓库设置与合规检查
