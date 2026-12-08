@@ -20,7 +20,7 @@ final class RunStatus {
     static final int ACCENT = 5;
 
     static final String DEFAULT_WARNING =
-            "需要 Shizuku 以 shell 模式运行（无线调试启动，无需电脑）";
+            "请先在 Shizuku 中通过无线调试以 shell 模式启动（无需电脑）";
 
     String shizuku = "未连接";
     int shizukuTone = BAD;
@@ -28,7 +28,7 @@ final class RunStatus {
     int chainTone = MUTED;
     String selinux = "未知";
     int selinuxTone = MUTED;
-    String companion = "伴生待定";
+    String companion = "伴生待检测";
     int companionTone = MUTED;
     String companionLoad = "";
     int companionLoadTone = MUTED;
@@ -36,7 +36,7 @@ final class RunStatus {
     int companionParamTone = MUTED;
     String ksu = "检测中…";
     int ksuTone = MUTED;
-    String phase = "就绪";
+    String phase = "初始化中…";
     int phaseTone = MUTED;
     String gate = "";
     int gateTone = MUTED;
@@ -47,58 +47,58 @@ final class RunStatus {
     int warningPriority = 0;
     boolean shizukuConnected = false;
 
-    void setShizuku(String text, int tone) {
+    synchronized void setShizuku(String text, int tone) {
         shizuku = text == null ? "" : text;
         shizukuTone = tone;
     }
 
-    void setChain(String text, int tone) {
+    synchronized void setChain(String text, int tone) {
         chain = text == null ? "" : text;
         chainTone = tone;
     }
 
-    void setSelinux(String text, int tone) {
+    synchronized void setSelinux(String text, int tone) {
         selinux = text == null ? "" : text;
         selinuxTone = tone;
     }
 
-    void setCompanion(String text, int tone) {
+    synchronized void setCompanion(String text, int tone) {
         companion = text == null ? "" : text;
         companionTone = tone;
     }
 
-    void setCompanionLoad(String text, int tone) {
+    synchronized void setCompanionLoad(String text, int tone) {
         companionLoad = text == null ? "" : text;
         companionLoadTone = tone;
     }
 
-    void setCompanionParam(String text, int tone) {
+    synchronized void setCompanionParam(String text, int tone) {
         companionParam = text == null ? "" : text;
         companionParamTone = tone;
     }
 
-    void setKsu(String text, int tone) {
+    synchronized void setKsu(String text, int tone) {
         ksu = text == null ? "" : text;
         ksuTone = tone;
     }
 
-    void setPhase(String text, int tone) {
+    synchronized void setPhase(String text, int tone) {
         phase = text == null ? "" : text;
         phaseTone = tone;
     }
 
-    void setGate(String text, int tone) {
+    synchronized void setGate(String text, int tone) {
         gate = text == null ? "" : text;
         gateTone = tone;
     }
 
-    void clearGate() {
+    synchronized void clearGate() {
         gate = "";
         gateTone = MUTED;
     }
 
     /** Only a warning with equal or higher priority may replace the current one. */
-    void setWarning(String owner, int priority, String text, int tone) {
+    synchronized void setWarning(String owner, int priority, String text, int tone) {
         if (priority < warningPriority) {
             return;
         }
@@ -109,7 +109,7 @@ final class RunStatus {
     }
 
     /** Clear only the caller's own warning; another owner's warning is retained. */
-    void clearWarning(String owner) {
+    synchronized void clearWarning(String owner) {
         if (owner != null && owner.equals(warningOwner)) {
             warningOwner = shizukuConnected ? "none" : "default";
             warningPriority = 0;
@@ -119,7 +119,7 @@ final class RunStatus {
     }
 
     /** Connected Shizuku makes the startup reminder obsolete. */
-    void setShizukuConnected(boolean connected) {
+    synchronized void setShizukuConnected(boolean connected) {
         shizukuConnected = connected;
         if (connected && "default".equals(warningOwner)) {
             warningOwner = "none";

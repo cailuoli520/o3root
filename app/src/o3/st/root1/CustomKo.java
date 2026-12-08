@@ -87,7 +87,7 @@ public final class CustomKo {
             long off = u64(d, base + 0x18);
             long size = u64(d, base + 0x20);
             if (off < 0 || size < 0 || off + size > d.length) {
-                return fail("“.”modinfo 节损坏或超出文件", "", "", "");
+                return fail("“.modinfo” 节损坏或超出文件", "", "", "");
             }
             int end = (int) (off + size);
             for (int p = (int) off; p < end; ) {
@@ -112,7 +112,7 @@ public final class CustomKo {
             return fail("缺少 name=：不是内核模块", "", "", "");
         }
         if (!name.startsWith("kernelsu")) {
-            return fail("模块名 “" + name + "” 不是 KernelSU 系列（需要 kernelsu）", name, vermagic, "");
+            return fail("模块名「" + name + "」不是 KernelSU 系列（需要 kernelsu）", name, vermagic, "");
         }
 
         String release = kernelRelease(vermagic);

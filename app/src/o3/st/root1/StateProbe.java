@@ -22,11 +22,11 @@ public class StateProbe implements Runnable {
     public void run() {
         try {
             if (Shizuku.checkSelfPermission() != 0) {
-                main.probeNoPerm();
+                main.probeNow("NO_PERM");
                 return;
             }
         } catch (Throwable t) {
-            main.probeNoPerm();
+            main.probeNow("NO_PERM");
             return;
         }
         String out = PayloadRunner.runShellSync(probeCommand());

@@ -59,11 +59,9 @@
 
 ## 待办 / 后续候选
 
-1. **App v4.4.x 可选微打磨**（源自 v4.4.0 终审的非阻塞项）：
-   - 启动/转屏去重 `binder` 与 `probe` 日志刷屏（`uiBinder` sticky 重复回调 + `onResume` 重复探测）；
-   - 横竖屏 `recreate()` 后持久化保留 `logFilter`（放进 `PayloadCoordinator` 或 `Bundle`）；
-   - `RunStatus` 加 `synchronized` 消除极窄跨线程读写窗口，`updateFlags()` 返回变更标志以按需投递 `RefreshTask`；
-   - `PayloadCoordinator.start()` 记录 `o1Profile`，修补 O1 skip-KSU 模式在无 Activity 后台退出时的 `updateExitStatus()` 文案。
+1. **App v4.4.x UI 与运行态打磨（已落地至本地，待设备实机截图验证）**：
+   - 已落地：启动/转屏去重 `binder` 与 `probe` 日志（`PayloadCoordinator` 签名去重 + readable summary）、横竖屏 `recreate()` 持久化 `logFilter`、`RunStatus` 全量 `synchronized`、状态驱动中文主按钮/Shizuku 授权区分/兼容弹窗主题修复、`WindowInsets` 宽竖屏居中与选项开关 Card 化、`o1Profile` 无头退出修正；
+   - 待真机补采：开启 Shizuku 并完整跑通一次提权后的 post-run E2E UI 截图（含 `KernelSU 已加载` / `打开 KernelSU` 终态）。
 2. **Wacom 链 `@o3p_rootd` 生命周期补齐**：目前 Wacom 链加载完 KSU 后未拉起 `@o3p_rootd`（探针报告 `rootd=0`）。
 3. **O1 硬件独立复验**：收集 O1 影子模式冷启/重启/`su`/模块操作、自适应模式、自定义 `.ko` 及 `dijun`/`violin` 实测日志；核对 `o3selhide` 在 `enable_lsp=0` 路径的加载检查。
 4. **`lhasa` 与 Wacom 扩展**：取得 `lhasa` 实机验证与 `lhasa` Wacom 偏移/符号适配；排查默认僵尸链下 ADB Root 挂起根因。

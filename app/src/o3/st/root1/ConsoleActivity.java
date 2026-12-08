@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
@@ -55,49 +56,68 @@ public class ConsoleActivity extends Activity {
         applyPalette();
         payloadPath = getApplicationInfo().nativeLibraryDir + "/libo3p.so";
         setContentView(buildUi());
-        append("root 控制台 · 测试版\n"
-                + "命令由 rootd 以 root 身份执行，只在本次开机内有效。\n"
-                + "输入命令后按“执行”；输出可选择、可复制。\n");
+        applyWindowTheme();
+        append("Oxygen Root 测试控制台\n"
+                + "命令通过 @o3p_rootd 以 root 身份执行，仅在本次开机内有效。\n"
+                + "输入命令后按「执行」，输出支持选择与复制。\n");
+    }
+
+    private boolean isNight() {
+        return (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
     private void applyPalette() {
-        boolean night = (getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        if (night) {
-            BG = 0xFF0B0E13; CARD = 0xFF151A22; CARD_EDGE = 0xFF232B36;
-            TEXT = 0xFFE8EEF6; MUTED = 0xFF8894A3;
-            ACCENT = 0xFF34D399; WARN = 0xFFF5B942;
-            LOG = 0xFFB9C6D4; LOG_BG = 0xFF10151C; LOG_EDGE = 0xFF1D2530;
-            BTN_TEXT = 0xFF07130E;
+        if (isNight()) {
+            BG = 0xFF060B12; CARD = 0xFF0C1620; CARD_EDGE = 0xFF1C3040;
+            TEXT = 0xFFE8F6FF; MUTED = 0xFF8FB0C4;
+            ACCENT = 0xFF3DB8FF; WARN = 0xFFFFC857;
+            LOG = 0xFFC2E2F2; LOG_BG = 0xFF08121B; LOG_EDGE = 0xFF18303F;
+            BTN_TEXT = 0xFF03141E;
         } else {
-            BG = 0xFFF5F7FA; CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFDCE3EC;
-            TEXT = 0xFF11161D; MUTED = 0xFF5B6675;
-            ACCENT = 0xFF0E9F6E; WARN = 0xFFB45309;
-            LOG = 0xFF2A3440; LOG_BG = 0xFFF1F4F9; LOG_EDGE = 0xFFDCE3EC;
+            BG = 0xFFF2FAFF; CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFD3E7F4;
+            TEXT = 0xFF0A1B26; MUTED = 0xFF47616F;
+            ACCENT = 0xFF0B7FC4; WARN = 0xFFB45309;
+            LOG = 0xFF22394A; LOG_BG = 0xFFF6FBFE; LOG_EDGE = 0xFFD3E7F4;
             BTN_TEXT = 0xFFFFFFFF;
         }
+    }
+
+    private void applyWindowTheme() {
+        Window w = getWindow();
+        w.setStatusBarColor(BG);
+        w.setNavigationBarColor(BG);
+        int flags = isNight() ? 0
+                : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        w.getDecorView().setSystemUiVisibility(flags);
     }
 
     private View buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(16), dp(20), dp(16), dp(14));
+        int h = dp(16);
+        int v = dp(14);
+        root.setPadding(h, v, h, v);
+        getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener(new RootInsetsListener(h, v, h, v));
 
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = text("root 控制台", 20, TEXT, true);
+        TextView title = text("Root 控制台", 20, TEXT, true);
         head.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView close = text("关闭", 12, ACCENT, false);
-        close.setPadding(dp(10), dp(4), 0, dp(4));
+        close.setGravity(Gravity.CENTER);
+        close.setMinHeight(dp(36));
+        close.setPadding(dp(12), 0, dp(4), 0);
         close.setOnClickListener(new ConsoleClose(this));
         head.addView(close);
         root.addView(head);
 
-        TextView warn = text("测试版 · 命令以 root 执行 · 可能损坏系统或数据", 11, WARN, false);
-        warn.setPadding(0, dp(6), 0, 0);
+        TextView warn = text("测试版控制台：命令以 root 执行，请谨慎操作以免损坏系统或数据", 11, WARN, false);
+        warn.setPadding(0, dp(4), 0, 0);
         root.addView(warn);
 
         scroll = new ScrollView(this);
@@ -108,10 +128,11 @@ public class ConsoleActivity extends Activity {
         root.addView(scroll, slp);
 
         outView = new TextView(this);
-        outView.setTextSize(9);
+        outView.setTextSize(11f);
+        outView.setLineSpacing(dp(2), 1.0f);
         outView.setTextColor(LOG);
         outView.setTypeface(Typeface.MONOSPACE);
-        outView.setPadding(dp(10), dp(10), dp(10), dp(10));
+        outView.setPadding(dp(12), dp(10), dp(12), dp(10));
         outView.setTextIsSelectable(true);
         scroll.addView(outView);
 
@@ -141,6 +162,7 @@ public class ConsoleActivity extends Activity {
         runBtn = new Button(this);
         runBtn.setText("执行");
         runBtn.setTextSize(12);
+        runBtn.setAllCaps(false);
         runBtn.setTextColor(BTN_TEXT);
         runBtn.setBackground(round(ACCENT, 9));
         runBtn.setPadding(dp(18), 0, dp(18), 0);
@@ -294,7 +316,7 @@ public class ConsoleActivity extends Activity {
                 Toast.makeText(this, "剪贴板不可用", Toast.LENGTH_SHORT).show();
                 return;
             }
-            cm.setPrimaryClip(ClipData.newPlainText("O3 root console", outBuf.toString()));
+            cm.setPrimaryClip(ClipData.newPlainText("Oxygen Root console", outBuf.toString()));
             Toast.makeText(this, "控制台输出已复制", Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
             Toast.makeText(this, "复制失败: " + t, Toast.LENGTH_SHORT).show();

@@ -61,8 +61,38 @@ final class DeviceNames {
         return marketing() + " · " + codename() + " · Android " + Build.VERSION.RELEASE;
     }
 
-    /** One line that names the whole supported range instead of one model. */
+    /** Concise single-line range shown in the header; full list opens on tap. */
     static String supported() {
-        return "适配机型：O3：Pad 9 Pro Max（yingtian）/ 18 Fold（lhasa） ·   O1：Pad 7 Ultra（jinghu）/ 15S Pro（dijun）/ Pad 7S Pro（violin）";
+        return supportedShort();
+    }
+
+    static String supportedShort() {
+        return "适配范围：O3（yingtian / lhasa）· O1（实验性）";
+    }
+
+    static String supportedDetail() {
+        return "O3 主力机型（CVE-2026-98260 默认链 + 伴生隐藏）：\n"
+                + "• Xiaomi Pad 9 Pro Max（yingtian）— 已完成冷启动与 Wacom 实验链真机验证\n"
+                + "• Xiaomi 18 Fold（lhasa）— 与 yingtian 同一内核镜像，门禁通过（未单独真机验证；Wacom 未适配）\n\n"
+                + "O1 实验性机型（dijun / jinghu / violin）：\n"
+                + "• Xiaomi Pad 7 Ultra（jinghu）— 社区实测通过（影子表 / skip-KSU）\n"
+                + "• Xiaomi 15S Pro（dijun）/ Xiaomi Pad 7S Pro（violin）— 同系列门禁放行（未真机验证）\n\n"
+                + "O3 目标内核：\n" + Main.EXPECT_KERNEL;
+    }
+
+    static String friendlyFork(String fork) {
+        if ("tiann".equals(fork)) {
+            return "KernelSU";
+        }
+        if ("next".equals(fork)) {
+            return "KernelSU-Next";
+        }
+        if ("sukisu-nova".equals(fork)) {
+            return "SukiSU-Nova";
+        }
+        if ("sukisu".equals(fork)) {
+            return "SukiSU-Ultra";
+        }
+        return fork == null || fork.isEmpty() ? "未知" : fork;
     }
 }

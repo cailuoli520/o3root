@@ -24,7 +24,7 @@ class WacomEnable implements DialogInterface.OnClickListener {
 
     public void onClick(DialogInterface d, int which) {
         m.setWacomChain(true);
-        m.append("Wacom 链: 已开启（实验性；会保持开启，直到手动关闭）");
+        m.append("Wacom 链：已开启（实验性，保持生效直至手动关闭）");
     }
 }
 

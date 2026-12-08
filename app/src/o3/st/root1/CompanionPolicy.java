@@ -37,10 +37,10 @@ final class CompanionPolicy {
 
     static String describe(String fingerprint, String kernel) {
         if (!isVerifiedProfile(fingerprint, kernel)) {
-            return "OFF（未验证机型/内核；保留 v9 状态页与 seqno 回退）";
+            return "OFF（未验证机型/内核，保持 v9 状态页与 seqno 回退）";
         }
         if (fingerprint != null && fingerprint.contains("/lhasa/")) {
-            return "ON（lhasa 同内核；未单独真机验证）";
+            return "ON（lhasa 同内核，未单独真机验证）";
         }
         return "ON（已验证 yingtian 内核）";
     }

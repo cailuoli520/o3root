@@ -21,6 +21,7 @@ import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
@@ -30,6 +31,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -48,13 +50,19 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     // palette, filled by applyPalette() from the current system night mode
     private int BG, CARD, CARD_EDGE, TEXT, MUTED, ACCENT, WARN, LOG, OK, BAD;
     private int DEV, LOG_BG, LOG_EDGE, BTN_TEXT;
+    private int DIVIDER, CHIP_BG, CHIP_EDGE, WARN_BG, WARN_EDGE, BAD_BG, BAD_EDGE;
 
     private LinearLayout rootView;
     private LinearLayout cardView;
-    private TextView titleView, subView, devView, warnView, logTitleView;
+    private LinearLayout optionsCard;
+    private TextView titleView, subView, devView, kernelView, warnView, logTitleView;
     private boolean binderAlive;
+    private boolean shizukuPerm;
+    private boolean shizukuNonShell;
+    private boolean installingMgr;
     private boolean lastNight;
     private boolean lastWide;
+    private boolean lastCentered;
 
     private TextView tvShizuku;
     private TextView tvChain;
@@ -76,6 +84,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private TextView exportView;
     private TextView diagView;
     private String payloadPath;
+    private TextView koTitleView;
     private TextView koView;
     private TextView koPickView;
     private TextView clearKoView;
@@ -106,10 +115,20 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private AssetStore assets;
     private int o1ShadowUid;
     private boolean wacomChain;
-    private TextView wacomModeView;
+    private LinearLayout o1ModeRow;
+    private View o1ModeDivider;
+    private TextView o1ModeTitleView;
     private TextView o1ModeView;
+    private TextView o1ModeBadgeView;
+    private LinearLayout wacomRow;
+    private View wacomDivider;
+    private TextView wacomTitleView;
+    private TextView wacomModeView;
+    private Switch wacomSwitch;
     private O1LkmValidator o1KoCheck;
     private boolean firmwareLog = true;
+    private final ArrayList<View> dividers = new ArrayList<>();
+    private final ArrayList<TextView> chipViews = new ArrayList<>();
 
     static final String EXPECT_FP =
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
@@ -134,6 +153,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         INSTANCE = new WeakReference<>(this);
         coordinator = PayloadCoordinator.init(this);
         status = coordinator.status();
+        logFilter = coordinator.logFilter();
         payloadPath = getApplicationInfo().nativeLibraryDir + "/libo3p.so";
         applyPalette();
         lastNight = isNight();
@@ -151,27 +171,27 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             if (!assets.has(AssetStore.SHADOW_KO)) {
                 o1Shadow = false;
                 if (firstStart) {
-                    append("O1 shadow build：垫片资产缺失，已回退 O1 skip-KSU 模式");
+                    append("组件缺失：O1 影子垫片缺失，已回退 O1 skip-KSU 模式");
                 }
             } else {
                 o1Shadow = true;
                 if (firstStart) {
-                    append("O1 shadow build（垫片资产就绪）");
+                    append("组件就绪：O1 影子垫片");
                 }
             }
         }
         if (!assets.has(AssetStore.COMPANION_KO)) {
             if (firstStart) {
-                append("status companion：资产缺失，SELinux status 隐藏不可用");
+                append("组件缺失：伴生隐藏模块（o3selhide），SELinux 状态伪装不可用");
             }
         } else {
             if (firstStart) {
-                append("status companion（资产就绪）");
+                append("组件就绪：伴生隐藏模块（o3selhide）");
             }
         }
         wacomChain = getSharedPreferences(PREFS, 0).getBoolean("wacom_chain", false);
         if (firstStart && assets.hasWacom()) {
-            append("wacom chain（实验性）: 资产就绪");
+            append("组件就绪：Wacom 实验链（o3w）");
         }
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
@@ -186,7 +206,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         Shizuku.addBinderReceivedListenerSticky(bindListener);
         Shizuku.addBinderDeadListener(bindListener);
         Shizuku.addRequestPermissionResultListener(permListener);
-        uiBinder(Shizuku.pingBinder());
+        if (!Shizuku.pingBinder()) {
+            uiBinder(false);
+        }
         if (!preserveRunStatus) {
             String cachedParam = getSharedPreferences(PREFS, 0)
                     .getString("companion_actual_" + readBootId(), "");
@@ -276,20 +298,33 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     private void applyPalette() {
         if (isNight()) {
-            /* liquid-oxygen (LOX) palette: deep navy surfaces, ice-blue accents */
+            /* liquid-oxygen (LOX) palette: deep navy surfaces, ice-blue accents, emerald status OK */
             BG = 0xFF060B12; CARD = 0xFF0C1620; CARD_EDGE = 0xFF1C3040;
-            TEXT = 0xFFE8F6FF; MUTED = 0xFF8FB0C4; DEV = 0xFF6E93A8;
+            TEXT = 0xFFE8F6FF; MUTED = 0xFF8FB0C4; DEV = 0xFF7B9EB3;
             ACCENT = 0xFF3DB8FF; WARN = 0xFFFFC857;
             LOG = 0xFFC2E2F2; LOG_BG = 0xFF08121B; LOG_EDGE = 0xFF18303F;
-            BTN_TEXT = 0xFF02131D; OK = 0xFF7BE0FF; BAD = 0xFFFF7A8E;
+            BTN_TEXT = 0xFF03141E; OK = 0xFF34D399; BAD = 0xFFFF7A8E;
+            DIVIDER = 0xFF162836; CHIP_BG = 0xFF112230; CHIP_EDGE = 0xFF213C50;
+            WARN_BG = 0xFF1F1A0D; WARN_EDGE = 0xFF5A4315;
+            BAD_BG = 0xFF231116; BAD_EDGE = 0xFF5E2430;
         } else {
             /* liquid-oxygen (LOX) palette, light variant */
             BG = 0xFFF2FAFF; CARD = 0xFFFFFFFF; CARD_EDGE = 0xFFD3E7F4;
             TEXT = 0xFF0A1B26; MUTED = 0xFF47616F; DEV = 0xFF54707F;
             ACCENT = 0xFF0B7FC4; WARN = 0xFFB45309;
             LOG = 0xFF22394A; LOG_BG = 0xFFF6FBFE; LOG_EDGE = 0xFFD3E7F4;
-            BTN_TEXT = 0xFFFFFFFF; OK = 0xFF0C86A8; BAD = 0xFFC0392B;
+            BTN_TEXT = 0xFFFFFFFF; OK = 0xFF0F8A5F; BAD = 0xFFC0392B;
+            DIVIDER = 0xFFE5F1F8; CHIP_BG = 0xFFECF6FC; CHIP_EDGE = 0xFFC4E0F2;
+            WARN_BG = 0xFFFFF8EB; WARN_EDGE = 0xFFF3D19E;
+            BAD_BG = 0xFFFFF1F0; BAD_EDGE = 0xFFF5B7B1;
         }
+    }
+
+    private AlertDialog.Builder dialogBuilder() {
+        int theme = isNight()
+                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+        return new AlertDialog.Builder(this, theme);
     }
 
     private void applyWindowTheme() {
@@ -307,45 +342,56 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         rootView.setBackgroundColor(BG);
         cardView.setBackground(roundStroked(CARD, 14, CARD_EDGE));
+        if (optionsCard != null) {
+            optionsCard.setBackground(roundStroked(CARD, 14, CARD_EDGE));
+        }
         titleView.setTextColor(TEXT);
-        subView.setTextColor(MUTED);
+        subView.setTextColor(ACCENT);
+        subView.setBackground(roundStroked(CHIP_BG, 10, CHIP_EDGE));
         devView.setTextColor(DEV);
-        logTitleView.setTextColor(MUTED);
+        if (kernelView != null) {
+            kernelView.setTextColor(MUTED);
+        }
+        logTitleView.setTextColor(TEXT);
         logScroll.setBackground(roundStroked(LOG_BG, 12, LOG_EDGE));
         logView.setTextColor(LOG);
         if (supView != null) {
-            supView.setTextColor(MUTED);
+            supView.setTextColor(ACCENT);
         }
         for (TextView ml : mutedLabels) {
             ml.setTextColor(MUTED);
         }
+        for (View dv : dividers) {
+            dv.setBackgroundColor(DIVIDER);
+        }
+        for (TextView chip : chipViews) {
+            chip.setBackground(roundStroked(CHIP_BG, 8, CHIP_EDGE));
+            chip.setTextColor(ACCENT);
+        }
+        if (koTitleView != null) {
+            koTitleView.setTextColor(TEXT);
+        }
+        if (o1ModeTitleView != null) {
+            o1ModeTitleView.setTextColor(TEXT);
+        }
+        if (wacomTitleView != null) {
+            wacomTitleView.setTextColor(TEXT);
+        }
         if (logView != null && !coordinator.logs().isEmpty()) {
             rebuildLogView();
         }
-        btn.setBackground(round(ACCENT, 14));
-        btn.setTextColor(BTN_TEXT);
         if (koView != null) {
             updateKoView();
         }
         updateKoPickView();
         if (clearKoView != null) {
+            clearKoView.setBackground(roundStroked(WARN_BG, 8, WARN_EDGE));
             clearKoView.setTextColor(WARN);
         }
         updateO1ModeView();
         updateWacomModeView();
-        if (logFilterView != null) {
-            logFilterView.setTextColor(ACCENT);
-        }
-        if (copyView != null) {
-            copyView.setTextColor(ACCENT);
-        }
-        if (exportView != null) {
-            exportView.setTextColor(ACCENT);
-        }
-        if (diagView != null) {
-            diagView.setTextColor(ACCENT);
-        }
         renderStatus();
+        applyButton();
         applyWindowTheme();
         if (binderAlive && !running) {
             probeState();
@@ -354,7 +400,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     public void onConfigurationChanged(Configuration cfg) {
         super.onConfigurationChanged(cfg);
-        if (isWideLayout() != lastWide) {
+        if (isWideLayout() != lastWide || isCenteredPortrait() != lastCentered) {
             recreate();
             return;
         }
@@ -397,11 +443,29 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         return t;
     }
 
+    private View divider() {
+        View v = new View(this);
+        v.setBackgroundColor(DIVIDER);
+        dividers.add(v);
+        return v;
+    }
+
+    private TextView chip(String label, View.OnClickListener click) {
+        TextView t = text(label, 11, ACCENT, false);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(36));
+        t.setPadding(dp(10), 0, dp(10), 0);
+        t.setBackground(roundStroked(CHIP_BG, 8, CHIP_EDGE));
+        t.setOnClickListener(click);
+        chipViews.add(t);
+        return t;
+    }
+
     private LinearLayout statusRow(String label, TextView value) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(6), 0, dp(6));
+        row.setPadding(0, dp(8), 0, dp(8));
         TextView l = text(label, 13, MUTED, false);
         mutedLabels.add(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -417,48 +481,22 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     private int toneColor(int tone) {
-        switch (tone) {
-            case RunStatus.OK:
-                return OK;
-            case RunStatus.WARN:
-                return WARN;
-            case RunStatus.BAD:
-                return BAD;
-            case RunStatus.ACCENT:
-                return ACCENT;
-            case RunStatus.NORMAL:
-                return TEXT;
-            default:
-                return MUTED;
-        }
+        return toneColorFor(tone);
     }
 
-    private static int toneRank(int tone) {
-        switch (tone) {
-            case RunStatus.BAD:
-                return 5;
-            case RunStatus.WARN:
-                return 4;
-            case RunStatus.ACCENT:
-                return 3;
-            case RunStatus.OK:
-                return 2;
-            case RunStatus.MUTED:
-                return 1;
-            default:
-                return 0;
-        }
-    }
-
-    private static int worse(int a, int b) {
-        return toneRank(a) >= toneRank(b) ? a : b;
+    private int toneColorFor(int tone) {
+        return tone == RunStatus.NORMAL ? TEXT
+                : (tone == RunStatus.OK ? OK
+                : (tone == RunStatus.WARN ? WARN
+                : (tone == RunStatus.BAD ? BAD
+                : (tone == RunStatus.ACCENT ? ACCENT : MUTED))));
     }
 
     /** Chain row is configuration, not a probe result. */
     private void updateChainStatus() {
         if (o1ShadowActive) {
-            String mode = o1Adaptive ? "自适应" : "tiann";
-            status.setChain("O1 影子表 + 内置 KSU（" + mode + "）",
+            String mode = o1Adaptive ? "自适应" : "传统 tiann";
+            status.setChain("O1 影子表 · " + mode,
                     o1Adaptive ? RunStatus.WARN : RunStatus.ACCENT);
         } else if (o1Profile) {
             status.setChain("O1 rootd（不加载 LKM）", RunStatus.ACCENT);
@@ -472,35 +510,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private void updateCompanionGate() {
         boolean on = CompanionPolicy.isVerifiedProfile(
                 Build.FINGERPRINT, System.getProperty("os.version", ""));
-        status.setCompanion(on ? "伴生 gate ON" : "伴生 gate OFF",
-                on ? RunStatus.OK : RunStatus.MUTED);
+        status.setCompanion(on ? "伴生门控开" : "伴生门控关", RunStatus.MUTED);
     }
 
-    private String configSummary() {
-        boolean on = CompanionPolicy.isVerifiedProfile(
-                Build.FINGERPRINT, System.getProperty("os.version", ""));
-        String chain;
-        if (o1ShadowActive) {
-            chain = wacomChain ? "O1影子(忽略Wacom)" : "O1影子";
-        } else if (o1Profile) {
-            chain = "O1 rootd";
-        } else {
-            chain = wacomChain ? "Wacom" : "默认链";
-        }
-        String ko;
-        if (customKoBytes == null) {
-            ko = "内置KO";
-        } else if (wacomChain && !o1Profile) {
-            ko = "自定义KO(保留)";
-        } else {
-            ko = "自定义KO";
-        }
-        String mgr = mgrOk && mgrFork != null ? mgrFork : "未装";
-        return "配置: " + chain + " · " + ko + " · 管理器 " + mgr
-                + " · 伴生 " + (on ? "ON" : "OFF");
-    }
-
-    /** Keep the subtitle honest about which chain is active. */
+    /** Keep the subtitle pill concise and honest about the active chain. */
     private void updateSubtitle() {
         if (subView == null) {
             return;
@@ -513,9 +526,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         } else if (wacomChain) {
             chain = "Wacom 实验链";
         } else {
-            chain = "CVE-2026-98260";
+            chain = "默认链";
         }
-        subView.setText("v" + BuildInfo.VERSION + " · " + chain + " · OS4");
+        subView.setText("v" + BuildInfo.VERSION + " · " + chain);
     }
 
     /** The only method allowed to write the status card and warning banner. */
@@ -526,188 +539,336 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         updateChainStatus();
         updateSubtitle();
-        tvShizuku.setText(status.shizuku);
-        tvShizuku.setTextColor(toneColor(status.shizukuTone));
-        tvChain.setText(status.chain);
-        tvChain.setTextColor(toneColor(status.chainTone));
-        String companion = status.companion;
-        if (status.companionLoad != null && status.companionLoad.length() > 0) {
-            companion = companion + " · " + status.companionLoad;
+        String shizukuText;
+        int shizukuTone;
+        String chainText;
+        int chainTone;
+        String selinuxText;
+        int selinuxTone;
+        String companionText;
+        String companionLoadText;
+        int companionLoadTone;
+        String companionParamText;
+        String ksuText;
+        int ksuTone;
+        String phaseText;
+        int phaseTone;
+        String warningText;
+        int warningTone;
+        synchronized (status) {
+            shizukuText = status.shizuku;
+            shizukuTone = status.shizukuTone;
+            chainText = status.chain;
+            chainTone = status.chainTone;
+            selinuxText = status.selinux;
+            selinuxTone = status.selinuxTone;
+            companionText = status.companion;
+            companionLoadText = status.companionLoad;
+            companionLoadTone = status.companionLoadTone;
+            companionParamText = status.companionParam;
+            ksuText = status.ksu;
+            ksuTone = status.ksuTone;
+            boolean hasGate = status.gate != null && status.gate.length() > 0;
+            phaseText = hasGate ? status.gate : status.phase;
+            phaseTone = hasGate ? status.gateTone : status.phaseTone;
+            warningText = status.warning;
+            warningTone = status.warningTone;
         }
-        if (status.companionParam != null && status.companionParam.length() > 0) {
-            companion = companion + " · 实际参数 " + status.companionParam;
+
+        tvShizuku.setText(shizukuText);
+        tvShizuku.setTextColor(toneColor(shizukuTone));
+        tvChain.setText(chainText);
+        tvChain.setTextColor(toneColor(chainTone));
+
+        SpannableStringBuilder sel = new SpannableStringBuilder();
+        int start = sel.length();
+        sel.append(selinuxText);
+        sel.setSpan(new ForegroundColorSpan(toneColor(selinuxTone)),
+                start, sel.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        start = sel.length();
+        sel.append(" · ");
+        sel.setSpan(new ForegroundColorSpan(MUTED),
+                start, sel.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (companionLoadText != null && companionLoadText.length() > 0) {
+            start = sel.length();
+            sel.append("伴生").append(companionLoadText);
+            sel.setSpan(new ForegroundColorSpan(toneColor(companionLoadTone)),
+                    start, sel.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        } else {
+            start = sel.length();
+            sel.append(companionText);
+            sel.setSpan(new ForegroundColorSpan(MUTED),
+                    start, sel.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        tvSelinux.setText(status.selinux + " · " + companion);
-        tvSelinux.setTextColor(toneColor(worse(worse(status.selinuxTone, status.companionTone),
-                worse(status.companionLoadTone, status.companionParamTone))));
-        tvKsu.setText(o1Profile && rootdAlive ? status.ksu + " · rootd 运行中" : status.ksu);
-        tvKsu.setTextColor(toneColor(status.ksuTone));
-        boolean hasGate = status.gate != null && status.gate.length() > 0;
-        tvPhase.setText((hasGate ? status.gate : status.phase) + "\n" + configSummary());
-        tvPhase.setTextColor(toneColor(hasGate ? status.gateTone : status.phaseTone));
-        boolean hasWarning = status.warning != null && status.warning.length() > 0;
+        if (companionParamText != null && companionParamText.length() > 0) {
+            start = sel.length();
+            sel.append("\n参数：").append(companionParamText);
+            sel.setSpan(new ForegroundColorSpan(MUTED),
+                    start, sel.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sel.setSpan(new RelativeSizeSpan(0.86f),
+                    start, sel.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        tvSelinux.setText(sel);
+
+        String ksuDisplay = ksuText;
+        if (o1Profile && !o1ShadowActive) {
+            if (rootdAlive) {
+                ksuDisplay = ksuText + " · rootd 运行中";
+            }
+        } else if (mgrOk && mgrFork != null) {
+            ksuDisplay = ksuText + "（" + DeviceNames.friendlyFork(mgrFork) + "）";
+        } else if (fwOk) {
+            ksuDisplay = ksuText + "（未装管理器）";
+        }
+        tvKsu.setText(ksuDisplay);
+        tvKsu.setTextColor(toneColor(ksuTone));
+
+        tvPhase.setText(phaseText);
+        tvPhase.setTextColor(toneColor(phaseTone));
+
+        boolean hasWarning = warningText != null && warningText.length() > 0;
         warnView.setVisibility(hasWarning ? View.VISIBLE : View.GONE);
-        warnView.setText(hasWarning ? status.warning : WARN_DEFAULT);
-        warnView.setTextColor(toneColor(status.warningTone));
+        if (hasWarning) {
+            warnView.setText(warningText);
+            warnView.setTextColor(toneColor(warningTone));
+            int bg = warningTone == RunStatus.BAD ? BAD_BG
+                    : (warningTone == RunStatus.WARN ? WARN_BG : CHIP_BG);
+            int edge = warningTone == RunStatus.BAD ? BAD_EDGE
+                    : (warningTone == RunStatus.WARN ? WARN_EDGE : CHIP_EDGE);
+            warnView.setBackground(roundStroked(bg, 10, edge));
+        }
     }
 
     private LinearLayout buildUi() {
         boolean wide = isWideLayout();
+        boolean centered = isCenteredPortrait();
         lastWide = wide;
+        lastCentered = centered;
+        dividers.clear();
+        chipViews.clear();
+        mutedLabels.clear();
+
         LinearLayout root = new LinearLayout(this);
         rootView = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
         applyRootInsets(root);
 
+        /* Full-width compact header so left & right columns share a clean top baseline. */
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = text("Oxygen Root", 26, TEXT, true);
+        titleView = title;
+        titleRow.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView sub = text("v" + BuildInfo.VERSION + " · 默认链", 11, ACCENT, false);
+        subView = sub;
+        sub.setPadding(dp(10), dp(4), dp(10), dp(4));
+        sub.setBackground(roundStroked(CHIP_BG, 10, CHIP_EDGE));
+        if (BuildInfo.CONSOLE) {
+            sub.setOnLongClickListener(new ConsoleEntry(this));
+        }
+        titleRow.addView(sub);
+        header.addView(titleRow);
+
+        String dev = DeviceNames.line();
+        TextView devv = text(dev, 11, DEV, false);
+        devView = devv;
+        devv.setPadding(0, dp(4), 0, 0);
+        header.addView(devv);
+
+        String kernelTxt = "内核：" + System.getProperty("os.version", "?");
+        TextView kv = text(kernelTxt, 11, MUTED, false);
+        kernelView = kv;
+        kv.setPadding(0, dp(2), 0, 0);
+        header.addView(kv);
+
+        TextView sup = text(DeviceNames.supportedShort() + "  查看详情 ›", 11, ACCENT, false);
+        supView = sup;
+        sup.setGravity(Gravity.CENTER_VERTICAL);
+        sup.setMinHeight(dp(28));
+        sup.setPadding(0, dp(2), 0, dp(2));
+        sup.setOnClickListener(new ClickSupportedDevices(this));
+        header.addView(sup);
+
+        root.addView(header);
+
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams contentLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        contentLp.topMargin = dp(10);
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
 
-        TextView title = text("Oxygen Root", 30, TEXT, true);
-        titleView = title;
-        left.addView(title);
-
-        TextView sub = text("v" + BuildInfo.VERSION + " · CVE-2026-98260 · OS4", 12, MUTED, false);
-        subView = sub;
-        sub.setPadding(0, dp(4), 0, 0);
-        if (BuildInfo.CONSOLE) {
-            sub.setOnLongClickListener(new ConsoleEntry(this));
-        }
-        left.addView(sub);
-
-        String dev = DeviceNames.line();
-        TextView devv = text(dev, 11, DEV, false);
-        devView = devv;
-        devv.setPadding(0, dp(10), 0, 0);
-        left.addView(devv);
-
-        String supTxt = DeviceNames.supported()
-                + "\n内核：" + System.getProperty("os.version");
-        TextView sup = text(supTxt, 11, MUTED, false);
-        supView = sup;
-        sup.setPadding(0, dp(3), 0, 0);
-        left.addView(sup);
-
         LinearLayout card = new LinearLayout(this);
         cardView = card;
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(roundStroked(CARD, 14, CARD_EDGE));
-        card.setPadding(dp(14), dp(10), dp(14), dp(10));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = dp(16);
-        left.addView(card, clp);
+        card.setPadding(dp(14), dp(6), dp(14), dp(6));
+        left.addView(card, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         tvShizuku = text("未连接", 13, BAD, false);
-        tvShizuku.setOnClickListener(new ClickShizuku(this));
         tvChain = text("检测中…", 13, MUTED, false);
         tvSelinux = text("未知", 13, MUTED, false);
         tvKsu = text("检测中…", 13, MUTED, false);
-        tvPhase = text("就绪", 13, MUTED, false);
-        card.addView(statusRow("Shizuku", tvShizuku));
+        tvPhase = text("初始化中…", 13, MUTED, false);
+        LinearLayout shizukuRow = statusRow("Shizuku", tvShizuku);
+        shizukuRow.setOnClickListener(new ClickShizuku(this));
+        card.addView(shizukuRow);
+        card.addView(divider(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
         card.addView(statusRow("内核链", tvChain));
+        card.addView(divider(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
         card.addView(statusRow("SELinux / 伴生", tvSelinux));
+        card.addView(divider(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
         card.addView(statusRow("KernelSU", tvKsu));
-        card.addView(statusRow("阶段 / 门禁", tvPhase));
+        card.addView(divider(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        card.addView(statusRow("当前状态", tvPhase));
 
-        TextView warn = text(WARN_DEFAULT, 11, WARN, false);
+        TextView warn = text(WARN_DEFAULT, 12, WARN, false);
         warnView = warn;
-        warn.setPadding(0, dp(14), 0, 0);
-        left.addView(warn);
+        warn.setPadding(dp(12), dp(9), dp(12), dp(9));
+        warn.setBackground(roundStroked(WARN_BG, 10, WARN_EDGE));
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wlp.topMargin = dp(10);
+        left.addView(warn, wlp);
 
         btn = new Button(this);
-        btn.setText("Continue to UID 0");
-        btn.setTextSize(16);
+        btn.setText("开始提权（UID 0）");
+        btn.setTextSize(15);
         btn.setTextColor(BTN_TEXT);
+        btn.setAllCaps(false);
         btn.setTypeface(Typeface.DEFAULT_BOLD);
-        btn.setBackground(round(ACCENT, 14));
+        btn.setBackground(round(ACCENT, 12));
         btn.setEnabled(false);
         btn.setOnClickListener(new ClickStart(this));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
-        blp.topMargin = dp(14);
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        blp.topMargin = dp(12);
         left.addView(btn, blp);
+
+        LinearLayout optCard = new LinearLayout(this);
+        optionsCard = optCard;
+        optCard.setOrientation(LinearLayout.VERTICAL);
+        optCard.setBackground(roundStroked(CARD, 14, CARD_EDGE));
+        optCard.setPadding(dp(14), dp(4), dp(14), dp(4));
+        LinearLayout.LayoutParams oclp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        oclp.topMargin = dp(12);
+        left.addView(optCard, oclp);
 
         LinearLayout koRow = new LinearLayout(this);
         koRow.setOrientation(LinearLayout.HORIZONTAL);
         koRow.setGravity(Gravity.CENTER_VERTICAL);
-        koRow.setPadding(0, dp(10), 0, 0);
-        koView = text("内核模块: 自适应（内置 KSU / Next / SukiSU（Ultra / Nova））", 11, MUTED, false);
-        koRow.addView(koView, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        koPickView = text("选择 .ko", 11, ACCENT, false);
-        koPickView.setGravity(Gravity.CENTER);
-        koPickView.setMinHeight(dp(48));
-        koPickView.setPadding(dp(6), 0, dp(6), 0);
-        koPickView.setOnClickListener(new ClickPickKo(this));
+        koRow.setPadding(0, dp(8), 0, dp(8));
+        koRow.setMinimumHeight(dp(48));
+        LinearLayout koTextCol = new LinearLayout(this);
+        koTextCol.setOrientation(LinearLayout.VERTICAL);
+        koTitleView = text("内核模块", 13, TEXT, false);
+        koView = text("自适应（KSU / Next / SukiSU Ultra·Nova）", 11, MUTED, false);
+        koView.setPadding(0, dp(2), dp(8), 0);
+        koTextCol.addView(koTitleView);
+        koTextCol.addView(koView);
+        koRow.addView(koTextCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        koPickView = chip("选择 .ko", new ClickPickKo(this));
+        koPickView.setMinHeight(dp(36));
         koRow.addView(koPickView);
         clearKoView = text("清除", 11, WARN, false);
         clearKoView.setGravity(Gravity.CENTER);
-        clearKoView.setMinHeight(dp(48));
-        clearKoView.setPadding(dp(12), 0, 0, 0);
+        clearKoView.setMinHeight(dp(36));
+        clearKoView.setPadding(dp(10), 0, dp(10), 0);
+        clearKoView.setBackground(roundStroked(WARN_BG, 8, WARN_EDGE));
         clearKoView.setVisibility(View.GONE);
         clearKoView.setOnClickListener(new ClickClearKo(this));
-        koRow.addView(clearKoView);
+        LinearLayout.LayoutParams cklp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cklp.leftMargin = dp(6);
+        koRow.addView(clearKoView, cklp);
         koRow.setOnLongClickListener(new LongClearKo(this));
-        left.addView(koRow);
+        optCard.addView(koRow);
 
-        o1ModeView = text("O1 内核模块模式: 传统（tiann + 影子表；点按切换）", 11, ACCENT, false);
-        o1ModeView.setPadding(0, dp(8), 0, 0);
-        o1ModeView.setGravity(Gravity.CENTER_VERTICAL);
-        o1ModeView.setMinHeight(dp(48));
-        o1ModeView.setVisibility(View.GONE);
-        o1ModeView.setOnClickListener(new ClickO1Mode(this));
-        left.addView(o1ModeView);
+        o1ModeDivider = divider();
+        o1ModeDivider.setVisibility(View.GONE);
+        optCard.addView(o1ModeDivider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
 
-        wacomModeView = text("实验性 Wacom 内核链: 关闭（点按切换；未真机验证）", 11, MUTED, false);
-        wacomModeView.setPadding(0, dp(8), 0, 0);
-        wacomModeView.setGravity(Gravity.CENTER_VERTICAL);
-        wacomModeView.setMinHeight(dp(48));
-        wacomModeView.setOnClickListener(new ClickWacomMode(this));
-        left.addView(wacomModeView);
+        o1ModeRow = new LinearLayout(this);
+        o1ModeRow.setOrientation(LinearLayout.HORIZONTAL);
+        o1ModeRow.setGravity(Gravity.CENTER_VERTICAL);
+        o1ModeRow.setPadding(0, dp(8), 0, dp(8));
+        o1ModeRow.setMinimumHeight(dp(48));
+        o1ModeRow.setVisibility(View.GONE);
+        o1ModeRow.setOnClickListener(new ClickO1Mode(this));
+        LinearLayout o1TextCol = new LinearLayout(this);
+        o1TextCol.setOrientation(LinearLayout.VERTICAL);
+        o1ModeTitleView = text("O1 模块模式", 13, TEXT, false);
+        o1ModeView = text("传统（tiann + 影子表）", 11, MUTED, false);
+        o1ModeView.setPadding(0, dp(2), dp(8), 0);
+        o1TextCol.addView(o1ModeTitleView);
+        o1TextCol.addView(o1ModeView);
+        o1ModeRow.addView(o1TextCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        o1ModeBadgeView = chip("切换", new ClickO1Mode(this));
+        o1ModeRow.addView(o1ModeBadgeView);
+        optCard.addView(o1ModeRow);
 
-        TextView lt = text("LogBox", 11, MUTED, false);
+        wacomDivider = divider();
+        optCard.addView(wacomDivider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        wacomRow = new LinearLayout(this);
+        wacomRow.setOrientation(LinearLayout.HORIZONTAL);
+        wacomRow.setGravity(Gravity.CENTER_VERTICAL);
+        wacomRow.setPadding(0, dp(8), 0, dp(8));
+        wacomRow.setMinimumHeight(dp(48));
+        wacomRow.setOnClickListener(new ClickWacomMode(this));
+        LinearLayout wacomTextCol = new LinearLayout(this);
+        wacomTextCol.setOrientation(LinearLayout.VERTICAL);
+        wacomTitleView = text("实验性 Wacom 内核链", 13, TEXT, false);
+        wacomModeView = text("已关闭（默认走 CVE-2026-98260 链）", 11, MUTED, false);
+        wacomModeView.setPadding(0, dp(2), dp(8), 0);
+        wacomTextCol.addView(wacomTitleView);
+        wacomTextCol.addView(wacomModeView);
+        wacomRow.addView(wacomTextCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        wacomSwitch = new Switch(this);
+        wacomSwitch.setClickable(false);
+        wacomSwitch.setFocusable(false);
+        wacomRow.addView(wacomSwitch);
+        optCard.addView(wacomRow);
+
+        TextView lt = text("运行日志", 13, TEXT, true);
         logTitleView = lt;
         LinearLayout lh = new LinearLayout(this);
         lh.setOrientation(LinearLayout.HORIZONTAL);
         lh.setGravity(Gravity.CENTER_VERTICAL);
-        lh.setPadding(0, dp(16), 0, dp(6));
-        lh.setMinimumHeight(dp(48));
+        lh.setPadding(0, 0, 0, dp(6));
+        lh.setMinimumHeight(dp(40));
         lh.addView(lt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        logFilterView = text("日志: 全部", 11, ACCENT, false);
-        logFilterView.setGravity(Gravity.CENTER);
-        logFilterView.setMinHeight(dp(48));
-        logFilterView.setMinWidth(dp(64));
-        logFilterView.setPadding(dp(6), 0, dp(6), 0);
-        logFilterView.setOnClickListener(new ClickLogFilter(this));
+
+        logFilterView = chip(filterName(logFilter) + " ▾", new ClickLogFilter(this));
         lh.addView(logFilterView);
-        TextView cp = text("复制", 11, ACCENT, false);
-        copyView = cp;
-        cp.setGravity(Gravity.CENTER);
-        cp.setMinHeight(dp(48));
-        cp.setMinWidth(dp(48));
-        cp.setOnClickListener(new ClickCopyLog(this));
-        lh.addView(cp);
-        TextView ex = text("导出缓存", 11, ACCENT, false);
-        exportView = ex;
-        ex.setGravity(Gravity.CENTER);
-        ex.setMinHeight(dp(48));
-        ex.setMinWidth(dp(48));
-        ex.setPadding(dp(6), 0, dp(6), 0);
-        ex.setOnClickListener(new ClickExport(this));
-        lh.addView(ex);
-        TextView dg = text("诊断包", 11, ACCENT, false);
-        diagView = dg;
-        dg.setGravity(Gravity.CENTER);
-        dg.setMinHeight(dp(48));
-        dg.setMinWidth(dp(48));
-        dg.setPadding(dp(6), 0, dp(6), 0);
-        dg.setOnClickListener(new ClickDiagnostics(this));
-        lh.addView(dg);
+
+        copyView = chip("复制", new ClickCopyLog(this));
+        lh.addView(copyView, marginStart(6));
+        exportView = chip("导出日志", new ClickExport(this));
+        lh.addView(exportView, marginStart(6));
+        diagView = chip("诊断包", new ClickDiagnostics(this));
+        lh.addView(diagView, marginStart(6));
         right.addView(lh);
 
         logScroll = new ScrollView(this);
@@ -717,10 +878,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         right.addView(logScroll, slp);
 
         logView = new TextView(this);
-        logView.setTextSize(9);
+        logView.setTextSize(10.5f);
+        logView.setLineSpacing(dp(2), 1.0f);
         logView.setTextColor(LOG);
         logView.setTypeface(Typeface.MONOSPACE);
-        logView.setPadding(dp(10), dp(10), dp(10), dp(10));
+        logView.setPadding(dp(12), dp(10), dp(12), dp(10));
         logView.setTextIsSelectable(true);
         logView.setText("", TextView.BufferType.EDITABLE);
         logScroll.addView(logView);
@@ -734,20 +896,28 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             leftScroll.addView(left, new android.widget.FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             content.addView(leftScroll, new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0.40f));
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0.42f));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0.60f);
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0.58f);
             rlp.leftMargin = dp(16);
             content.addView(right, rlp);
         } else {
             content.addView(left, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            content.addView(right, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            rlp.topMargin = dp(12);
+            content.addView(right, rlp);
         }
-        root.addView(content, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(content, contentLp);
         return root;
+    }
+
+    private LinearLayout.LayoutParams marginStart(int dpLeft) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(dpLeft);
+        return lp;
     }
 
     /** Landscape tablets get a side-by-side log; portrait tablets keep the long single column. */
@@ -756,15 +926,31 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         return cfg.screenWidthDp >= 720 && cfg.screenWidthDp > cfg.screenHeightDp;
     }
 
+    private boolean isCenteredPortrait() {
+        Configuration cfg = getResources().getConfiguration();
+        return !isWideLayout() && cfg.screenWidthDp >= 600;
+    }
+
     /** Edge-to-edge root padding: content safe from status/navigation bars and cutouts. */
     private void applyRootInsets(final LinearLayout root) {
-        final int left = dp(18);
-        final int top = dp(18);
-        final int right = dp(18);
-        final int bottom = dp(16);
-        root.setPadding(left, top, right, bottom);
+        Configuration cfg = getResources().getConfiguration();
+        int side = dp(18);
+        if (isCenteredPortrait()) {
+            side = Math.max(side, dp((cfg.screenWidthDp - 640) / 2));
+        }
+        final int top = dp(14);
+        final int bottom = dp(14);
+        root.setPadding(side, top, side, bottom);
         getWindow().setDecorFitsSystemWindows(false);
-        root.setOnApplyWindowInsetsListener(new RootInsetsListener(left, top, right, bottom));
+        root.setOnApplyWindowInsetsListener(new RootInsetsListener(side, top, side, bottom));
+    }
+
+    void showSupportedDevicesDialog() {
+        dialogBuilder()
+                .setTitle("机型与内核适配范围")
+                .setMessage(DeviceNames.supportedDetail())
+                .setPositiveButton("知道了", null)
+                .show();
     }
 
     public void append(final String line) {
@@ -807,10 +993,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (line.startsWith("\u2714") || line.startsWith("\u2718")
                 || line.startsWith("UIDNOW uid=0") || line.startsWith("KSU_MODULE LIVE")
+                || line.startsWith("SAFE_ABORT reason=")
+                || line.startsWith("WACOM_CHAIN rc=") || line.startsWith("WACOM_KSU_LIVE=")
+                || line.startsWith("O3SHADOW_LOAD rc=") || line.startsWith("O3SHADOW_ROLLBACK")
+                || line.startsWith("COMPANION_MODULE_LIVE=") || line.startsWith("COMPANION load rc=")
                 || line.startsWith("\u5168\u90e8\u5b8c\u6210")
                 || line.startsWith("\u56fa\u4ef6\u95e8\u7981\u901a\u8fc7")
                 || line.startsWith("\u56fa\u4ef6\u95e8\u7981\u672a\u901a\u8fc7")
                 || line.startsWith("\u56fa\u4ef6\u4e0d\u53d7\u652f\u6301")
+                || line.startsWith("\u7ec4\u4ef6\u7f3a\u5931\uff1a")
                 || line.startsWith("\u672a\u83b7\u5f97 UID 0")
                 || line.startsWith("\u8bca\u65ad:")
                 || line.startsWith("payload exit=") || line.startsWith("Kernel panic")) {
@@ -818,6 +1009,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (line.startsWith("\u2605") || line.startsWith("\u26a0")
                 || line.startsWith("\u56fa\u4ef6\u95e8\u7981")
+                || line.startsWith("\u72b6\u6001\u63a2\u6d4b\uff1a")
+                || line.startsWith("\u7ba1\u7406\u5668\u5df2\u8bc6\u522b\uff1a")
+                || line.startsWith("Shizuku ")
+                || line.startsWith("\u7ec4\u4ef6\u5c31\u7eea\uff1a")
+                || line.startsWith("Wacom \u94fe") || line.startsWith("wacom chain")
+                || line.startsWith("COMPANION_PARAM=") || line.startsWith("companion params:")
                 || line.startsWith("=== running payload")
                 || line.startsWith("binder ") || line.startsWith("KSU_")
                 || line.startsWith("O3SHADOW_") || line.startsWith("CUSTOM_KO")
@@ -842,9 +1039,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     void cycleLogFilter() {
         logFilter = (logFilter + 1) % 3;
-        logFilterView.setText("\u65e5\u5fd7: " + filterName(logFilter));
+        coordinator.setLogFilter(logFilter);
+        logFilterView.setText(filterName(logFilter) + " \u25be");
         rebuildLogView();
-        Toast.makeText(this, "\u65e5\u5fd7\u663e\u793a: " + filterName(logFilter),
+        Toast.makeText(this, "\u65e5\u5fd7\u7b5b\u9009\uff1a" + filterName(logFilter),
                 Toast.LENGTH_SHORT).show();
     }
 
@@ -890,19 +1088,25 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         int color = LOG;
         boolean bold = false;
         String pre = "";
-        if (line.startsWith("固件门禁通过")) {
+        if (line.startsWith("固件门禁通过") || line.startsWith("组件就绪：")) {
             color = OK; bold = true; pre = "✔ ";
-        } else if (line.startsWith("固件门禁未通过") || line.startsWith("固件不受支持")) {
+        } else if (line.startsWith("固件门禁未通过") || line.startsWith("固件不受支持")
+                || line.startsWith("组件缺失：") || line.startsWith("SAFE_ABORT reason=")) {
             color = BAD; bold = true; pre = "✘ ";
-        } else if (line.startsWith("binder received") || line.startsWith("binder uid=")) {
+        } else if (line.startsWith("binder received") || line.startsWith("binder uid=")
+                || line.startsWith("Shizuku 在线") || line.startsWith("状态探测：")
+                || line.startsWith("管理器已识别：")) {
             color = ACCENT; pre = "● ";
         } else if (line.startsWith("=== running payload")) {
             color = ACCENT; bold = true; pre = "▶ ";
-        } else if (line.startsWith("UIDNOW uid=0")) {
+        } else if (line.startsWith("UIDNOW uid=0") || line.startsWith("WACOM_CHAIN rc=0")) {
             color = OK; bold = true; pre = "★ ";
-        } else if (line.startsWith("KSU_MODULE LIVE")) {
+        } else if (line.startsWith("KSU_MODULE LIVE") || line.startsWith("WACOM_KSU_LIVE=1")
+                || line.startsWith("O3SHADOW_LOAD rc=0")
+                || line.startsWith("COMPANION_MODULE_LIVE=1")
+                || line.startsWith("COMPANION load rc=0")) {
             color = OK; bold = true; pre = "★ ";
-        } else if (line.startsWith("KSU_MODULE ABSENT")) {
+        } else if (line.startsWith("KSU_MODULE ABSENT") || line.startsWith("O3SHADOW_ROLLBACK")) {
             color = WARN; pre = "⚠ ";
         } else if (line.startsWith("ROOTD sock ready") || line.startsWith("ROOTD fork")) {
             color = ACCENT; pre = "· ";
@@ -922,8 +1126,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 || line.startsWith("top ->") || line.startsWith("probe ->")
                 || line.startsWith("KSU_")) {
             color = MUTED;
-        } else if (line.startsWith("custom ko")) {
-            color = (line.indexOf("失败") >= 0 || line.indexOf("未通过") >= 0) ? WARN : ACCENT;
+        } else if (line.startsWith("custom ko") || line.startsWith("O1 自定义模块")) {
+            color = (line.indexOf("失败") >= 0 || line.indexOf("未通过") >= 0
+                    || line.indexOf("不通过") >= 0) ? WARN : ACCENT;
             pre = "· ";
         } else if (line.startsWith("CUSTOM_KO")) {
             color = (line.indexOf("reject") >= 0 || line.indexOf("fallback") >= 0) ? WARN : ACCENT;
@@ -931,7 +1136,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         } else if (line.startsWith("Oxygen Root v") || line.startsWith("O3 Root v")) {
             color = ACCENT; bold = true;
         } else if (line.startsWith("checkSelfPermission=") || line.startsWith("requesting permission")
-                || line.startsWith("permission result=") || line.startsWith("theme ->")) {
+                || line.startsWith("permission result=") || line.startsWith("theme ->")
+                || line.startsWith("Wacom 链") || line.startsWith("wacom chain")) {
             color = ACCENT;
         }
         CharSequence body = pre + line;
@@ -998,6 +1204,14 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
     }
 
+    private boolean checkShizukuPermSafe() {
+        try {
+            return Shizuku.checkSelfPermission() == 0;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     void binderNow(boolean alive) {
         binderAlive = alive;
         status.setShizukuConnected(alive);
@@ -1014,29 +1228,54 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             } catch (Throwable t) {
                 ctx = "?";
             }
-            status.setShizuku("已连接 uid=" + uid + " " + ctx, RunStatus.OK);
+            shizukuPerm = checkShizukuPermSafe();
+            shizukuNonShell = !"?".equals(uid)
+                    && (!"2000".equals(uid) || (ctx == null || ctx.indexOf("u:r:shell") < 0));
+            if (shizukuNonShell) {
+                status.setShizuku("非 shell 模式（uid=" + uid + "）", RunStatus.WARN);
+                status.setWarning("shizukuMode", 70,
+                        "Shizuku 当前未运行在 shell 模式（" + ctx + "），请在 Shizuku 中通过无线调试重启后再执行",
+                        RunStatus.WARN);
+            } else {
+                status.clearWarning("shizukuMode");
+                if (shizukuPerm) {
+                    status.setShizuku("已授权 · uid=" + uid + "（shell）", RunStatus.OK);
+                } else {
+                    status.setShizuku("在线 · 待授权（uid=" + uid + "）", RunStatus.WARN);
+                }
+            }
             if (!running && !safeAbort && !rootOk && !ksuOk
                     && (status.gate == null || status.gate.length() == 0)) {
-                status.setPhase("Shizuku 已连接，待启动", RunStatus.MUTED);
+                status.setPhase(shizukuPerm ? "环境就绪，待执行" : "等待 Shizuku 授权",
+                        shizukuPerm ? RunStatus.MUTED : RunStatus.WARN);
             }
             renderStatus();
             applyButton();
-            append("binder uid=" + uid + " ctx=" + ctx);
+            if (coordinator.acceptBinderSig(uid + "|" + ctx + "|" + shizukuPerm)) {
+                append("Shizuku 在线：uid=" + uid + " ctx=" + ctx
+                        + (shizukuPerm ? "（已授权）" : "（待授权）"));
+            }
             if (!running) {
                 adoptManager(detectManager());
                 probeState();
             }
         } else {
+            shizukuPerm = false;
+            shizukuNonShell = false;
+            status.clearWarning("shizukuMode");
             boolean installed = isPackageInstalled("moe.shizuku.privileged.api");
-            status.setShizuku(installed ? "未运行" : "未安装", RunStatus.BAD);
+            status.setShizuku(installed ? "未运行 ›" : "未安装 ›", RunStatus.BAD);
             if (!running) {
                 status.setKsu("未知", RunStatus.MUTED);
-                status.setPhase(installed ? "等待 Shizuku 连接" : "未安装 Shizuku",
+                status.setPhase(installed ? "等待 Shizuku 启动" : "未安装 Shizuku",
                         installed ? RunStatus.MUTED : RunStatus.BAD);
             }
             renderStatus();
             applyButton();
-            append("binder dead");
+            if (coordinator.acceptBinderSig("dead|" + installed)) {
+                append(installed ? "Shizuku 未运行：请先通过无线调试启动 Shizuku"
+                        : "Shizuku 未安装：点击状态行可前往安装");
+            }
         }
     }
 
@@ -1078,9 +1317,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 status.setPhase("就绪", RunStatus.MUTED);
             }
             renderStatus();
-            if (btn != null) {
-                btn.setEnabled(false);
-            }
+            applyButton();
             return;
         }
         if (o1Gate) {
@@ -1090,9 +1327,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             o1Exact = o1Kernel;
             o1ShadowActive = o1Shadow && o1Kernel;
             if (o1Shadow) {
-                flog("O1 影子模式 资产就绪；"
-                        + (o1ShadowActive ? "精确内核对齐，启用影子表模式"
-                                         : "当前为未分析内核构建，回退 skip-KSU 模式"));
+                flog("O1 影子垫片就绪："
+                        + (o1ShadowActive ? "精确内核匹配，启用影子表模式"
+                                         : "当前为未分析内核，回退 skip-KSU 模式"));
             }
             /* O1's sys_call_table lives in the EL2-protected "Kernel code"
                range, so the KernelSU LKM's text patch cannot land; its
@@ -1101,12 +1338,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                with O3P_NOKSU=1 and relies on @o3p_rootd only: no manager
                install, no custom .ko. */
             if (o1ShadowActive) {
-                if (o1ModeView != null) {
-                    o1ModeView.setVisibility(View.VISIBLE);
+                if (o1ModeDivider != null) {
+                    o1ModeDivider.setVisibility(View.VISIBLE);
+                }
+                if (o1ModeRow != null) {
+                    o1ModeRow.setVisibility(View.VISIBLE);
                 }
                 if (customKoBytes != null) {
                     o1KoCheck = O1LkmValidator.validate(customKoBytes, kv);
-                    flog("O1 自定义模块验证: "
+                    flog("O1 自定义模块验证："
                             + (o1KoCheck.level == CustomKo.FAIL ? "不通过"
                                : (o1KoCheck.level == CustomKo.WARN ? "警告" : "通过"))
                             + " — " + o1KoCheck.reason);
@@ -1118,11 +1358,17 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 updateO1ModeView();
                 updateKoView();
             } else {
+                if (o1ModeDivider != null) {
+                    o1ModeDivider.setVisibility(View.GONE);
+                }
+                if (o1ModeRow != null) {
+                    o1ModeRow.setVisibility(View.GONE);
+                }
                 if (customKoBytes != null) {
-                    clearCustomKo("O1 宽松模式不加载 LKM，自定义模块未启用");
+                    clearCustomKo("O1 宽松模式不加载 LKM，已取消自定义模块");
                 }
                 if (koView != null) {
-                    koView.setText("内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
+                    koView.setText("O1 宽松模式不加载 LKM（由 @o3p_rootd 提供 root）");
                     koView.setTextColor(MUTED);
                 }
                 if (koPickView != null) {
@@ -1180,13 +1426,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             flog("固件门禁通过（yingtian / OS4.0.16.0.XBMCNXM）");
         } else if (lh) {
             fwOk = true;
-            flog("固件门禁通过（lhasa；内核与 yingtian OS4.0.16 为同一 build，偏移/符号通用）");
+            flog("固件门禁通过（lhasa；内核与 yingtian 一致，允许执行）");
             if (!fp.contains("OS4.0.26.0.XPNCNXM")) {
-                flog("提示：lhasa build 串与已验证的 OS4.0.26.0.XPNCNXM 不同，但内核一致，继续执行");
+                flog("提示：lhasa 系统版本非 OS4.0.26.0.XPNCNXM，但内核一致，允许执行");
             }
         } else if (yt) {
             fwOk = true;
-            flog("固件门禁通过（yingtian；build 串非 4.0.16，但内核一致，继续执行）");
+            flog("固件门禁通过（yingtian；内核一致，允许执行）");
         } else {
             fwOk = false;
             flog("固件门禁未通过：未识别的设备（支持 yingtian / lhasa；O1 实验性：dijun / jinghu / violin）");
@@ -1198,9 +1444,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         RunStatus.BAD);
                 status.setPhase("就绪", RunStatus.MUTED);
             }
-            if (btn != null) {
-                btn.setEnabled(false);
-            }
+            applyButton();
             renderStatus();
             return;
         }
@@ -1232,6 +1476,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     void installResult(int status, String msg) {
+        installingMgr = false;
         append("installer status=" + status + " msg=" + msg);
         if (status == 0) {
             adoptManager(detectManager());
@@ -1241,12 +1486,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 mgrPkg = "me.weishu.kernelsu";
             }
             append("KernelSU 管理器安装完成");
-            applyButton();
         } else {
-            btn.setText("安装 KernelSU 管理器");
             append("管理器安装未完成：可重试，或用文件管理器手动安装 APK 内 assets/ksu-manager.apk");
         }
-        btn.setEnabled(true);
+        applyButton();
         probeState();
     }
 
@@ -1270,7 +1513,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     void probeNoPerm() {
-        append("probe: 需要 Shizuku 授权（点按钮可授权）");
+        shizukuPerm = false;
+        if (coordinator.acceptProbeSig("noperm")) {
+            append("状态探测：等待 Shizuku 授权（点击主按钮即可授权）");
+        }
         if (!mgrOk) {
             adoptManager(detectManager());
         }
@@ -1278,13 +1524,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (!o1ShadowActive) {
             status.setKsu("未知", RunStatus.MUTED);
         }
-        status.setPhase("等待 Shizuku 授权", RunStatus.MUTED);
+        if (!running && !safeAbort) {
+            status.setPhase("等待 Shizuku 授权", RunStatus.WARN);
+        }
         renderStatus();
         applyButton();
     }
 
     void probeFailed(String raw) {
-        append("probe -> " + raw);
+        append("状态探测失败：" + raw);
         adoptManager(detectManager());
         status.setSelinux("未知", RunStatus.MUTED);
         if (!o1ShadowActive) {
@@ -1293,7 +1541,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         status.setPhase("状态探测失败", RunStatus.WARN);
         renderStatus();
         applyButton();
-        append("probe 失败：若 Shizuku 权限未授予，点按钮授权；否则导出日志反馈");
+        append("探测失败：若未授予 Shizuku 权限请先授权，否则导出诊断包反馈");
     }
 
     private String detectManager() {
@@ -1330,31 +1578,47 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
     }
 
+    private void styleButton(String label, boolean enabled, int bgColor, int fgColor, float alpha) {
+        if (btn == null) {
+            return;
+        }
+        btn.setText(label);
+        btn.setEnabled(enabled);
+        btn.setBackground(round(bgColor, 12));
+        btn.setTextColor(fgColor);
+        btn.setAlpha(alpha);
+    }
+
     private void applyButton() {
+        if (btn == null) {
+            return;
+        }
         if (running) {
-            btn.setText("运行中…");
-            btn.setEnabled(false);
+            styleButton("正在执行…", false, ACCENT, BTN_TEXT, 0.65f);
             return;
         }
         if (safeAbort) {
-            btn.setText("重启设备后重试");
-            btn.setEnabled(false);
+            styleButton("重启设备后重试", false, BAD, BTN_TEXT, 0.55f);
+            return;
+        }
+        if (installingMgr) {
+            styleButton("正在安装管理器…", false, ACCENT, BTN_TEXT, 0.65f);
             return;
         }
         if (!fwOk) {
-            btn.setEnabled(false);
+            styleButton("固件不受支持", false, CHIP_BG, MUTED, 0.85f);
         } else if (!mgrOk && (!o1Profile || o1ShadowActive)) {
-            btn.setText("安装 KernelSU 管理器");
-            btn.setEnabled(true);
-        } else if (o1Profile) {
-            btn.setText(rootOk ? "再次运行" : "Continue to UID 0");
-            btn.setEnabled(Shizuku.pingBinder());
+            styleButton("安装 KernelSU 管理器", true, ACCENT, BTN_TEXT, 1f);
+        } else if (!binderAlive) {
+            styleButton("请先启动 Shizuku", false, CHIP_BG, MUTED, 0.85f);
+        } else if (!shizukuPerm) {
+            styleButton("授予 Shizuku 权限", true, ACCENT, BTN_TEXT, 1f);
+        } else if (o1Profile && !o1ShadowActive) {
+            styleButton(rootOk ? "再次执行" : "开始提权（UID 0）", true, ACCENT, BTN_TEXT, 1f);
         } else if (ksuOk) {
-            btn.setText("打开 KernelSU");
-            btn.setEnabled(true);
+            styleButton("打开 KernelSU", true, OK, BTN_TEXT, 1f);
         } else {
-            btn.setText("Continue to UID 0");
-            btn.setEnabled(Shizuku.pingBinder());
+            styleButton("开始提权（UID 0）", true, ACCENT, BTN_TEXT, 1f);
         }
     }
 
@@ -1374,6 +1638,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             s = "";
         }
         String raw = s.trim();
+        if ("NO_PERM".equals(raw)) {
+            probeNoPerm();
+            return;
+        }
         if (raw.startsWith("ERR")) {
             probeFailed(raw);
             return;
@@ -1387,14 +1655,6 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             }
         }
         String enf = parts.length > 1 ? parts[1].trim() : "";
-        StringBuilder pd = new StringBuilder();
-        for (int i = 0; i < parts.length; i++) {
-            if (i > 0) {
-                pd.append("|");
-            }
-            pd.append(parts[i].trim());
-        }
-        append("probe -> " + pd);
         String fork = null;
         for (int i = 2; i < parts.length; i++) {
             String f = parts[i].trim();
@@ -1429,8 +1689,28 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             fork = detectManager();
         }
         adoptManager(fork);
-        if (mgrOk) {
-            append("manager -> fork=" + mgrFork + " pkg=" + mgrPkg);
+        shizukuPerm = true;
+        if (binderAlive && !shizukuNonShell) {
+            try {
+                status.setShizuku("已授权 · uid=" + Shizuku.getUid() + "（shell）", RunStatus.OK);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (mgrOk && coordinator.acceptManagerSig(mgrFork + "|" + mgrPkg)) {
+            append("管理器已识别：" + DeviceNames.friendlyFork(mgrFork) + "（" + mgrPkg + "）");
+        }
+        String probeSig = cnt + "|" + enf + "|" + shim + "|" + fork + "|" + rootdAlive;
+        if (coordinator.acceptProbeSig(probeSig)) {
+            StringBuilder line = new StringBuilder();
+            line.append("状态探测：KSU=").append(cnt > 0 ? "已加载" : "未加载")
+                    .append(" · SELinux=").append(enf.length() == 0 ? "未知" : enf);
+            if (o1ShadowActive) {
+                line.append(" · 垫片=").append(shim > 0 ? "就绪" : "未加载");
+            }
+            if (o1Profile) {
+                line.append(" · rootd=").append(rootdAlive ? "运行中" : "未运行");
+            }
+            append(line.toString());
         }
         if (enf.length() > 0) {
             int selTone = enf.indexOf("Permissive") >= 0 ? RunStatus.WARN
@@ -1463,6 +1743,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         RunStatus.OK);
             } else if (o1Profile && rootdAlive) {
                 status.setPhase("rootd 运行中", RunStatus.OK);
+            } else if (status.gate == null || status.gate.length() == 0) {
+                status.setPhase("环境就绪，待执行", RunStatus.MUTED);
             }
         }
         renderStatus();
@@ -1476,11 +1758,20 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     void permNow(int grant) {
         append("permission result=" + grant);
         if (grant == 0) {
+            shizukuPerm = true;
+            if (binderAlive && !shizukuNonShell) {
+                try {
+                    status.setShizuku("已授权 · uid=" + Shizuku.getUid() + "（shell）", RunStatus.OK);
+                } catch (Throwable ignored) {
+                }
+            }
             adoptManager(detectManager());
-            append("已授权：仅刷新状态，请点击按钮继续");
+            append("已授权 Shizuku：状态已更新，再次点击按钮即可开始");
             probeState();
         } else {
-            append("权限未授予，未开始执行");
+            shizukuPerm = false;
+            append("未授予 Shizuku 权限，无法继续执行");
+            applyButton();
         }
     }
 
@@ -1494,15 +1785,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (!mgrOk && (!o1Profile || o1ShadowActive)) {
             append("KernelSU 管理器未安装：开始安装内置管理器…");
-            btn.setEnabled(false);
-            btn.setText("正在安装管理器…");
+            installingMgr = true;
+            applyButton();
             new Thread(new ManagerInstaller(this), "installer").start();
             return;
         }
         if (o1ShadowActive && !o1Adaptive && customKoBytes == null && mgrOk && mgrFork != null
                 && !"tiann".equals(mgrFork)) {
-            append("O1 传统模式仅支持 tiann KernelSU 管理器（当前检测到 "
-                    + mgrFork + "）；请安装内置管理器，或在“O1 内核模块模式”里切换为自适应");
+            append("O1 传统模式仅支持 KernelSU（当前检测到 "
+                    + DeviceNames.friendlyFork(mgrFork) + "）；请安装内置管理器，或在「O1 模块模式」切换为自适应");
             return;
         }
         if (o1ShadowActive) {
@@ -1514,11 +1805,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                     + " manager=" + muidPkg + " uid=" + o1ShadowUid);
         }
         if (running) {
-            append("正在运行，请稍候");
+            append("正在执行中，请稍候");
             return;
         }
         if (!Shizuku.pingBinder()) {
-            append("Shizuku 未运行：请先在 Shizuku 里用无线调试启动");
+            append("Shizuku 未运行：请先在 Shizuku 中通过无线调试以 shell 模式启动");
             return;
         }
         int perm = Shizuku.checkSelfPermission();
@@ -1529,7 +1820,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (ksuOk) {
-            append("KernelSU 已加载，直接打开");
+            append("KernelSU 已加载，正在打开管理器");
             new Thread(new DelayLaunch(this, 100), "launch").start();
             return;
         }
@@ -1552,7 +1843,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         String dev = o1DevName == null ? "?" : o1DevName;
         String kv = System.getProperty("os.version", "");
         String mode = o1Exact ? "已分析构建（实验性）" : "未分析构建（宽松模式）";
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        AlertDialog.Builder b = dialogBuilder();
         b.setTitle("O1 实验性支持：风险确认");
         b.setMessage("检测到 O1 机型：" + dev + " / " + mode + "\n"
                 + kv + "\n\n"
@@ -1577,24 +1868,23 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     void showO1ShadowWarning() {
         String dev = o1DevName == null ? "?" : o1DevName;
         String kv = System.getProperty("os.version", "");
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        AlertDialog.Builder b = dialogBuilder();
         b.setTitle("O1 影子模式：风险与说明");
         b.setMessage("这是 O1 影子模式（v" + BuildInfo.VERSION + "）：会在 O1 上加载 tiann KernelSU LKM，"
-                + "并安装 o3ksu_shadow 影子 syscall 表垫片。\n"
+                + "并安装 o3ksu_shadow 影子系统调用表垫片。\n"
                 + "设备：" + dev + "\n" + kv + "\n\n"
                 + (wacomChain ? "• 已保存的 Wacom 实验链选项不会在影子模式使用。\n" : "")
                 + "开始前请确认：\n"
                 + "• 已安装 tiann KernelSU 管理器（缺失时应用会用内置 APK 代装）\n"
-                + "• 不写分区、不做持久化；仅当前开机有效，重启即恢复\n"
+                + "• 不写分区、不做持久化；仅本次开机有效，重启即恢复\n"
                 + "• 加载失败时载荷会自动卸载 KernelSU（O3SHADOW_ROLLBACK），"
                 + "不会把系统留在 -ENOSYS 状态；仍建议准备好 fastboot\n"
-                + "• SELinux 预期保持 Enforcing；如异常请重启并回传日志\n"
+                + "• SELinux 预期保持 Enforcing；如异常请重启并导出诊断包反馈\n"
                 + "• 请勿在主力机上测试\n\n"
-                + "预期成功日志：KSU_MODULE LIVE → O3SHADOW_PREP got=6 → "
-                + "O3SHADOW_SYM got=5 → O3SHADOW_LOAD rc=0；随后 KernelSU 管理器应显示"
-                + "“工作中［越狱模式］”。\n\n"
-                + "测试后请把完整运行日志、/data/local/tmp/o3shadow_report.txt 与设备信息"
-                + "回传到 项目 GitLab issue（125-group1/o3rrrr）。");
+                + "预期成功标记：KSU_MODULE LIVE → O3SHADOW_PREP got=6 → "
+                + "O3SHADOW_SYM got=5 → O3SHADOW_LOAD rc=0；随后管理器应显示"
+                + "「工作中［越狱模式］」。\n\n"
+                + "测试后请导出诊断包，并连同 /data/local/tmp/o3shadow_report.txt 反馈到项目 Issue。");
         b.setPositiveButton("我了解，继续", new O1WarnNext(this));
         b.setNegativeButton("取消", null);
         b.show();
@@ -1610,7 +1900,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         box.setPadding(p, dp(4), p, 0);
         box.addView(cb, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        AlertDialog.Builder b = dialogBuilder();
         b.setTitle(o1ShadowActive
                 ? "再次确认：O1 影子模式实验性支持"
                 : "再次确认：O1 实验性支持");
@@ -1642,14 +1932,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         running = true;
         rootOk = false;
         status.clearGate();
-        status.setPhase("载荷运行中", RunStatus.ACCENT);
-        btn.setEnabled(false);
-        btn.setText("运行中…");
+        status.setPhase("正在执行提权…", RunStatus.ACCENT);
+        applyButton();
         if (o1ShadowActive) {
             append("O1 影子模式：加载 tiann KernelSU LKM（6.18.32 build）与 "
                     + "o3ksu_shadow 垫片；影子表接管后真实 sys_call_table 不被写入");
             if (wacomChain) {
-                append("O1 影子模式：Wacom 开关已禁用，本次仍走影子表链");
+                append("O1 影子模式：Wacom 链已禁用，本次仍走影子表链");
             }
             status.setKsu("影子模式（加载中）", RunStatus.MUTED);
         } else if (o1Profile) {
@@ -1679,7 +1968,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 pr.setCompanionAsset(AssetStore.COMPANION_KO);
                 pr.setCompanion(null, companionParam);
             }
-            coordinator.start(pr, true);
+            coordinator.start(pr, true, true);
         } else {
             PayloadRunner pr2 = new PayloadRunner(payloadPath, coordinator, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
@@ -1691,35 +1980,40 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             if (wacomChain && (!o1Profile
                     || O1Profile.supportsWacom(System.getProperty("os.version", "")))) {
                 if (assets.hasWacom()) {
-                    append("Wacom 链: 本次运行使用实验性 wacom 路径（默认链不参与）");
+                    append("Wacom 链：本次运行使用实验性 Wacom 路径（默认链不参与）");
                     pr2.setWacomAssets(AssetStore.WACOM_BIN, AssetStore.WACOM_FIXCRED,
                             AssetStore.WACOM_FSFIX, AssetStore.WACOM_RELINK);
                 } else {
-                    append("Wacom 链: 资产缺失，本次回退默认链");
+                    append("Wacom 链：组件缺失，本次回退默认链");
                 }
             }
-            coordinator.start(pr2, false);
+            coordinator.start(pr2, false, o1Profile);
         }
     }
 
+    @Override
     public void onLine(String line) {
+        onLine(line, true);
+    }
+
+    @Override
+    public void onLine(String line, boolean statusChanged) {
         running = coordinator.running();
         safeAbort = coordinator.safeAbort();
         rootOk = coordinator.rootOk();
         ksuOk = coordinator.ksuOk();
         safeAbortBootId = coordinator.safeAbortBootId();
         ui.post(new AppendTask(this, line));
-        if (line.indexOf("SAFE_ABORT reason=") >= 0) {
+        if (line != null && line.indexOf("SAFE_ABORT reason=") >= 0) {
             ui.post(new SafeAbortTask(this));
-        } else {
+        } else if (statusChanged) {
             ui.post(new RefreshTask(this));
         }
     }
 
     void onSafeAbort() {
         running = false;
-        btn.setText("重启设备后重试");
-        btn.setEnabled(false);
+        applyButton();
         refreshStatus();
         Toast.makeText(this, "已安全中止，请重启设备后重试", Toast.LENGTH_LONG).show();
     }
@@ -1738,57 +2032,54 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             onSafeAbort();
             return;
         }
-        btn.setEnabled(true);
         if (o1ShadowActive && rootOk && ksuOk && code == 0) {
-            btn.setText("打开 KernelSU");
             status.setKsu("影子表已加载", RunStatus.OK);
-            status.setPhase("完成", RunStatus.OK);
+            status.setPhase("已完成", RunStatus.OK);
             status.clearGate();
             status.clearWarning("safeAbort");
             renderStatus();
+            applyButton();
             append("✔ O1 影子模式成功：KernelSU LKM 工作中，@o3p_rootd 常驻；"
                     + "正在打开 KernelSU 管理器（若仍显示旧状态，请强停管理器后重开）；"
-                    + "请回传日志与 /data/local/tmp/o3shadow_report.txt");
+                    + "请回传诊断包与 /data/local/tmp/o3shadow_report.txt");
             new Thread(new DelayLaunch(this, 1200), "launch").start();
         } else if (o1ShadowActive && rootOk && (!ksuOk || code != 0)) {
-            btn.setText("再次运行");
             status.setKsu("影子表未加载", RunStatus.WARN);
             status.setPhase("未完成", RunStatus.WARN);
             renderStatus();
+            applyButton();
             append("⚠ O1 影子表未加载成功（payload exit=" + code + "）："
                     + (code != 0 ? "载荷在垫片/模块加载阶段非正常退出，KernelSU 可能只完成了一半初始化，管理器不会进入工作模式；"
                                  : "若日志出现 O3SHADOW_ROLLBACK，说明垫片安装失败且 KernelSU 已自动卸载；")
-                    + "请重启后把日志（含 KSU_TP_NOP_RELOC / O3SHADOW_* / O3SHADOW_KLOG）与 "
-                    + "/data/local/tmp/o3shadow_report.txt 发到 issue #3");
+                    + "请重启后导出诊断包（含 /data/local/tmp/o3shadow_report.txt）并反馈到项目 Issue");
         } else if (o1Profile && rootOk && !ksuOk) {
-            btn.setText("再次运行");
             status.setKsu("O1 不加载", RunStatus.ACCENT);
-            status.setPhase("完成", RunStatus.OK);
+            status.setPhase("已完成", RunStatus.OK);
             status.clearGate();
             status.clearWarning("safeAbort");
             renderStatus();
+            applyButton();
             append("✔ 已获得 UID 0（O1 模式：@o3p_rootd 常驻；KernelSU 未加载）");
         } else if (ksuOk) {
-            btn.setText("打开 KernelSU");
             status.setKsu("已加载", RunStatus.OK);
-            status.setPhase("完成", RunStatus.OK);
+            status.setPhase("已完成", RunStatus.OK);
             status.clearGate();
             status.clearWarning("safeAbort");
             renderStatus();
-            append("全部完成，正在打开 KernelSU…");
+            applyButton();
+            append("全部完成，正在打开 KernelSU 管理器…");
             new Thread(new DelayLaunch(this, 1200), "launch").start();
         } else {
             probeState();
-            status.setPhase(rootOk ? "UID 0 已获得，KSU 未加载" : "未完成",
+            status.setPhase(rootOk ? "已获取 UID 0，KSU 未加载" : "未完成",
                     rootOk ? RunStatus.WARN : RunStatus.BAD);
             renderStatus();
-            if (rootOk) {
-                btn.setText("重试 KernelSU");
-                append("已获得 UID 0，但 KernelSU 未加载");
-            } else {
-                btn.setText("重试");
-                append("未获得 UID 0，可再试一次");
-            }
+            btn.setText(rootOk ? "重试 KernelSU" : "重新执行");
+            btn.setEnabled(true);
+            btn.setBackground(round(ACCENT, 12));
+            btn.setTextColor(BTN_TEXT);
+            btn.setAlpha(1f);
+            append(rootOk ? "已获得 UID 0，但 KernelSU 未加载" : "未获得 UID 0，可再试一次");
         }
         // KernelSU restores Enforcing itself on O3; the payload's transient
         // Permissive line must not stay red after a successful run.
@@ -2109,10 +2400,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     private void showKoFailDialog() {
         try {
-            new AlertDialog.Builder(this)
+            dialogBuilder()
                     .setTitle("自定义 .ko 兼容性验证未通过")
                     .setMessage(customKoCheck.reason
-                            + "。退回自适应将使用内置的 KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova 模块（推荐）。")
+                            + "。退回自适应将使用内置的 KernelSU / KernelSU-Next / SukiSU Ultra·Nova 模块（推荐）。")
                     .setPositiveButton("退回自适应", new KoChoice(this, KoChoice.FALLBACK))
                     .setNeutralButton("仍然尝试", new KoChoice(this, KoChoice.FORCE))
                     .setNegativeButton("取消", new KoChoice(this, KoChoice.CANCEL))
@@ -2211,17 +2502,17 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (wacomChain && !o1Profile) {
             koView.setText(customKoBytes == null
-                    ? "内核模块: Wacom 链使用内置自适应模块"
-                    : "内核模块: Wacom 链使用内置自适应模块（已选 " + customKoLabel
-                            + " 保留，不参与本次）");
+                    ? "Wacom 链默认使用内置自适应模块"
+                    : "Wacom 链不参与自定义模块（" + customKoLabel + " 已保留）");
             koView.setTextColor(WARN);
             return;
         }
         if (o1ShadowActive) {
-            String fork = (o1Adaptive && mgrFork != null) ? mgrFork : "tiann";
+            String fork = (o1Adaptive && mgrFork != null)
+                    ? DeviceNames.friendlyFork(mgrFork) : "KernelSU";
             String mode = o1Adaptive ? "自适应" : "传统";
             if (customKoBytes != null && o1KoCheck != null) {
-                String s = "内核模块: O1 自定义 " + customKoLabel + "（" + mode + "，影子模式）";
+                String s = "O1 自定义：" + customKoLabel + "（" + mode + "，影子模式）";
                 if (customKoForced) {
                     s = s + " ⚠ 强制使用";
                     koView.setTextColor(WARN);
@@ -2234,25 +2525,24 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 }
                 koView.setText(s);
             } else {
-                koView.setText("内核模块: 影子 syscall 表 + 内置 " + fork
-                        + " KernelSU（" + mode + "模式）");
+                koView.setText("影子系统调用表 + 内置 " + fork + "（" + mode + "模式）");
                 koView.setTextColor(MUTED);
             }
             return;
         }
         if (o1Profile) {
-            koView.setText("内核模块: O1 模式不加载 LKM（@o3p_rootd 提供 root）");
+            koView.setText("O1 宽松模式不加载 LKM（由 @o3p_rootd 提供 root）");
             koView.setTextColor(MUTED);
             return;
         }
         if (customKoBytes == null || customKoCheck == null) {
-            koView.setText("内核模块: 自适应（内置 KSU / Next / SukiSU（Ultra / Nova））");
+            koView.setText("自适应（KSU / Next / SukiSU Ultra·Nova）");
             koView.setTextColor(MUTED);
             return;
         }
-        String s = "内核模块: 自定义 " + customKoLabel;
+        String s = "自定义：" + customKoLabel;
         if (customKoForced) {
-            s = s + " ⚠ 未通过验证";
+            s = s + " ⚠ 未通过验证（强制）";
             koView.setTextColor(WARN);
         } else if (customKoCheck.level == CustomKo.FAIL) {
             s = s + " ⚠ 未通过验证（待选择）";
@@ -2275,14 +2565,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 || (wacomChain && !o1ShadowActive);
         String label;
         if (blocked && wacomChain) {
-            label = "Wacom 链不参与";
+            label = "Wacom 已接管";
         } else if (blocked) {
             label = "O1 不支持";
         } else {
             label = "选择 .ko";
         }
         koPickView.setText(label);
-        koPickView.setTextColor(blocked ? DEV : ACCENT);
+        koPickView.setTextColor(blocked ? MUTED : ACCENT);
+        koPickView.setBackground(roundStroked(CHIP_BG, 8, CHIP_EDGE));
         koPickView.setAlpha(blocked ? 0.55f : 1f);
     }
 
@@ -2291,9 +2582,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         o1ModeView.setText(o1Adaptive
-                ? "O1 内核模块模式: 自适应（实验性；按已装管理器选择 fork；点按切换）"
-                : "O1 内核模块模式: 传统（tiann + 影子表；点按切换）");
-        o1ModeView.setTextColor(o1Adaptive ? WARN : ACCENT);
+                ? "自适应（实验性，按已装管理器自动匹配分支）"
+                : "传统（tiann + 影子表，推荐）");
+        o1ModeView.setTextColor(o1Adaptive ? WARN : MUTED);
     }
 
     void updateWacomModeView() {
@@ -2301,60 +2592,90 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (o1ShadowActive) {
-            wacomModeView.setVisibility(View.VISIBLE);
-            wacomModeView.setText("实验性 Wacom 内核链: O1 影子模式暂不支持（点按查看原因）");
+            if (wacomDivider != null) {
+                wacomDivider.setVisibility(View.VISIBLE);
+            }
+            if (wacomRow != null) {
+                wacomRow.setVisibility(View.VISIBLE);
+            }
+            wacomModeView.setText("O1 影子模式下已禁用（点按查看说明）");
             wacomModeView.setTextColor(MUTED);
+            if (wacomSwitch != null) {
+                wacomSwitch.setChecked(false);
+                wacomSwitch.setAlpha(0.45f);
+            }
             return;
         }
         if (o1Profile && !O1Profile.supportsWacom(System.getProperty("os.version", ""))) {
-            wacomModeView.setVisibility(View.GONE);
+            if (wacomDivider != null) {
+                wacomDivider.setVisibility(View.GONE);
+            }
+            if (wacomRow != null) {
+                wacomRow.setVisibility(View.GONE);
+            }
             return;
         }
-        wacomModeView.setVisibility(View.VISIBLE);
+        if (wacomDivider != null) {
+            wacomDivider.setVisibility(View.VISIBLE);
+        }
+        if (wacomRow != null) {
+            wacomRow.setVisibility(View.VISIBLE);
+        }
         boolean ready = assets != null && assets.hasWacom();
         if (!ready) {
-            wacomModeView.setText("实验性 Wacom 内核链: 资产缺失，不可用");
+            wacomModeView.setText("组件缺失，当前不可用");
             wacomModeView.setTextColor(WARN);
+            if (wacomSwitch != null) {
+                wacomSwitch.setChecked(false);
+                wacomSwitch.setAlpha(0.45f);
+            }
             return;
         }
         if (o1Profile) {
             wacomModeView.setText(wacomChain
-                    ? "实验性 Wacom 内核链: 开启（O1 未经真机验证；点按关闭）"
-                    : "实验性 Wacom 内核链: 关闭（O1 未经真机验证；点按切换）");
+                    ? "已开启（O1 未经真机验证，点按关闭）"
+                    : "已关闭（O1 未经真机验证）");
             wacomModeView.setTextColor(WARN);
+            if (wacomSwitch != null) {
+                wacomSwitch.setChecked(wacomChain);
+                wacomSwitch.setAlpha(1f);
+            }
             return;
         }
         wacomModeView.setText(wacomChain
-                ? "实验性 Wacom 内核链: 开启（绕过僵尸链；点按关闭）"
-                : "实验性 Wacom 内核链: 关闭（点按切换）");
+                ? "已开启（本次使用 Wacom UAF 替代默认链）"
+                : "已关闭（默认使用 CVE-2026-98260 链）");
         wacomModeView.setTextColor(wacomChain ? WARN : MUTED);
+        if (wacomSwitch != null) {
+            wacomSwitch.setChecked(wacomChain);
+            wacomSwitch.setAlpha(1f);
+        }
     }
 
     void onWacomModeClicked() {
         if (o1ShadowActive) {
-            append("O1 影子模式：Wacom 链已禁用（影子表链与 Wacom 链组合尚未验证）");
-            new AlertDialog.Builder(this)
+            append("O1 影子模式：Wacom 链已禁用（影子表与 Wacom 链组合尚未验证）");
+            dialogBuilder()
                     .setTitle("O1 影子模式暂不支持 Wacom 链")
-                    .setMessage("当前 O1 精确内核走影子表链，Wacom 链与影子表的组合尚未在真机验证。\n\n"
-                            + "为避免在未验证路径上改写内核对象，O1 影子模式已禁用 Wacom 开关；"
-                            + "本次仍使用默认影子表链。\n\n"
-                            + "持久化设置不会被清除：切回 O3 后仍按原开关生效。")
+                    .setMessage("当前 O1 精确内核走影子表链，Wacom 链与影子表的组合尚未经过真机验证。\n\n"
+                            + "为避免在未验证路径上改写内核对象，O1 影子模式已禁用 Wacom 开关，本次仍使用影子表链。\n\n"
+                            + "已保存的开关偏好不会被清除，不影响后续状态恢复。")
                     .setPositiveButton("知道了", null)
                     .show();
             return;
         }
         if (o1Profile && !O1Profile.supportsWacom(System.getProperty("os.version", ""))) {
-            append("Wacom 链仅支持 yingtian/lhasa（O3）与 O1 当前内核，O1 旧代内核不可用");
+            append("Wacom 链仅支持 O3（yingtian / lhasa）与 O1 当前内核，O1 旧代内核不可用");
             return;
         }
         boolean ready = assets != null && assets.hasWacom();
         if (!ready) {
-            append("Wacom 链资产缺失，无法开启");
+            append("Wacom 链组件缺失，无法开启");
             return;
         }
         if (wacomChain) {
             setWacomChain(false);
-            append("Wacom 链: 已关闭（回到默认链）");
+            append("Wacom 链：已关闭（回到默认链）");
             return;
         }
         showWacomWarning();
@@ -2373,14 +2694,14 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             showWacomO1Warning();
             return;
         }
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("实验性 Wacom 内核链")
-                .setMessage("该路径完全绕过默认的 CVE-2026-98260 链：\n"
-                        + "· 无僵尸进程、无 POSIX timer，不会出现 reap 触发的 rb_next panic；\n"
-                        + "· 首次运行会短暂接管内核 file_systems 并自动还原；\n"
-                        + "· 仍需一次冷启动机会，失败可能需重启；仅作实验选项，默认链不受影响。\n\n"
-                        + "确定要启用吗？启用后会保持开启，直到手动关闭。")
-                .setPositiveButton("启用", new WacomEnable(this))
+        dialogBuilder()
+                .setTitle("开启实验性 Wacom 内核链")
+                .setMessage("开启后将替代默认的 CVE-2026-98260 提权链：\n\n"
+                        + "• 无僵尸进程与 POSIX timer，避免 reap 触发的 rb_next 内核崩溃；\n"
+                        + "• 提权瞬间会短暂接管内核 file_systems 并在加载模块前自动还原校验；\n"
+                        + "• 每次冷启动仅可尝试一次，失败可能需要重启设备，且本次忽略自定义 .ko。\n\n"
+                        + "确定要开启吗？开启后将保持生效，直到手动关闭。")
+                .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
                 .show();
     }
@@ -2396,7 +2717,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         box.setPadding(p, dp(4), p, 0);
         box.addView(cb, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
+        AlertDialog.Builder b = dialogBuilder();
         b.setTitle("O1 实验性 Wacom 链（未经真机验证）");
         b.setMessage("这是仅按 O1 当前内核放行的实验路径：\n"
                 + "• 结构体偏移已用 O1/O3 反汇编 + O3 BTF 静态核对（与 O3 一致），"
@@ -2406,9 +2727,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 + "• O1 上由 @o3p_rootd 提供 root；该路径不加载 O3 内置 KernelSU 模块，"
                 + "后续是否交接 KSU 以实际运行日志为准；\n"
                 + "• 仅建议测试机使用，主力机请勿开启。\n\n"
-                + "勾选下方确认后才能启用。");
+                + "勾选下方确认后才能开启。");
         b.setView(box);
-        b.setPositiveButton("启用（实验）", new WacomEnable(this));
+        b.setPositiveButton("确认开启（实验）", new WacomEnable(this));
         b.setNegativeButton("取消", null);
         AlertDialog d = b.show();
         Button pos = d.getButton(AlertDialog.BUTTON_POSITIVE);
@@ -2423,7 +2744,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (o1Adaptive) {
             setO1Adaptive(false);
-            append("O1 内核模块模式：已切回传统（tiann）");
+            append("O1 模块模式：已切回传统（tiann）");
         } else {
             showO1AdaptiveWarning();
         }
@@ -2431,23 +2752,23 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     void showO1AdaptiveWarning() {
         CheckBox cb = new CheckBox(this);
-        cb.setText("我已了解：自适应模式为实验性，按已装管理器选择 KernelSU fork，"
-                + "非 tiann fork 尚未在 O1 真机验证；失败会自动卸载 LKM，不写分区，重启可恢复。");
+        cb.setText("我已了解：自适应模式为实验性，按已装管理器选择 KernelSU 分支，"
+                + "非 tiann 分支尚未在 O1 真机验证；失败会自动卸载 LKM，不写分区，重启可恢复。");
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         int p = dp(20);
         box.setPadding(p, dp(4), p, 0);
         box.addView(cb, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        AlertDialog.Builder b = new AlertDialog.Builder(this);
-        b.setTitle("启用 O1 自适应内核模块模式（实验性）");
-        b.setMessage("按当前安装的管理器自动选择 KernelSU fork（tiann / KernelSU-Next / "
-                + "SukiSU Ultra / SukiSU Nova）。\n"
-                + "• 影子 syscall 表仍会接管；失败会自动卸载 LKM，重启可恢复，不写分区\n"
-                + "• 非 tiann fork 只做过代理测试，尚未在 O1 真机验证\n"
-                + "• 自定义 .ko 需要先通过兼容性验证");
+        AlertDialog.Builder b = dialogBuilder();
+        b.setTitle("开启 O1 自适应模块模式（实验性）");
+        b.setMessage("按当前安装的管理器自动选择 KernelSU 分支（KernelSU / KernelSU-Next / "
+                + "SukiSU-Ultra / SukiSU-Nova）：\n"
+                + "• 影子系统调用表仍会接管，失败时自动卸载 LKM 并重启可恢复；\n"
+                + "• 非 tiann 分支尚未在 O1 真机验证；\n"
+                + "• 自定义 .ko 需先通过兼容性校验。");
         b.setView(box);
-        b.setPositiveButton("启用自适应模式", new O1AdaptiveStart(this));
+        b.setPositiveButton("确认开启", new O1AdaptiveStart(this));
         b.setNegativeButton("取消", null);
         AlertDialog d = b.show();
         Button pos = d.getButton(AlertDialog.BUTTON_POSITIVE);
@@ -2457,7 +2778,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     void startAfterAdaptiveWarning() {
         setO1Adaptive(true);
-        append("O1 内核模块模式：已启用自适应（实验性）");
+        append("O1 模块模式：已开启自适应（实验性）");
     }
 
     void setO1Adaptive(boolean v) {
@@ -2476,11 +2797,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         customKoExtPath = CustomKoStore.persist(this, data, label, false);
         updateKoView();
         renderStatus();
-        append("O1 自定义模块: " + label + " — "
+        append("O1 自定义模块：" + label + " — "
                 + (o1KoCheck.level == CustomKo.FAIL ? "不通过"
                    : (o1KoCheck.level == CustomKo.WARN ? "警告" : "通过"))
                 + "：" + o1KoCheck.reason);
-        new AlertDialog.Builder(this)
+        dialogBuilder()
                 .setTitle(o1KoCheck.level == CustomKo.FAIL
                         ? "O1 自定义模块兼容性：不通过"
                         : "O1 自定义模块兼容性：" + (o1KoCheck.level == CustomKo.OK ? "通过" : "警告"))

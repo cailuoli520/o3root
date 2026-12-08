@@ -16,7 +16,7 @@ import java.util.List;
  */
 final class PayloadCoordinator implements PayloadSink {
     interface Listener {
-        void onLine(String line);
+        void onLine(String line, boolean statusChanged);
 
         void onExit(int code);
     }
@@ -34,9 +34,14 @@ final class PayloadCoordinator implements PayloadSink {
     private volatile boolean rootOk;
     private volatile boolean ksuOk;
     private volatile boolean o1Shadow;
+    private volatile boolean o1Profile;
+    private volatile int logFilter;
     private volatile int lastExit = Integer.MIN_VALUE;
     private volatile String safeAbortBootId;
     private boolean startupClaimed;
+    private String lastBinderSig;
+    private String lastProbeSig;
+    private String lastManagerSig;
 
     private PayloadCoordinator(Context context) {
         appContext = context;
@@ -90,6 +95,51 @@ final class PayloadCoordinator implements PayloadSink {
         safeAbortBootId = id;
     }
 
+    int logFilter() {
+        return logFilter;
+    }
+
+    void setLogFilter(int f) {
+        logFilter = f;
+    }
+
+    boolean acceptBinderSig(String sig) {
+        synchronized (lock) {
+            if (sig != null && sig.equals(lastBinderSig)) {
+                return false;
+            }
+            lastBinderSig = sig;
+            return true;
+        }
+    }
+
+    boolean acceptProbeSig(String sig) {
+        synchronized (lock) {
+            if (sig != null && sig.equals(lastProbeSig)) {
+                return false;
+            }
+            lastProbeSig = sig;
+            return true;
+        }
+    }
+
+    boolean acceptManagerSig(String sig) {
+        synchronized (lock) {
+            if (sig != null && sig.equals(lastManagerSig)) {
+                return false;
+            }
+            lastManagerSig = sig;
+            return true;
+        }
+    }
+
+    void resetProbeDedupe() {
+        synchronized (lock) {
+            lastProbeSig = null;
+            lastManagerSig = null;
+        }
+    }
+
     /** Atomically attach a listener and return the log snapshot it should replay. */
     List<String> bindAndSnapshot(Listener l) {
         synchronized (lock) {
@@ -117,6 +167,10 @@ final class PayloadCoordinator implements PayloadSink {
     }
 
     synchronized void start(PayloadRunner runner, boolean o1ShadowMode) {
+        start(runner, o1ShadowMode, o1ShadowMode);
+    }
+
+    synchronized void start(PayloadRunner runner, boolean o1ShadowMode, boolean o1ProfileMode) {
         if (running) {
             return;
         }
@@ -126,8 +180,10 @@ final class PayloadCoordinator implements PayloadSink {
         rootOk = false;
         ksuOk = false;
         o1Shadow = o1ShadowMode;
+        o1Profile = o1ProfileMode;
         lastExit = Integer.MIN_VALUE;
-        status.setPhase("载荷运行中", RunStatus.ACCENT);
+        resetProbeDedupe();
+        status.setPhase("正在执行提权…", RunStatus.ACCENT);
         status.clearGate();
         new Thread(runner, "payload").start();
     }
@@ -172,10 +228,10 @@ final class PayloadCoordinator implements PayloadSink {
         synchronized (lock) {
             logs.append(line);
             writer.write(line);
-            updateFlags(line);
+            boolean changed = updateFlags(line);
             Listener l = listener;
             if (l != null) {
-                l.onLine(line);
+                l.onLine(line, changed);
             }
         }
     }
@@ -196,21 +252,24 @@ final class PayloadCoordinator implements PayloadSink {
         }
     }
 
-    private void updateFlags(String line) {
+    private boolean updateFlags(String line) {
         if (line == null) {
-            return;
+            return false;
         }
+        boolean changed = false;
         if (line.indexOf("COMPANION_PARAM=") >= 0) {
             int cp = line.indexOf("COMPANION_PARAM=");
             String p = line.substring(cp + "COMPANION_PARAM=".length()).trim();
             status.setCompanionParam(p, RunStatus.MUTED);
             cacheCompanion(p, null);
+            changed = true;
         }
         if (line.indexOf("COMPANION_MODULE_LIVE=") >= 0) {
             boolean live = line.indexOf("COMPANION_MODULE_LIVE=1") >= 0;
             status.setCompanionLoad(live ? "已加载" : "加载失败",
                     live ? RunStatus.OK : RunStatus.BAD);
             cacheCompanion(null, Boolean.valueOf(live));
+            changed = true;
         }
         if (line.indexOf("COMPANION load rc=") >= 0) {
             boolean ok = line.indexOf("COMPANION load rc=0") >= 0;
@@ -225,16 +284,19 @@ final class PayloadCoordinator implements PayloadSink {
                     cacheCompanion(p, null);
                 }
             }
+            changed = true;
         }
         if (line.indexOf("COMPANION open_err=") >= 0) {
             status.setCompanionLoad("加载失败", RunStatus.BAD);
             cacheCompanion(null, Boolean.FALSE);
+            changed = true;
         }
         if (line.indexOf("UIDNOW uid=0") >= 0 || line.indexOf("WACOM_CHAIN rc=0") >= 0) {
             rootOk = true;
             if (!safeAbort) {
-                status.setPhase("UID 0 已获得", RunStatus.OK);
+                status.setPhase("已获取 UID 0，加载模块中…", RunStatus.OK);
             }
+            changed = true;
         }
         if (line.indexOf("WACOM_KSU_LIVE=1") >= 0
                 || line.indexOf("AFTER_WACOM_KSU_LIVE=1") >= 0) {
@@ -242,29 +304,36 @@ final class PayloadCoordinator implements PayloadSink {
             if (!o1Shadow) {
                 status.setKsu("已加载", RunStatus.OK);
             }
+            changed = true;
         }
         if (line.indexOf("KSU_MODULE LIVE") >= 0 && !o1Shadow) {
             ksuOk = true;
             status.setKsu("已加载", RunStatus.OK);
+            changed = true;
         }
         if (line.indexOf("O3SHADOW_LOAD rc=-") >= 0
                 || line.indexOf("O3SHADOW_ROLLBACK") >= 0) {
             ksuOk = false;
             status.setKsu("影子表未加载", RunStatus.WARN);
+            changed = true;
         }
         if (line.indexOf("O3SHADOW_LOAD rc=0") >= 0) {
             ksuOk = true;
             status.setKsu("影子表已加载", RunStatus.OK);
+            changed = true;
         }
         if (line.indexOf("KSU_PATCH_OK") >= 0 && !o1Shadow) {
-            status.setKsu("打补丁完成", RunStatus.WARN);
+            status.setKsu("正在重定位…", RunStatus.WARN);
+            changed = true;
         }
         if (line.indexOf("Permissive") >= 0
                 || line.indexOf("selinux enforce=0") >= 0) {
             status.setSelinux("Permissive", RunStatus.WARN);
+            changed = true;
         }
         if (line.indexOf("SELINUX_RESTORE") >= 0 && line.indexOf("enforce=1") >= 0) {
             status.setSelinux("Enforcing", RunStatus.OK);
+            changed = true;
         }
         if (line.indexOf("SAFE_ABORT reason=") >= 0) {
             safeAbort = true;
@@ -272,14 +341,16 @@ final class PayloadCoordinator implements PayloadSink {
             rootOk = false;
             ksuOk = false;
             safeAbortBootId = bootId();
-            status.setPhase("安全中止", RunStatus.BAD);
-            status.setGate("需要重启", RunStatus.BAD);
+            status.setPhase("安全中止 · 需重启", RunStatus.BAD);
+            status.setGate("安全中止 · 需重启", RunStatus.BAD);
             status.setKsu("未完成", RunStatus.BAD);
             status.setWarning("safeAbort", 90,
-                    "安全中止：本次没有拿到可验证的内核页，已停在安全的中间状态。"
-                            + "请重启设备后再试；重启时可能会看到一次系统异常重启，这是保护机制的预期表现。",
+                    "安全中止：本次未捕获可验证内核页，已停在安全状态。"
+                            + "请重启设备后再试；重启时可能出现一次系统异常重启，属于保护机制的预期表现。",
                     RunStatus.BAD);
+            changed = true;
         }
+        return changed;
     }
 
     private void updateExitStatus(int code) {
@@ -288,11 +359,16 @@ final class PayloadCoordinator implements PayloadSink {
         }
         if (ksuOk) {
             status.setKsu(o1Shadow ? "影子表已加载" : "已加载", RunStatus.OK);
-            status.setPhase("完成", RunStatus.OK);
+            status.setPhase("已完成", RunStatus.OK);
+            status.clearGate();
+            status.clearWarning("safeAbort");
+        } else if (o1Profile && !o1Shadow && rootOk) {
+            status.setKsu("O1 不加载", RunStatus.ACCENT);
+            status.setPhase("已完成", RunStatus.OK);
             status.clearGate();
             status.clearWarning("safeAbort");
         } else if (rootOk) {
-            status.setPhase("UID 0 已获得，KSU 未加载", RunStatus.WARN);
+            status.setPhase("已获取 UID 0，KSU 未加载", RunStatus.WARN);
             status.setKsu(o1Shadow ? "影子表未加载" : "未加载", RunStatus.WARN);
         } else {
             status.setPhase("未完成", RunStatus.BAD);
