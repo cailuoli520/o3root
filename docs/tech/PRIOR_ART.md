@@ -1,7 +1,6 @@
 # 先前工作、致谢与本项目采用情况
 
-> 中文版：本文件是 [`PRIOR-ART.md`](PRIOR-ART.md) 的中文翻译。若两者不一致，
-> 以英文版为准，并同步修改本文件。
+> English version: [`PRIOR_ART.en.md`](PRIOR_ART.en.md). 若中英文存在差异，以中文主版为准。
 
 本文件记录本项目所依据的外部工作 **以及** 我们自行验证的内容。写法刻意具体：
 每条影响设计的结论都绑定到常量、本仓库文件或提交，方便后来者复核，而不是
@@ -87,7 +86,7 @@ Ubuntu 26.04 / 7.0.0-30-generic）。Android 版利用 **没有公开**——
    `af0de5b`）：一次 reap 内三次写均验证（`SEL_OK state=0x0100000101010100`、
    `D3PAGE slot0=0x100000 slot1=0 slot2=0 slot3=0`）。把单次 reap 组合
    （v3a–v3c）作为发布路径会**连续三次 panic**（都在 `D3ADDR` 之后）；v3.0
-   改用两段式（见 `docs/V3-DESIGN.md` §Outcome）。
+   改用两段式（见 [`../history/milestones/V3_SINGLE_REAP_DESIGN.md`](../history/milestones/V3_SINGLE_REAP_DESIGN.md) §Outcome）。
 4. **（采用，A → v3.0 默认）非对齐 enforcing-only 零写。** 在
    `selinux_state - 7` 写 8 个零字节：`enforcing` 变为 0，而 `initialized`
    与 `policycap[]` 保持完好，因此之后的 `setenforce(1)` 是安全的。实现于
@@ -97,7 +96,7 @@ Ubuntu 26.04 / 7.0.0-30-generic）。Android 版利用 **没有公开**——
    `avc_latest_notif_update.notif_lock` 的字节 1..3（`0x…9629..962b`）加其后
    4 字节（`0x…962c..962f`，同一静态对象；字节 0 `locked` 不被写）；本构建该锁
    为 0（未加锁），并且**每换一个内核镜像都必须重新确认**（对象身份、大小与
-   锁值，见 `docs/ARCHITECTURE.md` §Porting）。
+   锁值，见 [`ARCHITECTURE.md`](ARCHITECTURE.md) §移植到其它内核）。
 5. **官方 `ksud late-load`（未采用）。** 上游 `late_load.rs` 做运行时
    kallsyms 恢复，是有效替代。我们保留自有 loader（`kallsyms_patch()`，提交
    `69f7375`；回退 `O3P_RELINK_ONLY=1` + 248 符号并集 + slide），让 App 保持
@@ -112,7 +111,7 @@ Ubuntu 26.04 / 7.0.0-30-generic）。Android 版利用 **没有公开**——
 - **Loader 归属。** 自有运行时 loader + relink 回退，不用 `ksud late-load`。
 - **Cred 处理。** 我们保留真实 `cred_security_struct`（合法 SID），从不伪造
   `sid=1`：该路径会得到 `unlabeled`，且 KernelSU 的 `hook_file_open` 会解引用
-  假 blob → oops（`AGENTS.md` 负结果）。他们的 sid=0 假 blob 只在 Permissive
+  假 blob → oops（见 [`../../AGENTS.md`](../../AGENTS.md) 负结果清单）。他们的 sid=0 假 blob 只在 Permissive
   下可用。
 - **分发体积。** 他们的 release 含 `plant` + `su98260` + `ksud`（数 MB）；
   我们的三 LKM blob 为 1.49 MB。
@@ -168,18 +167,18 @@ Ubuntu 26.04 / 7.0.0-30-generic）。Android 版利用 **没有公开**——
 - 常量：`ota_extract/vmlinux.elf`（symtab/BTF）或工作区副本；
   `grep -n "TIMER_LINK\|CRED_LINK\|SELINUX_STATE_STATIC" payload/o3p.c
   experiments/*.c`。
-- 偏移：`docs/ARCHITECTURE.md` §BTF 与 `payload/README.md`；`tools/` 可重新
+- 偏移：[`ARCHITECTURE.md`](ARCHITECTURE.md) §内核 profile 与 [`../../payload/README.md`](../../payload/README.md)；[`../../tools/README.md`](../../tools/README.md) 可重新
   生成表。
 - 载荷行为：`bash payload/build-payload.sh`，把打印的 `libo3p.so` sha256 与
-  `README.md` / `docs/BUILD.md` 比对。
+  [`../../README.md`](../../README.md) / [`../guides/BUILD.md`](../guides/BUILD.md) 比对。
 - 历史结论：上面的每个数字都带提交或文件；有疑问时以真正运行的代码路径为准
-  （见 `payload/README.md` 的 `O3P_*` 表）。
+  （见 [`../../payload/README.md`](../../payload/README.md) 的 `O3P_*` 表）。
 
 ## 7. 致谢与许可
 
 - V4bel / InfinityCore —— CVE-2026-98260 研究与公开的 Ubuntu PoC；我们按
   6.18.21 重新实现，未复制代码。
 - EAEdward/xiaomi9pmroot（MIT）—— 上文标注为 *（采用）* 的技术；未复制源码；
-  在此与 `NOTICE.md` 中致谢。
-- KernelSU 上游（tiann、KernelSU-Next、SukiSU-Ultra）—— 未修改的 GPL-3.0
-  LKM；见 `third_party/NOTICE.md`。
+  在此与 [`../../NOTICE.md`](../../NOTICE.md) 中致谢。
+- KernelSU 上游（tiann、KernelSU-Next、SukiSU-Ultra、SukiSU-Nova）—— 未修改的 GPL-3.0
+  LKM；见 [`../../third_party/NOTICE.md`](../../third_party/NOTICE.md)。

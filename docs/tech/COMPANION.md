@@ -1,9 +1,10 @@
-# Companion 兼容性与回退（v4.3.2 公开发布）
+# Companion 兼容性与回退（`v4.4.0` 基线 / companion `v4.3.2`）
 
-> 本文只描述 `payload/companion/o3selhide.c` 的主线 companion 与 App 门控。
+> English version: [`COMPANION.en.md`](COMPANION.en.md). 若中英文存在差异，以中文主版为准。
 >
-> **状态：v4.3.2 已作为公开发布归档为 `release/o3root2-v4.3.2.apk`（14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302 / versionName `4.3.2`，`release/SHA256SUMS.txt` 已收录）。**
-> 使用与 v4.2.1 相同的官方签名证书（CN=Ennea O3V2 Patched，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖安装。v4.3.0 / v4.3.1 仍是历史内部构建（未进 `release/`），v4.2.1（companion v9）是上一公开发布基线；v4.3.2 已推送 Codeberg `main` + tag `v4.3.2`（GitLab 未更新、GitHub suspended），并完成官方 v4.2.1→v4.3.2 覆盖安装验证。
+> 本文描述 [`payload/companion/o3selhide.c`](../../payload/companion/o3selhide.c) 主线 status companion 与 App 门控策略（[`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java)）。
+>
+> **状态**：当前 `v4.4.0`（`release/o3root2-v4.4.0.apk`，14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode `40400`）沿用 **v4.3.2** 的 status companion（`256,344 B`，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`），无二进制改动；相关归档见 [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) 与 [`../../release/RELEASE_NOTES_v4.4.0.md`](../../release/RELEASE_NOTES_v4.4.0.md)。使用项目官方签名证书（`CN=Ennea O3V2 Patched`，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖升级。
 
 ## 1. 设计边界
 
@@ -50,11 +51,11 @@ v4.3.1 把 v31 审计候选合入主线，同时把“LSPosed / apk_data execute
 
 已验证（截至 v4.3.2 公开发布）：
 
-- `scripts/verify.sh` 的 companion sha256、APK 版本与 assets 检查应通过。
-- 主机单测：`work/ktool/v30_unit_test.c`（只清 execute、无前导零、掩码不变）、`v31_field_test.c`（字段边界/NUL）与 `v432_unit_test.c`（execmem 单 bit、同宽回写、apk_data 不回归、请求识别）通过。
+- `scripts/verify.sh` 的 companion sha256、APK 版本与 assets 检查已通过。
+- 主机单测（未入库的本地测试套件 `v30_unit_test.c` / `v31_field_test.c` / `v432_unit_test.c`）：覆盖只清 `0x4000` execute、无前导零、掩码不变保留、字段边界/NUL、execmem 单 bit、同宽回写与 apk_data 不回归。
 - 预主线 v29/v30 在 yingtian 真机：Duck SELinux CLEAR、apk_data execute DENIED/DENIED、Maple 未再出现 SELinux 策略兼容异常。
 - v4.3.0 真机复测暴露了 wacom 链的参数漏洞：`o3w` 调 `ksu_relink` 时未传第三个 module-args 参数，companion 以默认 `enable_lsp=0` 启动，Duck 表现等同 v9。v4.3.1 已修复（见第 6 节）。
-- v4.3.1 真机回归（2026-12-04，yingtian）：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`apk_data execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑。详见 `work/ktool/LSPOSED-HIDE-V43-RESULT.md`。
+- v4.3.1 真机回归（2026-12-04，yingtian）：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`apk_data execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑。
 - 未单独构造 `read/getattr/open` 的“允许”正对照；只由主机单测覆盖“只清 0x4000、保留其余 allowed 位”，设备侧由 Duck 的 execute 边 DENIED 间接确认。
 - v4.3.2 真机回归（2026-12-04，yingtian）：冷启动 → 手动 Shizuku → wacom → LSPosed 软重启后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`；设备 KO 256,344 B / `a3989ffc…`。春秋 Native check-Eros 4.6.4 的异常项只剩“USB 调试已开启”，原 `dsp_bypass system_server/self scrubbed verdict` 未再出现；Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0；用户观察 Maple 仍为 335/335 完美。
 - `enable_lsp=0` 路径的加载检查仍未单独执行；本次只验证了 `enable_lsp=1` 的 wacom 路径。
@@ -80,4 +81,4 @@ v4.3.2 保留原 target，在 `o3_wr_dispatch()` 的返回路径识别 `request_
 
 产物：KO 256,344 B，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`；公开发布 APK `release/o3root2-v4.3.2.apk` 14,673,800 B，sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，versionCode 40302，与 v4.2.1 同签名，可直接覆盖安装。此前的内部测试包为 14,669,702 B / `40f5dad06cb8be840aeb86344aa5bde84170b7f7688b36985c8e2614ce9a9626`，versionCode 同为 40302 但签名不同，不能覆盖正式版。wacom 链的 `o3w` 仍为 34,056 B / `feca62b7…`。
 
-证据边界：主机单测 `work/ktool/v432_unit_test.c` 与 `scripts/verify.sh` 通过；2026-12-04 在 yingtian 完成一次冷启动/wacom/LSPosed 真机回归，春秋只剩 USB 调试 warning，原 `dsp_bypass` 告警未再出现，Duck 的 execmem 与 apk_data execute 均为 DENIED/DENIED。本次只有单机单次、未导出 Maple 文本，且未逐项验证 fork/getsched 等 self 位的运行时正对照，不能扩大为所有机型/所有检测器 CLEAR。
+证据边界：维护者本地主机单测（`v432_unit_test.c`）与 `scripts/verify.sh` 通过；2026-12-04 在 yingtian 完成冷启动/wacom/LSPosed 真机回归，且已在 `v4.4.0` 上确认运行中 Activity 重建与终态保持 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`。春秋只剩 USB 调试 warning，原 `dsp_bypass` 告警未再出现，Duck 的 execmem 与 apk_data execute 均为 DENIED/DENIED。本次实测基于单机观测，未逐项验证 fork/getsched 等 self 位的运行时正对照，不能扩大为所有机型/所有检测器 CLEAR。相关底稿参见 [`../research/SELINUX_HIDE.md`](../research/SELINUX_HIDE.md)。

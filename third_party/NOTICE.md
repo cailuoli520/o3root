@@ -1,60 +1,60 @@
-# Third-party components
+# 第三方组件声明
 
-> Chinese translation: [`NOTICE.zh-CN.md`](NOTICE.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
+> English version: [`NOTICE.en.md`](NOTICE.en.md). 若中英文存在差异，以中文主版为准。
 
-This repository bundles or depends on the following third-party work. All
-rights remain with their authors; the licenses below are reproduced in spirit,
-please consult the upstream projects for the full texts.
+本仓库内置或依赖以下第三方的作品。所有权利归各自作者；下面的许可证描述仅作概括，
+完整条款请查阅上游项目。
 
-## Bundled binaries / assets
+## 内置的二进制 / 资产
 
 ### KernelSU
 
-- Upstream: https://github.com/tiann/KernelSU (GPL-3.0)
-- Bundled files:
-  - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt
-    LKM from the KernelSU v3.3.1 release (unmodified binary, 375,328 bytes).
-  - `payload/lkm/aarch64-next-android17-6.18_kernelsu.ko` — official
-    KernelSU-Next v3.4.2 LKM (unmodified binary, 473,552 bytes); upstream
-    https://github.com/KernelSU-Next/KernelSU-Next (GPL-3.0).
-  - `payload/lkm/sukisu-aarch64-android17-6.18.ko` — official SukiSU-Ultra
-    v4.2.1-r2 LKM (unmodified binary, 569,752 bytes); upstream
-    https://github.com/SukiSU-Ultra/SukiSU-Ultra (GPL-3.0).
-  - `app/assets/ksu-manager.apk` — the KernelSU manager APK (v3.3.1,
-    32680, 13,637,206 bytes), installed by the app when no manager is present.
-- Modifications are applied **at runtime by our payload**, not to the files in
-  this repository: every undefined symbol is rewritten to an absolute address
-  for the running kernel. v3.0 loads the module **unmodified** (no init patch):
-  because the payload keeps `policycap` clean, KernelSU's own `setenforce(1)`
-  does not break networking. The legacy `O3P_CODEPATCH=1` path (v1.7–v2.1
-  default) additionally patched one instruction in `.init.text` (`mov w0,#1` at
-  `+0x144`, or `+0x178` for SukiSU) to `mov w0,#0`; only the generated copy was
-  ever modified. If you redistribute a pre-patched `.ko`, keep the GPL-3.0
-  obligations in mind.
+- 上游：https://github.com/tiann/KernelSU（GPL-3.0）
+- 内置文件：
+  - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— KernelSU v3.3.1
+    release 的官方预编译 LKM（未修改的二进制，375,328 字节）。
+  - `payload/lkm/aarch64-next-android17-6.18_kernelsu.ko` —— KernelSU-Next
+    v3.4.2 的官方 LKM（未修改的二进制，473,552 字节），上游
+    https://github.com/KernelSU-Next/KernelSU-Next（GPL-3.0）。
+  - `payload/lkm/sukisu-aarch64-android17-6.18.ko` —— SukiSU-Ultra v4.2.1-r2
+    的官方 LKM（未修改的二进制，569,752 字节），上游
+    https://github.com/SukiSU-Ultra/SukiSU-Ultra（GPL-3.0）。旧管理器
+    （`com.sukisu.ultra`）专用，有意冻结。
+  - `payload/lkm/sukisu-nova-aarch64-android17-6.18.ko` —— SukiSU-Nova v3.0.0
+    的官方 LKM（未修改的二进制，619,984 字节，sha256 `823a82a7…`），上游
+    https://github.com/SukiSU-Nova/SukiSU-Nova（GPL-3.0）。新管理器
+    （`com.sukisu.nova`，内核 UAPI 6）专用，v3.3.7.3 起内置；与旧 Ultra LKM
+    互不兼容。
+  - `app/assets/ksu-manager.apk` —— KernelSU 管理器 APK（v3.3.1、32680、
+    13,637,206 字节），在没有管理器时由 App 安装。
+- 修改是**由我们的载荷在运行时施加**的，不是改本仓库里的文件：每个未定义符号被
+  改写为当前内核的绝对地址。v3.0 加载的是**未修改**的模块（不打 init 补丁）：
+  载荷保持 `policycap` 干净，KernelSU 自己的 `setenforce(1)` 不影响网络。旧
+  `O3P_CODEPATCH=1` 路径（v1.7–v2.1 默认）还会把 `.init.text` 中的一条指令
+  （`+0x144`，SukiSU 为 `+0x178`）从 `mov w0,#1` 改为 `mov w0,#0`；只改生成的
+  副本。若你再分发预打过补丁的 `.ko`，请注意 GPL-3.0 义务。
 
 ### Shizuku
 
-- Upstream: https://github.com/RikkaApps/Shizuku (Apache-2.0)
-- Consumed as Maven artifacts `dev.rikka.shizuku:{api,provider,aidl,shared}:13.1.5`
-  (fetched by `scripts/fetch-toolchain.sh`, not vendored in this repo).
+- 上游：https://github.com/RikkaApps/Shizuku（Apache-2.0）
+- 以 Maven 制品 `dev.rikka.shizuku:{api,provider,aidl,shared}:13.1.5` 使用
+  （由 `scripts/fetch-toolchain.sh` 拉取，不在本仓库 vendored）。
 
-## Build-time dependencies
+## 构建时依赖
 
-| component | license | usage |
+| 组件 | 许可证 | 用途 |
 |---|---|---|
-| Android SDK build-tools (aapt2, d8, zipalign, apksigner) | Android SDK License | app build |
-| Android platform 34 `android.jar` | Android SDK License | app compile |
-| Android NDK (clang) | LLVM/NDK licenses | payload build |
-| JDK | GPL-2.0 with Classpath Exception | javac, keytool |
-| Python 3 | PSF license | build scripts |
-| pyelftools | public domain (Unlicense) | `relink_ksu.py`, `mksymtab.py`, `kernel_cfg_btf.py` |
-| capstone | BSD-3-Clause | `kernel_cfg_btf.py` disassembly |
-| vmlinux-to-elf | GPL-3.0 | external, optional: recover symbols from the raw kernel |
+| Android SDK build-tools（aapt2、d8、zipalign、apksigner） | Android SDK License | App 构建 |
+| Android platform 34 `android.jar` | Android SDK License | App 编译 |
+| Android NDK（clang） | LLVM/NDK licenses | payload 构建 |
+| JDK | GPL-2.0 with Classpath Exception | javac、keytool |
+| Python 3 | PSF license | 构建脚本 |
+| pyelftools | public domain（Unlicense） | `relink_ksu.py`、`mksymtab.py`、`kernel_cfg_btf.py` |
+| capstone | BSD-3-Clause | `kernel_cfg_btf.py` 反汇编 |
+| vmlinux-to-elf | GPL-3.0 | 外部可选：从原始内核恢复符号 |
 
-## Not included
+## 不包含的内容
 
-- The Xiaomi OTA package and the vendor kernel image (proprietary). Only the
-  kernel SHA-256, symbol tables/offsets derived from it and the analysis
-  documents are included.
-- `android.jar`, build-tools, NDK and the Shizuku AARs — fetched locally by the
-  scripts.
+- 小米 OTA 包与厂商内核镜像（专有）。仓库只包含内核 SHA-256、由它派生的符号表/
+  偏移，以及分析文档。
+- `android.jar`、build-tools、NDK 与 Shizuku AAR —— 由脚本在本机拉取。

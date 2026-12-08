@@ -9,7 +9,7 @@
 #   NDK_CC=...                                  rebuild payload, compare sha256
 #   ANDROID_JAR/BUILD_TOOLS/SHIZUKU_JARS/...    rebuild APK, check version
 #   VERIFY_BETA=1                               also build the test variant and
-#                                               check version 4.0.0.0-o1-test
+#                                               check version 4.4.0-o1-test
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -39,8 +39,9 @@ done < <(find app payload scripts tools -name '*.py' -type f -not -path '*/build
 
 echo "== required files"
 for f in \
-  AGENTS.md AGENTS.zh-CN.md README.md README.zh-CN.md LICENSE NOTICE.md NOTICE.zh-CN.md \
-  third_party/NOTICE.zh-CN.md \
+  AGENTS.md README.md README.en.md CHANGELOG.md CHANGELOG.en.md \
+  SECURITY.md SECURITY.en.md LICENSE NOTICE.md NOTICE.en.md \
+  third_party/NOTICE.md third_party/NOTICE.en.md \
   app/AndroidManifest.xml app/build.sh app/src/o3/st/root1/Main.java \
   app/src/o3/st/root1/LongClearKo.java app/src/o3/st/root1/O1Warning.java \
   app/src/o3/st/root1/BuildInfo.java \
@@ -53,16 +54,129 @@ for f in \
   payload/lkm/aarch64-next-android17-6.18_kernelsu.ko \
   payload/lkm/sukisu-aarch64-android17-6.18.ko \
   payload/lkm/sukisu-nova-aarch64-android17-6.18.ko \
-  docs/ARCHITECTURE.md docs/SECURITY.md docs/BUILD.md docs/AGENT_HANDOFF.md \
-  docs/COMPANION-COMPATIBILITY.md \
-  docs/AGENT_HANDOFF.zh-CN.md \
-  docs/ARCHITECTURE.zh-CN.md docs/SECURITY.zh-CN.md docs/BUILD.zh-CN.md \
-  docs/history/README.md docs/history/CVE-2026-98260_FEASIBILITY.md   docs/history/CVE-2026-98260_FEASIBILITY.zh-CN.md docs/history/ROOT_ACHIEVED_OS4.0.16.md   docs/history/ALTERNATIVE_ROOT_DIRECTIONS.md docs/history/OTA_4.0.16_kernel_report.md \
-  payload/README.md payload/README.zh-CN.md tools/README.md tools/README.zh-CN.md \
-  docs/APP_O3_ROOT.md docs/TESTING_O1.md docs/TESTING_O1.zh-CN.md
+  docs/guides/BUILD.md docs/guides/BUILD.en.md \
+  docs/guides/SECURITY.md docs/guides/SECURITY.en.md \
+  docs/guides/TESTING_O1.md docs/guides/TESTING_O1.en.md \
+  docs/guides/MIRRORS.md docs/guides/MIRRORS.en.md \
+  docs/tech/ARCHITECTURE.md docs/tech/ARCHITECTURE.en.md \
+  docs/tech/PROFILES.md docs/tech/PROFILES.en.md \
+  docs/tech/O1_KERNELSU_SHADOW.md docs/tech/O1_KERNELSU_SHADOW.en.md \
+  docs/tech/COMPANION.md docs/tech/COMPANION.en.md \
+  docs/tech/PRIOR_ART.md docs/tech/PRIOR_ART.en.md \
+  docs/research/README.md docs/research/README.en.md \
+  docs/research/CVE-2026-99491.md docs/research/CVE-2026-99491.en.md \
+  docs/research/SELINUX_HIDE.md docs/research/SELINUX_HIDE.en.md \
+  docs/research/SUCCESS_RATE.md docs/research/SUCCESS_RATE.en.md \
+  docs/ops/AGENT_HANDOFF.md docs/ops/PUBLISH.md \
+  docs/history/README.md \
+  docs/history/exploration/ALTERNATIVE_ROOT_DIRECTIONS.md \
+  docs/history/exploration/CVE-2026-98260_FEASIBILITY.md \
+  docs/history/exploration/OTA_4.0.16_KERNEL_REPORT.md \
+  docs/history/milestones/ROOT_ACHIEVED_OS4.0.16.md \
+  docs/history/milestones/V3_SINGLE_REAP_DESIGN.md \
+  docs/history/logs/DEVLOG_v1.5_to_v4.1.md \
+  docs/history/logs/HANDOFF_ARCHIVE_v2_to_v4.2.md \
+  payload/README.md payload/README.en.md \
+  payload/shadow/README.md payload/shadow/README.en.md \
+  tools/README.md tools/README.en.md \
+  experiments/README.md
 do
   if [ -f "$f" ]; then ok "$f"; else bad "missing $f"; fi
 done
+
+echo "== doc links and hygiene"
+"$PY" - <<'PY'
+import os, re, sys
+from pathlib import Path
+
+root = Path('.').resolve()
+bad = 0
+
+zh_files = []
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in ('.git', 'build')]
+    for fn in filenames:
+        if fn.endswith('.zh-CN.md'):
+            zh_files.append(Path(dirpath, fn).relative_to(root).as_posix())
+if zh_files:
+    print('  FAIL  legacy .zh-CN.md files remain:', zh_files)
+    bad = 1
+else:
+    print('  ok    no *.zh-CN.md files')
+
+bilingual_bases = [
+    'README', 'CHANGELOG', 'SECURITY', 'NOTICE',
+    'third_party/NOTICE',
+    'payload/README', 'payload/shadow/README', 'tools/README',
+    'docs/guides/BUILD', 'docs/guides/SECURITY', 'docs/guides/TESTING_O1', 'docs/guides/MIRRORS',
+    'docs/tech/ARCHITECTURE', 'docs/tech/PROFILES', 'docs/tech/O1_KERNELSU_SHADOW',
+    'docs/tech/COMPANION', 'docs/tech/PRIOR_ART',
+    'docs/research/README', 'docs/research/CVE-2026-99491',
+    'docs/research/SELINUX_HIDE', 'docs/research/SUCCESS_RATE',
+]
+missing_pairs = [b for b in bilingual_bases if not (root / f'{b}.md').is_file() or not (root / f'{b}.en.md').is_file()]
+if missing_pairs:
+    print('  FAIL  incomplete bilingual pairs:', missing_pairs)
+    bad = 1
+else:
+    print('  ok    all %d bilingual doc pairs present' % len(bilingual_bases))
+
+leak_re = re.compile(r'work/(?:ktool|selhide|cve99491|yingtian_verify|sukisu_nova|selinux_hide|o1_vmlinux)|[A-Za-z0-9_-]+\.zh-CN\.md')
+link_re = re.compile(r'\[[^\]]*\]\(([^)]+)\)')
+
+broken = []
+leaks = []
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in ('.git', 'build')]
+    for fn in filenames:
+        if not fn.endswith('.md'):
+            continue
+        p = Path(dirpath, fn)
+        rel = p.relative_to(root).as_posix()
+        if rel.startswith('docs/history/') or rel.startswith('docs/evidence/') or rel.startswith('release/RELEASE_NOTES_'):
+            continue
+        in_fence = False
+        for lineno, line in enumerate(p.read_text(encoding='utf-8').splitlines(), 1):
+            stripped = line.lstrip()
+            if stripped.startswith('```'):
+                in_fence = not in_fence
+                continue
+            if leak_re.search(line):
+                leaks.append(f'{rel}:{lineno}: {line.strip()}')
+            if in_fence:
+                continue
+            # Strip inline code spans before checking markdown links.
+            clean_line = re.sub(r'`[^`]*`', '', line)
+            for m in link_re.finditer(clean_line):
+                target = m.group(1).strip()
+                if not target or target.startswith(('#', 'http://', 'https://', 'mailto:')):
+                    continue
+                target_path = target.split('#', 1)[0]
+                if not target_path:
+                    continue
+                resolved = (p.parent / target_path).resolve()
+                if not resolved.exists():
+                    broken.append(f'{rel}:{lineno}: {target}')
+
+if leaks:
+    print('  FAIL  stale .zh-CN.md / local work/ paths in active docs:')
+    for item in leaks[:20]:
+        print('       ', item)
+    bad = 1
+else:
+    print('  ok    no stale .zh-CN.md / local work/ leaks in active docs')
+
+if broken:
+    print('  FAIL  broken relative links in active docs:')
+    for item in broken[:20]:
+        print('       ', item)
+    bad = 1
+else:
+    print('  ok    no broken relative links in active docs')
+
+sys.exit(1 if bad else 0)
+PY
+[ $? -eq 0 ] || fail=1
 
 echo "== KernelSU symbol table"
 cnt=$("$PY" - <<'PY' 2>/dev/null

@@ -1,6 +1,6 @@
 # Prior art, credits, and what we adopted
 
-> 中文版：[`PRIOR-ART.zh-CN.md`](PRIOR-ART.zh-CN.md) — 中文翻译；若两者不一致，以本文件为准。
+> Chinese primary: [`PRIOR_ART.md`](PRIOR_ART.md). If the two versions differ, the Chinese primary document is authoritative.
 
 This file records the external work this project builds on **and** what we
 verified ourselves. It is deliberately concrete: every claim that shaped the
@@ -99,7 +99,7 @@ were cross-checked against our `vmlinux`.
    (`SEL_OK state=0x0100000101010100`,
    `D3PAGE slot0=0x100000 slot1=0 slot2=0 slot3=0`). Shipping the single-reap
    combination (v3a–v3c) **panicked three times** after `D3ADDR`; v3.0 ships the
-   two-reap variant instead (see `docs/V3-DESIGN.md` §Outcome).
+   two-reap variant instead (see [`../history/milestones/V3_SINGLE_REAP_DESIGN.md`](../history/milestones/V3_SINGLE_REAP_DESIGN.md) §Outcome).
 4. **(adopted, A → v3.0 default) Unaligned enforcing-only zero.** Write 8 zero
    bytes at `selinux_state - 7`: `enforcing` becomes 0 while `initialized` and
    `policycap[]` stay intact, so a later `setenforce(1)` is safe. Implemented in
@@ -185,21 +185,21 @@ section is a snapshot, not a maintained mirror.
 - Constants: `ota_extract/vmlinux.elf` (symtab/BTF) or the workspace copy;
   `grep -n "TIMER_LINK\|CRED_LINK\|SELINUX_STATE_STATIC" payload/o3p.c
   experiments/*.c`.
-- Offsets: `docs/ARCHITECTURE.md` §BTF and `payload/README.md`; `tools/`
+- Offsets: [`ARCHITECTURE.en.md`](ARCHITECTURE.en.md) §Kernel profile and [`../../payload/README.en.md`](../../payload/README.en.md); [`../../tools/README.en.md`](../../tools/README.en.md)
   regenerates the tables.
 - Payload behavior: `bash payload/build-payload.sh` and compare the printed
-  `libo3p.so` sha256 with `README.md` / `docs/BUILD.md`.
+  `libo3p.so` sha256 with [`../../README.en.md`](../../README.en.md) / [`../guides/BUILD.en.md`](../guides/BUILD.en.md).
 - Historical claims: every number above carries a commit or file; when in
   doubt prefer the code path that actually runs (see the `O3P_*` table in
-  `payload/README.md`).
+  [`../../payload/README.en.md`](../../payload/README.en.md)).
 
 ## 7. Credit and licensing
 
 - V4bel / InfinityCore — CVE-2026-98260 research and the public Ubuntu PoC; we
   re-implemented for 6.18.21 rather than copying code.
 - EAEdward/xiaomi9pmroot (MIT) — the techniques marked *(adopted)* above; no
-  source code copied; attribution given here and in `NOTICE.md`.
-- KernelSU upstreams (tiann, KernelSU-Next, SukiSU-Ultra) — unmodified GPL-3.0
-  LKMs; see `third_party/NOTICE.md`.
-- Everything else in this repository is our own work; see `LICENSE` (MIT) and
-  the disclaimer in `README.md`.
+  source code copied; attribution given here and in [`../../NOTICE.en.md`](../../NOTICE.en.md).
+- KernelSU upstreams (tiann, KernelSU-Next, SukiSU-Ultra, SukiSU-Nova) — unmodified GPL-3.0
+  LKMs; see [`../../third_party/NOTICE.en.md`](../../third_party/NOTICE.en.md).
+- Everything else in this repository is our own work; see [`../../LICENSE`](../../LICENSE) (MIT) and
+  the disclaimer in [`../../README.en.md`](../../README.en.md).

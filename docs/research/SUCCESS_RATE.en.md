@@ -1,8 +1,13 @@
 # Success-rate root cause: reclaim determinism and safe failure
 
-Status: **design reserve** — not implemented, not part of any release. Written
-2026-11-16 after the 4.0.21 success-rate regression and the 2026-11-16 02:21
-panic. Treat this as a research note, not a promise of behaviour.
+> Chinese primary: [`SUCCESS_RATE.md`](SUCCESS_RATE.md). If the two versions differ, the Chinese primary document is authoritative.
+
+Status: **reclaim v2 shipped in v3.3.7.4+** (carried unchanged in the default
+CVE-2026-98260 chain through **v4.4.0**; `8/10` cold-boot success on `yingtian`,
+`2` `SAFE_ABORT`, `0` panic). Further churn optimization remains **frozen** per
+the SLUB retention analysis below. Note that Sections 1–6 preserve the initial
+2026-11-16 pre-v3.3.7.4 investigation for historical continuity; see
+"Implementation status: v2" onward for the shipped state and harness data.
 
 ## TL;DR
 
@@ -216,14 +221,12 @@ structurally; it is also the hardest to get right.
 
 ## 7. References
 
-- `docs/ARCHITECTURE.md` — write primitive and exploit flow.
-- `docs/AGENT_HANDOFF.md` — open work #1 (second `timerqueue_del`) and #4
-  (cold-boot harness).
-- `payload/o3p.c` — `do_attempt()` (L430), `benign_cleanup()` (L306),
-  `detect_hit()` (L281), `reap_calib()` (L1506), `main()` argv (L1584).
-- Local forensic archive (not in repo): `work/yingtian_verify/rescue/ke_last_kmsg.txt`
-  and the 2026-11-16 bugreport; the exported attempt log is
-  `o3root-log-1794768593648.log`.
+- [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) — write primitive and exploit flow.
+- [`../ops/AGENT_HANDOFF.md`](../ops/AGENT_HANDOFF.md) — open work and current v4.4.0 baseline.
+- [`../../payload/o3p.c`](../../payload/o3p.c) — `do_attempt()`, `benign_cleanup()`,
+  `detect_hit()`, `reap_calib()`, `main()`.
+- Maintainer local forensic archive (uncommitted): `ke_last_kmsg.txt` and the
+  2026-11-16 bugreport / exported log `o3root-log-1794768593648.log`.
 
 ## 8. Non-goals
 
@@ -270,7 +273,7 @@ that would make failure non-fatal.
 
 ## Measured results: 10-cold-boot harness (2026-11-16 23:07-23:23)
 
-Run by a delegated subagent (`work/yingtian_verify/sr/`), one bare `o3p.bin`
+Run by an automated harness (local runner, uncommitted), one bare `o3p.bin`
 (94,112 B, defaults `skb / rounds=32 / roundms=80 / churn_round=1500`) per cold
 boot, payload args `10000 14000 300 1 6 1 8000 800`.
 
@@ -404,4 +407,4 @@ No difference. Both SAFE_ABORTs landed in adjacent cycles 10–11, i.e. clustere
 
 - Every SAFE_ABORT here is `NO_RECLAIM` with `RECLAIM done hit=0 rounds=32 pages=448000`.
 - No new kernel panic records in this window (latest LocalKernelRebootRecord entry is still the 2026-11-17 00:10:34 `rb_next` one).
-- Data: `work/yingtian_verify/sr_churn/rounds_bin.tsv`, `rounds_time.tsv`, `runs_ab/`.
+- Data: uncommitted local harness TSV/logs (`rounds_bin.tsv`, `rounds_time.tsv`, `runs_ab/`).

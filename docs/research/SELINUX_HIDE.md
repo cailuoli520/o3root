@@ -1,7 +1,8 @@
 # KernelSU「隐藏 SELinux 修改」失效分析（`selinux_hide`）
 
-> 本文由 `docs/research/SELINUX-HIDE.md` 复制并追加 §11 而成；§1–§10 保留该文件 2026-11-17 的分析原文，
-> §11 记录 v4.1.1（2026-11-18）的解决路径与真机结果。
+> English version: [`SELINUX_HIDE.en.md`](SELINUX_HIDE.en.md). 若中英文存在差异，以中文主版为准。
+>
+> 说明：§1–§10 保留 2026-11-17 的原始排查与 PoC 分析记录，§11 记录 v4.1.1（2026-11-18）的 seqno 改写解法与真机结果；当前 **v4.4.0** 沿用的 v4.3.2 `enable_lsp` 门控与 `system_server/self` 单 bit 修复见 [`../tech/COMPANION.md`](../tech/COMPANION.md)。
 
 状态：静态分析（2026-11-17），**未修改代码、未重启设备**；解决路径与真机验证见 §11（2026-11-18）。
 现象来源：用户反馈 + 实机复现（SukiSU Nova 设置里开关为 ON，检测工具仍报「检测 SELinux Policy 时发现可疑问题」）。
@@ -98,7 +99,7 @@ O1 影子模式加载的是 tiann KernelSU LKM + `payload/shadow/o3ksu_shadow.c`
 
 ### P0 修复“假 ON”（低风险、可先做）
 
-改自编译 LKM（Nova 3.0.0 源码在 `work/sukisu_nova/src`，tag 1 用 tiann 源码）：
+改自编译 LKM（本地未入库诊断源码）：
 
 - `selinux_hide_feature_set()`：enable 失败时回滚 `ksu_selinux_hide_enabled = false`，返回真实错误；
 - `hook_selinux_status_open()` 失败改为返回错误（让 `enable()` 失败）；
@@ -139,7 +140,7 @@ O1 影子模式加载的是 tiann KernelSU LKM + `payload/shadow/o3ksu_shadow.c`
 
 ## 8. 实测（yingtian / O3 / OS4.0.21，2026-11-17）
 
-用 SukiSU Nova 3.0.0 源码自编译诊断 LKM（加 readback 校验、失败回滚、`/proc` 诊断与启动自测矩阵；见 `work/selinux_hide/patched/ksu-selhide-test.ko`，
+用 SukiSU Nova 3.0.0 源码自编译诊断 LKM（加 readback 校验、失败回滚、`/proc` 诊断与启动自测矩阵；本地诊断产物 `ksu-selhide-test.ko`，
 sha256 `acb7b5e1…`），以 custom `.ko` 经 payload 加载（KALLSYMS 260/260、insmod rc=0、KSU live）。
 
 **模块 init 阶段**：
@@ -302,7 +303,7 @@ v4.1.1 的 `payload/companion/o3selhide.c` 在原有 `write_op` 重定向里增�
 | 加载 KSU + 旧 companion（只伪造 status 页，修复前） | **7** | 多出「检测 SELinux Policy」卡片（`status.sequence/policyload`、`access seqno`） |
 | 加载 KSU + 随包 companion（v4.1.1） | **6** | 与干净启动基线一致；「检测 SELinux Policy」卡片消失 |
 
-证据截图（`work/selhide_companion_seqno/`）：`det_baseline.png`（干净启动 6 项）、`det_apk2.png`（KSU + 随包 companion v4.1.1，6 项）、`det_v9.png`（修复前失败态，7 项含 SELinux 卡片）。
+证据截图（维护者本地验证存档）：`det_baseline.png`（干净启动 6 项）、`det_apk2.png`（KSU + 随包 companion v4.1.1，6 项）、`det_v9.png`（修复前失败态，7 项含 SELinux 卡片）。
 
 验证边界：
 
@@ -315,5 +316,5 @@ v4.1.1 的 `payload/companion/o3selhide.c` 在原有 `write_op` 重定向里增�
 - 版本：v4.1.1（versionCode 40101），APK `release/o3root2-v4.1.1.apk`，14,456,469 B，sha256 `8abf0f26a02902a4d7ef5be4b6eccbb07680690d88f60db9c13aa440f92a465b`。
 - companion：`payload/companion/o3selhide.ko`，224,496 B，sha256 `4c6eb682ca93efa851c7555b5066cb446b97c3fdb3d525e0709ec1fe7b0be213`；以 `assets/o3selhide.ko` 打进 APK，由 payload 在提权后、KSU 之前 `finit_module` 加载（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM=min_uid=10000`）。
 - 4.1.0 的 `hide_self` / `filter_ksu` / 伪状态页行为全部保留；App UI、payload loader 与提权链未变。
-- v4.2.0 起继续随包：该修复作为历史事实保留在上面的 v4.1.1 记录中；v4.2.0 重建了默认链载荷（`libo3p.so` 2,135,876 B / `59b396a8…`），但 companion 载体未变（`o3selhide.ko` 224,496 B / `4c6eb682…`），仍按 `O3P_COMPANION_KO` 路径在 KSU 之前加载；可选 wacom 链也会在还原 `file_systems`、加载 KSU 之前用 `ksu_relink` 加载同一 companion（详见 [`CVE-2026-99491.zh-CN.md`](CVE-2026-99491.zh-CN.md) 的 M5 一节）。
+- v4.2.0 起继续随包，可选 wacom 链也会在还原 `file_systems`、加载 KSU 之前用 `ksu_relink` 加载同一 companion（详见 [`CVE-2026-99491.md`](CVE-2026-99491.md) M5 一节）。v4.3.2 将 companion 升级至含 `enable_lsp` 门控与 `system_server/self` 单 bit `execmem` 清零的版本（256,344 B / `a3989ffc…`），v4.4.0 沿用该二进制并将 App 侧门控策略集中到 [`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java)，详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)。
 - 后续（未排期）：若要让检测器也看到一致的 `context` / 其它策略视图，需要 §10.6 的 BTF/backup-policy 路线，或继续逐条覆盖 `write_op` / LSM 调用点。

@@ -1,15 +1,14 @@
 # O1 KernelSU shadow syscall table (v3.3.7.2+)
 
-> Chinese translation: [`O1_KERNELSU_SHADOW.zh-CN.md`](O1_KERNELSU_SHADOW.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
+> Chinese primary: [`O1_KERNELSU_SHADOW.md`](O1_KERNELSU_SHADOW.md). If the two versions differ, the Chinese primary document is authoritative.
 
-**Status:** shipped in **v3.3.7.2** and carried unchanged by **v3.3.7.3**
-(`release/o3root2-v3.3.7.3.apk`, 14,407,252 B, sha256 `069c6d9f…`, versionCode 32;
-the shadow path and shim are unchanged since v3.3.7.2).
+**Status:** introduced in **v3.3.7.2** and carried unchanged through
+**v4.4.0** (`19,288 B`, sha256 `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`; see [`PROFILES.en.md`](PROFILES.en.md) for current Traditional/Adaptive/custom-`.ko` options and note that Wacom is explicitly disabled in O1 shadow mode since v4.3.3).
 It is enabled automatically only on the two analysed O1 kernels; the v3.3.5
 rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The path has
 been **community-tested once** on `jinghu` / OS4.0.5.0 (2026-11-15, v3.3.7.2:
 SELinux Enforcing, KernelSU manager showed the LKM working — see
-`evidence/o1-shadow-success-2026-11-15/`); the maintainer has **not**
+[`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)); the maintainer has **not**
 independently repeated it, and `dijun` / `violin`, the legacy generation,
 reboot-retest and manager `su` / module operations remain untested. Do not
 describe it as verified.
@@ -29,7 +28,7 @@ sock=@o3p_rootd`, `FULLROOT armed=1`, then
 Enforcing; manager v3.3.1 (32680-5) reported 工作中 [越狱模式] / LKM. This is a
 single data point: no reboot-retest, no manager `su`/authorization/module-install
 test, no second cold boot. Screenshots and the transcribed log:
-[`evidence/o1-shadow-success-2026-11-15/`](evidence/o1-shadow-success-2026-11-15/README.md).
+[`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md).
 
 ## The problem
 
@@ -216,16 +215,13 @@ rollback.
   `kernelsu` module, Enforcing, and no leftover files.
 
 Record raw logs, the kernel build string, and the APK `sha256`; see
-`docs/TESTING_O1.md` for the full report checklist.
+[`../guides/TESTING_O1.en.md`](../guides/TESTING_O1.en.md) for the full report checklist.
 
 ## Artifacts and build
 
-- Shipped APK: v3.3.7.3 `release/o3root2-v3.3.7.3.apk` (14,407,252 B,
-  `sha256 069c6d9f…`); the shadow path itself is unchanged since v3.3.7.2.
-  Embedded `assets/o3ksu_shadow.ko` 19,288 B,
-  `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`;
-  embedded `lib/arm64-v8a/libo3p.so` 2,128,828 B, `sha256 ef581602…` (the
-  v3.3.7.3 container adds a fourth LKM but the shadow code is the same).
+- Embedded `assets/o3ksu_shadow.ko`: `19,288 B`,
+  `sha256 1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`
+  (carried unchanged from v3.3.7.2 through v4.4.0; see [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md) for the original v3.3.7.2 tester evidence).
 - Build (DDK `android17-6.18` kdir required):
 
   ```bash
@@ -242,7 +238,7 @@ Record raw logs, the kernel build string, and the APK `sha256`; see
 project; it contains **no** third-party binary or source content. It links
 against kernel and KernelSU symbols at runtime (kallsyms), like the LKM loader,
 and is not derived from KernelSU sources. The bundled LKMs and manager APK
-remain unmodified upstream GPL-3.0 (see `NOTICE.md`).
+remain unmodified upstream GPL-3.0 (see [`../../NOTICE.en.md`](../../NOTICE.en.md)).
 
 ## Known issue fixed in v3.3.7.2: kCFI type ids
 
