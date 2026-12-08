@@ -3,7 +3,7 @@
 > Chinese primary: [`ARCHITECTURE.md`](ARCHITECTURE.md). If the two versions differ, the Chinese primary document is authoritative.
 
 This document describes the exploit chains and the Android/KernelSU packaging
-baseline as of **v4.4.0** (versionCode `40400`). Everything here is specific to
+baseline as of **v4.4.1** (versionCode `40401`). Everything here is specific to
 the target profiles below; see [Kernel profile](#kernel-profile) for the
 constants and porting steps.
 
@@ -16,11 +16,7 @@ constants and porting steps.
 - **Status companion (`o3selhide.ko`)**: updated in v4.3.2 (`256,344 B`, `enable_lsp`
   gate + `system_server/self` single-bit `execmem` clear); app-side parameter
   selection is centralized in `CompanionPolicy`.
-- **App architecture (`v4.3.3–v4.4.0`)**: single-source `RunStatus`, process-wide
-  `PayloadCoordinator` preserving execution across Activity recreation,
-  probe-based `AssetStore`, lock-guarded `LogStore` / on-demand `LogWriter`,
-  `CustomKoStore`, async `DiagnosticsTask`, and tablet landscape two-column UI
-  with `WindowInsets` (see [App packaging](#app-packaging)).
+- **App architecture (`v4.3.3–v4.4.1`)**: synchronized single-source `RunStatus`, process-wide `PayloadCoordinator` preserving execution/logs/`logFilter` across Activity recreation and deduplicating status lines, probe-based `AssetStore`, lock-guarded `LogStore` / on-demand `LogWriter`, `CustomKoStore`, async `DiagnosticsTask`, `ClickSupportedDevices` popup, and tablet landscape 42/58 two-column UI + portrait `640dp` max-width centering with `WindowInsets` (see [App packaging](#app-packaging)).
 
 ## Target profile
 
@@ -725,15 +721,15 @@ alive for the rest of the boot:
 
 ## App packaging
 
-- **Core packaging (`v4.4.0` / versionCode `40400`)**: The app (`o3root2.apk`,
+- **Core packaging (`v4.4.1` / versionCode `40401`)**: The app (`o3root2.apk`,
   package `o3.st.root1`, display name `Oxygen Root`) talks to Shizuku via
   `dev.rikka.shizuku:api/provider/aidl/shared`. The payload ships as
   `lib/arm64-v8a/libo3p.so` (`extractNativeLibs=true` keeps it executable) and is
   copied to `/data/local/tmp/o3p_<millis>.bin` on launch.
-- **Process-level coordination & Activity rebinding (`v4.3.3–v4.4.0`)**:
-  - `PayloadCoordinator` is a process-wide singleton holding `RunStatus`,
-    `LogStore`, an on-demand `LogWriter` (`gate.wait()` / `notifyAll()`), asset
-    readiness state, and running state. Once launched, a payload run is **never
+- **Process-level coordination & Activity rebinding (`v4.3.3–v4.4.1`)**:
+  - `PayloadCoordinator` is a process-wide singleton holding synchronized `RunStatus`,
+    `LogStore`, an on-demand `LogWriter` (`gate.wait()` / `notifyAll()`), status log
+    dedup, persistent `logFilter`, asset readiness state, `o1Profile`, and running state. Once launched, a payload run is **never
     cancelled** when the Activity finishes or goes to background; `onCreate` is
     idempotent and `bindAndSnapshot()` atomically re-attaches state and replays
     logs without duplicate headers.
@@ -749,14 +745,16 @@ alive for the rest of the boot:
   - `DiagnosticsTask` builds the diagnostic archive off the UI thread and shares
     it through the read-only `ContentProvider` (`o3.st.root1.logs`,
     `exported=false`).
-- **Two-column tablet UI & `WindowInsets` (`v4.4.0`)**:
-  `screenWidthDp >= 720 && screenWidthDp > screenHeightDp` switches to a
-  left-40% control panel + right-60% full-height LogBox; portrait tablets and
-  narrow screens stay single-column. Root padding follows system bars and display
-  cutouts via `RootInsetsListener`, recreating cleanly across width buckets.
-- **Status probing & safety gates**: Standard probing runs
-  `grep -c kernelsu /proc/modules; getenforce; pm path me.weishu.kernelsu`
-  (also reflecting Wacom's `selinux enforce=0` state during execution).
+- **Two-column tablet UI & `WindowInsets` (`v4.4.0–v4.4.1`)**:
+  `screenWidthDp >= 720 && screenWidthDp > screenHeightDp` switches to a full-width
+  header + left-42% control panel + right-58% full-height log panel; portrait
+  tablets (`>= 600dp`) center within a `640dp` max width and narrow phones stay
+  single-column. Root padding follows system bars and display cutouts via
+  `RootInsetsListener`, recreating cleanly across width buckets, while
+  `dialogBuilder()` tracks light/dark alert dialog themes.
+- **Status probing & safety gates**: Standard probing runs via `StateProbe`
+  (routing missing-permission refreshes back to the UI thread via `probeNoPerm()`)
+  and reflects Wacom's `selinux enforce=0` state during execution.
   `SAFE_ABORT reason=…` persists a lock keyed by `boot_id` until reboot.
 - **Firmware gate**: Exact `yingtian` / `lhasa` kernel
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` takes the O3 path.

@@ -10,6 +10,7 @@
   - `release/o3root2-v4.4.1.apk`（14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401` / `4.4.1`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）
   - `release/SHA256SUMS.txt`
   - `release/RELEASE_NOTES_v4.4.1.md`
+  - `release/SHORT_CHANGELOG_v4.4.1.md`
 - **镜像同步边界**：v4.3.2、v4.3.3、v4.4.0、v4.4.1 均以 Codeberg 为公开主发布源（网盘同步 05 更新包与 04 源码包）；**GitLab 私有镜像**（`https://gitlab.com/125-group1/o3rrrr`）在这些版本未自动推送，需另行授权后再推。
 - **Codeberg 可见性注意**：API 若显示仓库为 private，公开访问策略需由仓库所有者显式决定，勿擅自修改权限设置。
 
@@ -33,7 +34,7 @@ git push -u origin main --tags
 1. **构建与静态自检**：
    - 使用官方发布证书（`CN=Ennea O3V2 Patched`）执行 `app/build.sh`（勿用测试版或本地调试证书覆盖 `release/`）；
    - 将产物拷贝为 `release/o3root2-vX.Y.Z.apk`（不再保留中间 RC 副本入库）；
-   - 更新 `release/SHA256SUMS.txt`、新增 `release/RELEASE_NOTES_vX.Y.Z.md`，并更新 [`CHANGELOG.md`](../../CHANGELOG.md)（及其 `.en.md`）、[`README.md`](../../README.md)（及其 `.en.md`）与 [`AGENTS.md`](../../AGENTS.md)；
+   - 更新 `release/SHA256SUMS.txt`、新增 `release/RELEASE_NOTES_vX.Y.Z.md` 与 `release/SHORT_CHANGELOG_vX.Y.Z.md`，同步更新 [`CHANGELOG.md`](../../CHANGELOG.md)（及其 `.en.md`）、[`README.md`](../../README.md)（及其 `.en.md`）、[`AGENTS.md`](../../AGENTS.md)、[`docs/ops/AGENT_HANDOFF.md`](AGENT_HANDOFF.md) 及其余带当前版本基线的双语活跃文档（`SECURITY(.en).md`、`NOTICE(.en).md`、`docs/guides/{BUILD,SECURITY,TESTING_O1,MIRRORS}(.en).md`、`docs/tech/{ARCHITECTURE,COMPANION,PROFILES,O1_KERNELSU_SHADOW}(.en).md`、`payload/README(.en).md`、`payload/shadow/README(.en).md`）；
    - 运行 `bash scripts/verify.sh`（Windows Git Bash 下用 `PY=python`）确认全项通过且无敏感串/断链。
 2. **打标签与推送**（确认工作树干净后执行）：
 
@@ -44,7 +45,7 @@ git push -u origin main --tags
 
 3. **创建 Release 并回读校验**：
    - 上传 `release/o3root2-vX.Y.Z.apk`、`release/SHA256SUMS.txt` 与 `release/RELEASE_NOTES_vX.Y.Z.md`；
-   - **不要**上传 `VERIFY_BETA=1` 生成的内部测试包（如 `4.4.0-o1-test`），也不要把历史测试版 `v3.3.5-o1-test` 重新设为 Latest；
+   - **不要**上传 `VERIFY_BETA=1` 生成的内部测试包（如 `4.4.1-o1-test`），也不要把历史测试版 `v3.3.5-o1-test` 重新设为 Latest；
    - 发布后从网页下载 APK 重新计算 SHA-256，确认与 `release/SHA256SUMS.txt` 逐字节一致。
 
 ### 3.1 发布后短日志（每次正式发布必做）
@@ -54,7 +55,7 @@ git push -u origin main --tags
 - 文件：`release/SHORT_CHANGELOG_vX.Y.Z.md`
 - 长度：3–6 条用户可见变化，按“界面 / 状态 / 日志 / 兼容性”归类；不写内部重构、文档搬迁、测试细节，也不复制 `RELEASE_NOTES` 全文。
 - 结尾必须写升级与边界：同包名/签名、能否覆盖安装、payload/companion/o3w 是否变化、已知失败路径或未验证机型。
-- 在 `CHANGELOG.md` 本版段顶部加一行链接；给用户的发布回复里附同一短日志。
+- 在 `CHANGELOG.md` 与 `CHANGELOG.en.md` 本版段顶部加一行链接；给用户的发布回复里附同一短日志。
 - 示例：`release/SHORT_CHANGELOG_v4.4.1.md`（v4.4.0 → v4.4.1，App-only）。
 
 ## 4. versionCode 与覆盖安装规则

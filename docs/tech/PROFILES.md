@@ -2,7 +2,7 @@
 
 > English version: [`PROFILES.en.md`](PROFILES.en.md). 若中英文存在差异，以中文主版为准。
 
-Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；当前版本 `v4.4.0` / versionCode `40400`；v4.0.1 起打包 status companion，v4.3.2 升级至 256,344 B `enable_lsp` 版本；v4.1.0 起 O1 影子模式支持传统/自适应模式与自定义 `.ko`；v4.2.0 起 O3 新增可选、默认关闭的 Wacom HID UAF 链；v4.3.3 起 O1 影子模式强制禁用 Wacom，Wacom 链禁用自定义 `.ko`；v4.4.0 完成应用层模块化重构并支持平板横屏双栏与 `WindowInsets`；项目名仍是 O3 Root；包名仍 `o3.st.root1`，可覆盖升级）用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、哪条已经真机验证、以及什么时候**不要**急着拆成独立 flavor 或独立分支。
+Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；当前版本 `v4.4.1` / versionCode `40401`；v4.0.1 起打包 status companion，v4.3.2 升级至 256,344 B `enable_lsp` 版本；v4.1.0 起 O1 影子模式支持传统/自适应模式与自定义 `.ko`；v4.2.0 起 O3 新增可选、默认关闭的 Wacom HID UAF 链；v4.3.3 起 O1 影子模式强制禁用 Wacom，Wacom 链禁用自定义 `.ko`；v4.4.0–v4.4.1 完成应用层模块化重构、双栏/安全区适配与状态/日志细化；项目名仍是 O3 Root；包名仍 `o3.st.root1`，可覆盖升级）用一个 APK 同时覆盖两条差异很大的流程。这份文档记录它们在哪里分叉、哪条已经真机验证、以及什么时候**不要**急着拆成独立 flavor 或独立分支。
 
 ## 两条配置档
 
@@ -14,8 +14,8 @@ Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；当前版本 `v4
 | 自定义 `.ko` | 默认 CVE-2026-98260 链支持（`CustomKoStore` + `CustomKo` 校验）；启用 Wacom 链时忽略自定义 `.ko` | v4.1.0 起支持：影子模式下经 `O1LkmValidator` 校验（pass/warn/fail，fail 可强制尝试），默认仍用内置 tiann；自适应/自定义路径未真机验证 |
 | 可选 wacom 链 | v4.2.0 起实验性开关，默认关闭；开启后走 wacom UAF → cred 替换 → `ksu_relink` 加载内置 LKM（忽略自定义 `.ko`），与默认 CVE-2026-98260 链互斥；仅 `yingtian` 已真机验证，`lhasa` 未适配 | 不支持：v4.3.3 起 O1 影子模式显式强制禁用 Wacom（`wacom_chain` 不生效）并隐藏对应开关 |
 | 预期终态 | `uid=0`、`KSU_MODULE LIVE`、Enforcing、网络正常 | 影子：`O3SHADOW_LOAD rc=0` + Enforcing；回退：仅 rootd、Permissive |
-| 硬件状态 | `yingtian` 已真机验证（默认链 v3.3.7.4 reclaim v2 在 `OS4.0.21` 上实测 10 次冷启动 8/10、2 次 `SAFE_ABORT`、无 panic；Wacom 链 + v4.3.2 companion 在 v4.3.2/v4.4.0 已完成真机端到端与运行中重建验证） | 旧代 rootd：社区实测一次（issue #2）；影子模式：2026-11-15 社区实测一次成功（维护者未复验）；v4.1.0 的自适应模式与自定义 `.ko` 未在 O1 真机验证 |
-| 代码 | 默认链自 v3.3.7.4 冻结；v4.3.2 更新 companion (`enable_lsp`)；v4.3.3 收口 `RunStatus` 与 Wacom/O1 状态护栏；v4.4.0 抽取 `PayloadCoordinator`、`AssetStore`、`LogStore`、`LogWriter`、`CustomKoStore`、`CompanionPolicy`、`DiagnosticsTask` | payload `o3_shadow_*()`、`payload/shadow/`、`payload/companion/`、App 的 O1 门禁（`O1Profile`）与影子模式 UI / `O1LkmValidator` |
+| 硬件状态 | `yingtian` 已真机验证（默认链 v3.3.7.4 reclaim v2 在 `OS4.0.21` 上实测 10 次冷启动 8/10、2 次 `SAFE_ABORT`、无 panic；Wacom 链 + v4.3.2 companion 在 v4.3.2–v4.4.1 已完成真机端到端与运行中重建验证） | 旧代 rootd：社区实测一次（issue #2）；影子模式：2026-11-15 社区实测一次成功（维护者未复验）；v4.1.0 的自适应模式与自定义 `.ko` 未在 O1 真机验证 |
+| 代码 | 默认链自 v3.3.7.4 冻结；v4.3.2 更新 companion (`enable_lsp`)；v4.3.3 收口 `RunStatus` 与 Wacom/O1 状态护栏；v4.4.0–v4.4.1 抽取 `PayloadCoordinator`、`AssetStore`、`LogStore`、`LogWriter`、`CustomKoStore`、`CompanionPolicy`、`DiagnosticsTask`、`ClickSupportedDevices` | payload `o3_shadow_*()`、`payload/shadow/`、`payload/companion/`、App 的 O1 门禁（`O1Profile`）与影子模式 UI / `O1LkmValidator` |
 
 ## 四条路径与标记
 
@@ -33,7 +33,7 @@ Oxygen Root（v3.3.7.4 起的 App 显示名 / 启动器 label；当前版本 `v4
 
 ## 版本与发布策略
 
-- **只发一个稳定 APK**（当前 `v4.4.0`，versionCode `40400`），四条主要路径自动判定，O3 可选 Wacom 开关由用户显式开启。
+- **只发一个稳定 APK**（当前 `v4.4.1`，versionCode `40401`），四条主要路径自动判定，O3 可选 Wacom 开关由用户显式开启。
 - O1 的状态按路径分别写在 [`../../README.md`](../../README.md)、[`../guides/TESTING_O1.md`](../guides/TESTING_O1.md) 和发布说明里；
   O1 影子模式目前只有一次社区实测（2026-11-15，`jinghu` / OS4.0.5.0，维护者未复验），
   不要把它描述成维护者验证或广泛验证。v4.1.0 的 O1 改动（传统/自适应模块模式、经

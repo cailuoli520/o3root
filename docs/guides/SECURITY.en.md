@@ -2,7 +2,7 @@
 
 > Chinese primary: [`SECURITY.md`](SECURITY.md). If the two versions differ, the Chinese primary document is authoritative.
 
-**Scope:** current public release **v4.4.0** (2026-12-08, `release/o3root2-v4.4.0.apk`, 14,686,088 B, sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`, versionCode `40400`, official signer `CN=Ennea O3V2 Patched`). v4.3.3 and v4.4.0 modify only the App runtime (`PayloadCoordinator`, `AssetStore`, `LogStore`/`LogWriter`, `CustomKoStore`), 5-row status model, two-column UI, and single-file diagnostics; the underlying root chains, `o3w`, and the v4.3.2 companion (`256,344 B`, `a3989ffc…`, see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)) are unchanged. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
+**Scope:** current public release **v4.4.1** (2026-12-09, `release/o3root2-v4.4.1.apk`, 14,690,184 B, sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`, versionCode `40401`, official signer `CN=Ennea O3V2 Patched`). v4.3.3–v4.4.1 modify only the App runtime (`PayloadCoordinator`, `AssetStore`, `LogStore`/`LogWriter`, `CustomKoStore`), 5-row status model, two-column UI, log polish, and single-file diagnostics; the underlying root chains, `o3w`, and the v4.3.2 companion (`256,344 B`, `a3989ffc…`, see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)) are unchanged. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
 
 > **v4.3.3+ UI & safety clarifications:**
 > - O1 shadow mode **explicitly disables the Wacom chain toggle** (ignores any saved `wacom_chain` preference without clearing it);

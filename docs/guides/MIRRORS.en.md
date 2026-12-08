@@ -8,8 +8,8 @@ The public GitHub repository (`zsw125/o3root`) is suspended. The full git histor
 
 | Location | Access | Notes |
 |---|---|---|
-| `https://gitlab.com/125-group1/o3rrrr` | private | primary mirror (note: not auto-pushed during v4.3.2–v4.4.0) |
-| `https://codeberg.org/zsw125/1` | release mirror | primary public release host for v4.3.2 / v4.3.3 / v4.4.0 |
+| `https://gitlab.com/125-group1/o3rrrr` | private | primary mirror (note: not auto-pushed during v4.3.2–v4.4.1) |
+| `https://codeberg.org/zsw125/1` | release mirror | primary public release host for v4.3.2 / v4.3.3 / v4.4.0 / v4.4.1 |
 | Offline bundle | local | `o3root-all-*.bundle` (full branches and tags) |
 
 Restore the repository from an offline bundle:

@@ -1,10 +1,10 @@
-# Companion Compatibility and Fallbacks (`v4.4.0` Baseline / `v4.3.2` Binary)
+# Companion Compatibility and Fallbacks (`v4.4.1` Baseline / `v4.3.2` Binary)
 
 > Chinese primary: [`COMPANION.md`](COMPANION.md). If the two versions differ, the Chinese primary document is authoritative.
 >
 > This document covers the mainline status companion [`payload/companion/o3selhide.c`](../../payload/companion/o3selhide.c) and its app-side parameter gating ([`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java)).
 >
-> **Status**: **v4.4.0** (`release/o3root2-v4.4.0.apk`, `14,686,088 B`, sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`, versionCode `40400`) carries the **v4.3.2** status companion unchanged (`256,344 B`, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`). Signed with the official project certificate (`CN=Ennea O3V2 Patched`, SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`) for in-place upgrades; see [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) and [`../../release/RELEASE_NOTES_v4.4.0.md`](../../release/RELEASE_NOTES_v4.4.0.md).
+> **Status**: **v4.4.1** (`release/o3root2-v4.4.1.apk`, `14,690,184 B`, sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`, versionCode `40401`) carries the **v4.3.2** status companion unchanged (`256,344 B`, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`). Signed with the official project certificate (`CN=Ennea O3V2 Patched`, SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`) for in-place upgrades; see [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) and [`../../release/RELEASE_NOTES_v4.4.1.md`](../../release/RELEASE_NOTES_v4.4.1.md).
 
 ## 1. Design boundaries
 
@@ -18,7 +18,7 @@ v4.3.1 integrated the v31 audit logic while gating the **verified-kernel-only** 
 
 | Device / Kernel | App gate | Basis & evidence |
 |---|---|---|
-| `yingtian`, `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | **ON**, `enable_lsp=1` | Hardware-tested across v29/v30, v4.3.1, v4.3.2, and v4.4.0 (cold boot → Wacom → LSPosed soft reboot); v4.3.2 single-bit `execmem` fix eliminated the earlier check-Eros `dsp_bypass` verdict. |
+| `yingtian`, `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | **ON**, `enable_lsp=1` | Hardware-tested across v29/v30, v4.3.1, v4.3.2, v4.4.0, and v4.4.1 (cold boot → Wacom → LSPosed soft reboot); v4.3.2 single-bit `execmem` fix eliminated the earlier check-Eros `dsp_bypass` verdict. |
 | `lhasa`, same exact kernel release | **ON**, `enable_lsp=1` | Same kernel image hash recorded as `yingtian`; enabled by static kernel equality (`App` logs that `lhasa` is not independently device-tested). |
 | Other O3 kernels / unknown fingerprint | **OFF**, `enable_lsp=0` | Preserves v9 behaviour only; avoids rewriting uncalibrated `selinuxfs` response layouts. |
 | O1 (`dijun` / `jinghu` / `violin`) | **OFF**, `enable_lsp=0` | Different `selinuxfs`/policy paths from O3; companion retains v9 logic only. |

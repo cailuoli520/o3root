@@ -20,4 +20,4 @@ The earlier GitHub repository is suspended — **do not use GitHub's Security ta
 
 ## Supported versions
 
-Only the latest public release (v4.4.0) is supported. See [`docs/guides/SECURITY.en.md`](docs/guides/SECURITY.en.md) for the full threat model, runtime changes, and cleanup checklist.
+Only the latest public release (v4.4.1) is supported. See [`docs/guides/SECURITY.en.md`](docs/guides/SECURITY.en.md) for the full threat model, runtime changes, and cleanup checklist.

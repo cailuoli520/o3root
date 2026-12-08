@@ -7,12 +7,12 @@
 
 > 简短对比（v4.4.0 → v4.4.1）：[`release/SHORT_CHANGELOG_v4.4.1.md`](release/SHORT_CHANGELOG_v4.4.1.md)
 
-- **App UI 层级重排**：横屏宽屏改为 42/58 双栏（左侧状态/操作/配置，右侧全高日志），设备标题恢复全宽；平板竖屏改为 640dp 居中单列；状态行增加分隔线，选项区独立 Card；日志字号提升到 10.5sp，操作改为 Pill 芯片。
-- **状态与日志收口**：RunStatus 全量同步，StateProbe 回 UI 线程刷新；Shizuku 未安装/未运行/已授权/非 shell 模式细分；主按钮随状态切换；Wacom 改用 Switch 并保留确认弹窗；O1 跳过 KSU 的终态文案明确；binder/probe/manager 重复日志去重，导出仍保持完整。
-- **对话框与 Console**：统一 dialog 主题；测试版 Console 配色与 Insets 对齐。
-- **产物**：release/o3root2-v4.4.1.apk 14,690,184 B，sha256 6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda，versionCode 40401 / versionName 4.4.1，官方证书 454260ca…09953；scripts/verify.sh stable + beta 通过。companion/o3w/payload 未改，companion 仍为 256,344 B / a3989ffc…ff40。
-- **真机验证（2026-12-09，yingtian）**：官方 RC 覆盖安装后设备内 base.apk hash 与发布文件一致；clean boot（boot 9789ddb6…）→ Shizuku shell → Wacom 链约 50s 通过，日志含 WACOM_CHAIN rc=0、WACOM_KSU_LIVE=1、COMPANION_PARAM=min_uid=10000 enable_lsp=1、COMPANION_MODULE_LIVE=1、payload exit=0，最终 Enforcing、管理器打开；深色/浅色、横屏双栏、竖屏单列截图通过，方向/主题切换后状态保持。
-- **边界**：首次 clean boot 默认链触发 VERDICT NO_RECLAIM / SAFE_ABORT zombie=1 reboot_required=1，属既有 payload 回收失败路径（4.4.1 未改 payload），发布说明保留默认链 8/10 与失败后重启重试的边界；本版单台 yingtian、单次 Wacom E2E，lhasa/O1 边界不变。
+- **App UI 层级重排**：横屏宽屏改为 42/58 双栏（左侧状态/操作/配置，右侧全高日志），设备标题恢复全宽；平板竖屏改为 `640dp` 居中单列；状态行增加分隔线，选项区独立 `Card`；日志字号提升到 `10.5sp`，操作改为 Pill 芯片。
+- **状态与日志收口**：`RunStatus` 全量同步，`StateProbe` 回 UI 线程刷新；Shizuku 未安装/未运行/已授权/非 shell 模式细分；主按钮随状态切换；Wacom 改用 `Switch` 并保留确认弹窗；O1 跳过 KSU 的终态文案明确；`binder`/`probe`/`manager` 重复日志去重，导出仍保持完整。
+- **对话框与 Console**：统一 `dialog` 主题；测试版 `Console` 配色与 `Insets` 对齐。
+- **产物**：`release/o3root2-v4.4.1.apk` 14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401` / versionName `4.4.1`，官方证书 `454260ca…09953`；`scripts/verify.sh` stable + beta 通过。`companion`/`o3w`/`payload` 未改，`companion` 仍为 256,344 B / `a3989ffc…ff40`。
+- **真机验证（2026-12-09，`yingtian`）**：官方 RC 覆盖安装后设备内 `base.apk` hash 与发布文件一致；clean boot（boot `9789ddb6…`）→ Shizuku shell → Wacom 链约 50s 通过，日志含 `WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`，最终 `Enforcing`、管理器打开；深色/浅色、横屏双栏、竖屏单列截图通过，方向/主题切换后状态保持。
+- **边界**：首次 clean boot 默认链触发 `VERDICT NO_RECLAIM` / `SAFE_ABORT zombie=1 reboot_required=1`，属既有 payload 回收失败路径（4.4.1 未改 payload），发布说明保留默认链 `8/10` 与失败后重启重试的边界；本版单台 `yingtian`、单次 Wacom E2E，`lhasa`/O1 边界不变。
 
 ## v4.4.0 — 2026-12-08（公开发布）
 

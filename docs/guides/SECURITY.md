@@ -2,7 +2,7 @@
 
 > English version: [`SECURITY.en.md`](SECURITY.en.md). 若中英文存在差异，以中文主版为准。
 
-**适用范围：** 当前正式版 **v4.4.0**（2026-12-08，`release/o3root2-v4.4.0.apk`，14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode `40400`，官方证书 `CN=Ennea O3V2 Patched`）。v4.3.3 与 v4.4.0 仅改进 App 运行时（`PayloadCoordinator`）、5 行状态模型、双栏 UI 与单文件诊断包，**未修改**底层利用链、`o3w` 或 companion（v4.3.2 起稳定为 `256,344 B` / `a3989ffc…`，见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
+**适用范围：** 当前正式版 **v4.4.1**（2026-12-09，`release/o3root2-v4.4.1.apk`，14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401`，官方证书 `CN=Ennea O3V2 Patched`）。v4.3.3–v4.4.1 仅改进 App 运行时（`PayloadCoordinator`）、5 行状态模型、双栏 UI、日志细化与单文件诊断包，**未修改**底层利用链、`o3w` 或 companion（v4.3.2 起稳定为 `256,344 B` / `a3989ffc…`，见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
 
 > **v4.3.3+ 交互与安全边界更新**：
 > - O1 影子模式**明确禁用实验性 Wacom 内核链**（忽略持久化的 `wacom_chain` 偏好，不再展示或允许触发）；

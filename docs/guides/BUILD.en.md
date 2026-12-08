@@ -86,7 +86,7 @@ llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko
 
 ## 3.6 Status companion (`o3selhide.ko`)
 
-`payload/companion/o3selhide.ko` (256,344 B, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, shipped since v4.3.2 and unchanged in v4.3.3/v4.4.0) provides status faking, `hide_self`, `filter_ksu`, `access` seqno rewrite, and the gated `enable_lsp` handling (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)):
+`payload/companion/o3selhide.ko` (256,344 B, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, shipped since v4.3.2 and unchanged in v4.3.3–v4.4.1) provides status faking, `hide_self`, `filter_ksu`, `access` seqno rewrite, and the gated `enable_lsp` handling (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)):
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
@@ -155,7 +155,7 @@ adb shell 'grep kernelsu /proc/modules; getenforce; id'
 ```
 
 The app's LogBox shows every payload stage; its `日志` filter (`全部` / `重要` /
-`关键`) only changes what is displayed — **复制** and **导出缓存** (200,000-char cap) write
+`关键`) only changes what is displayed — **复制** and **导出日志** (200,000-char cap) write
 `Android/data/o3.st.root1/files/o3root-log-*.log` through the read-only `o3.st.root1.logs` ContentProvider, while **诊断包** bundles in-memory logs, full `run.log`, `o3w.log`, and `o3shadow_report.txt` into a single shareable file.
 
 ## Troubleshooting
@@ -174,11 +174,11 @@ The app's LogBox shows every payload stage; its `日志` filter (`全部` / `重
 
 ## Reproducibility & beta variants
 
-Current reference release (**v4.4.0**, [`release/o3root2-v4.4.0.apk`](../../release/o3root2-v4.4.0.apk)):
+Current reference release (**v4.4.1**, [`release/o3root2-v4.4.1.apk`](../../release/o3root2-v4.4.1.apk)):
 
-- APK `14,686,088` bytes, sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`, versionCode `40400` / versionName `4.4.0`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
+- APK `14,690,184` bytes, sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`, versionCode `40401` / versionName `4.4.1`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
 - Unchanged native assets (carried from v4.3.2): `libo3p.so` (`2,137,860 B`, `f164cca6…`), `assets/o3selhide.ko` (`256,344 B`, `a3989ffc…`), `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `assets/o3w` (`34,056 B`, `feca62b7…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`189,280 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
 - Local test variant (with hidden root console, not published):
-  `BETA=1 BETA_VERSION=4.4.0-o1-test BETA_CODE=40401 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.1-o1-test BETA_CODE=40402 bash app/build.sh`
   Check both stable and beta builds via `VERIFY_BETA=1 bash scripts/verify.sh`.
 - Because `app/build.sh` re-zips with fresh timestamps and re-signs, compare `classes*.dex`, `lib/arm64-v8a/libo3p.so`, and `assets/` hashes rather than the outer APK hash when verifying a rebuild.

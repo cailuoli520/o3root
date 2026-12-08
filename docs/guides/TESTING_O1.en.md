@@ -1,13 +1,13 @@
-# Testing the O1 (XRING) profile (v4.4.0)
+# Testing the O1 (XRING) profile (v4.4.1)
 
 > Chinese primary: [`TESTING_O1.md`](TESTING_O1.md). If the two versions differ, the Chinese primary document is authoritative.
 
-The **v4.4.0** stable APK (display name **Oxygen Root**, package `o3.st.root1`, versionCode `40400`) includes the O1 profile for Xiaomi `dijun` / `jinghu` / `violin` (XRING O1 SoC) and serves as the tester build for O1. No separate test APK is needed, and stable builds ship no hidden root console (see [`../tech/O1_KERNELSU_SHADOW.en.md`](../tech/O1_KERNELSU_SHADOW.en.md) for shadow-table internals).
+The **v4.4.1** stable APK (display name **Oxygen Root**, package `o3.st.root1`, versionCode `40401`) includes the O1 profile for Xiaomi `dijun` / `jinghu` / `violin` (XRING O1 SoC) and serves as the tester build for O1. No separate test APK is needed, and stable builds ship no hidden root console (see [`../tech/O1_KERNELSU_SHADOW.en.md`](../tech/O1_KERNELSU_SHADOW.en.md) for shadow-table internals).
 
-> **v4.4.0 summary:**
+> **v4.4.1 summary:**
 > - On the two analysed O1 kernels the app enables **KernelSU shadow syscall-table mode** (Traditional tiann default, experimental Adaptive, or `O1LkmValidator` custom `.ko`); other same-series builds or a shim rollback (`O3SHADOW_ROLLBACK`) fall back to `O3P_NOKSU=1` + `@o3p_rootd` (Permissive, no manager).
 > - **Wacom chain disabled on O1 shadow mode (since v4.3.3):** O1 shadow mode explicitly disables the Experimental Wacom kernel chain toggle (explaining why on tap and ignoring any saved `wacom_chain` preference).
-> - **v4.3.3 / v4.4.0 status & diagnostics:** the 5-row status card reports `影子表已加载` / `影子表未加载`, `StateProbe` checks `@o3p_rootd` in `/proc/net/unix`, granting Shizuku permission refreshes state only (tap again to run), and **诊断包** bundles logs plus `o3shadow_report.txt` for sharing.
+> - **v4.3.3–v4.4.1 status & diagnostics:** the 5-row status card reports `影子表已加载` / `影子表未加载`, `StateProbe` checks `@o3p_rootd` in `/proc/net/unix`, granting Shizuku permission refreshes state only (tap again to run), and **诊断包** bundles logs plus `o3shadow_report.txt` for sharing.
 > - **Verification limits:** only two early community runs exist (`jinghu` / OS4.0.5.0 shadow once; `jinghu` / OS4.0.0.16 rootd once), **not** repeated by the maintainer; Adaptive mode, custom `.ko`, `dijun`/`violin`, and reboot-retest remain untested.
 
 ## Verification status
@@ -19,7 +19,7 @@ The **v4.4.0** stable APK (display name **Oxygen Root**, package `o3.st.root1`, 
 | **Status companion** (`o3selhide.ko`, v4.3.2, 256,344 B) | staged on every run | `enable_lsp=0` on O1 (status fake + access seqno + filter + self-hide); check-Eros 8→6 runs were on `yingtian`, **not O1** |
 | **Optional Wacom chain** | O1 shadow | **Disabled since v4.3.3** (unsupported on O1 shadow; ignored) |
 | **Rootd-only fallback** (`O3P_NOKSU=1`, `@o3p_rootd`) | any accepted O1 build | legacy: community-tested once (`jinghu` / OS4.0.0.16); current / `dijun` / `violin` / relaxed gate: **no hardware run** |
-| v3.3.5 and older | — | **fail on OS4.0.5.0 / OS4.0.6.0** (legacy constant only); use **v4.4.0** |
+| v3.3.5 and older | — | **fail on OS4.0.5.0 / OS4.0.6.0** (legacy constant only); use **v4.4.1** |
 
 The maintainer has **not** independently verified any O1 result, `dijun` /
 `violin` remain untested, the relaxed gate (an O1 build outside the two analysed
@@ -49,7 +49,7 @@ v3.3.5 and `v3.3.5-o1-test` embed only the **legacy** O1 `selinux_state`
 constant (`0xffffffc082958630`). Testers reported that on OS4.0.5.0 / OS4.0.6.0
 the 8-byte stage-0 write at that address lands inside `selinux_avc` instead of
 clearing `enforcing`, so the run fails. v3.3.6+ carries both constants and selects
-from `uname().release`; use **v4.4.0** for both generations.
+from `uname().release`; use **v4.4.1** for both generations.
 
 ## Two O1 kernel generations
 
@@ -63,7 +63,7 @@ Both are `6.18.21-android17` images; `init_user_ns` is identical
 in the single community report; the current build is the new OTA generation.
 Check yours on the device with `uname -r`.
 
-## O1 shadow flow & runtime components (v4.4.0)
+## O1 shadow flow & runtime components (v4.4.1)
 
 The Traditional/Adaptive shadow flow and `@o3p_rootd` fallback stay unchanged: on analysed O1 kernels, the payload runs with `O3P_O1_SHADOW=1` (Wacom disabled since v4.3.3), loads the status companion (`o3selhide.ko`, `256,344 B`, `a3989ffc…`) before KSU, patches two `CALL26` sites in the in-memory LKM copy, loads `o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), and restores Enforcing (`SELINUX_RESTORE rc=0 enforce=1`). Reclaim v2 (`libo3p.so`, `2,137,860 B`, `f164cca6…`) applies unchanged.
 
@@ -120,11 +120,11 @@ is unchanged:
   Adaptive path can select another embedded fork (no O1 hardware run), and the
   fallback loads no LKM. The status companion is loaded before KSU and is not a
   fork.
-- **Payload (v4.4.0 baseline):** `libo3p.so` `2,137,860 B` (`sha256 f164cca6…`), `assets/o3ksu_shadow.ko` (`19,288 B`, `sha256 1acab527…`), and `assets/o3selhide.ko` (`256,344 B`, `sha256 a3989ffc…`).
+- **Payload (v4.4.1 baseline):** `libo3p.so` `2,137,860 B` (`sha256 f164cca6…`), `assets/o3ksu_shadow.ko` (`19,288 B`, `sha256 1acab527…`), and `assets/o3selhide.ko` (`256,344 B`, `sha256 a3989ffc…`).
 
-## Static compatibility (v4.4.0)
+## Static compatibility (v4.4.1)
 
-The v4.4.0 release keeps the O1 gates and Traditional/Adaptive shadow logic identical (O1 shadow disables the Wacom toggle since v4.3.3):
+The v4.4.1 release keeps the O1 gates and Traditional/Adaptive shadow logic identical (O1 shadow disables the Wacom toggle since v4.3.3):
 
 - **O1** (`dijun` / `jinghu` / `violin`): only the two analysed kernels (legacy
   `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` and current
@@ -167,9 +167,9 @@ the rootd path.
   shadow path the tiann KernelSU manager package `me.weishu.kernelsu` (the app
   can install the bundled manager APK); the Adaptive path expects the fork it
   will load.
-- The **v4.4.0** stable APK: `release/o3root2-v4.4.0.apk`, 14,686,088 B,
-  `sha256 F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`,
-  versionCode `40400`.
+- The **v4.4.1** stable APK: `release/o3root2-v4.4.1.apk`, 14,690,184 B,
+  `sha256 6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`,
+  versionCode `40401`.
 - **Manager/fork note:** the APK bundles four KernelSU-family LKMs
   (tiann, KernelSU-Next, legacy SukiSU-Ultra, SukiSU-Nova). The default
   **Traditional** O1 shadow path uses **tiann v3.3.1** only (this guide); the
@@ -194,14 +194,14 @@ the rootd path.
 2. Install and verify the APK:
 
    ```sh
-   adb install --no-incremental -r release/o3root2-v4.4.0.apk
+   adb install --no-incremental -r release/o3root2-v4.4.1.apk
    adb shell dumpsys package o3.st.root1 | grep -E 'versionCode|versionName'
-   # versionCode=40400  versionName=4.4.0
-   sha256sum release/o3root2-v4.4.0.apk   # F582317A…2A9A
+   # versionCode=40401  versionName=4.4.1
+   sha256sum release/o3root2-v4.4.1.apk   # 6afd4069…acda
    ```
 
-   versionCode `40400` upgrades in place over all older official builds; a locally
-   built `4.4.0-o1-test` (code `40401`) must be uninstalled before returning to release.
+   versionCode `40401` upgrades in place over all older official builds; a locally
+   built `4.4.1-o1-test` (code `40402`) must be uninstalled before returning to release.
 
 3. Open **Oxygen Root**, grant the Shizuku permission (granting refreshes status only — **tap the button again** to start), and accept the **two-step O1 warning** (risk dialog, then the checkbox that enables 开始提权). Notice that the Wacom toggle is disabled on O1 shadow mode. The O1 module-mode row shows **Traditional** (default) or **Adaptive**; custom `.ko` goes through `O1LkmValidator`.
 4. Press **开始提权 / Continue** and wait 20–120 s. `VERDICT NO_RECLAIM` may
@@ -303,9 +303,9 @@ no `-ENOSYS` window and the run continues on rootd.
 | `O3SHADOW_SYM_MISSING` | KSU symbol mismatch (manager/LKM not the stock tiann v3.3.1) — install the tiann manager, do not use another fork in shadow mode |
 | `KSU_TP_NOP pattern_not_found` | the in-memory `CALL26` site moved — shadow mode must not be forced; report the image hash |
 | `O3SHADOW_LOAD rc!=0` (check `dmesg` for the shim's own error) | `finit_module` rejected; the payload rolls back and continues on rootd |
-| `CFI failure at init_module` / `Oops - CFI` | stale shim (old 19,256 B build) — install the current release (**v4.4.0**; shim 19,288 B, type id `0x687e7b47`); the prototype must use `struct tracepoint *` |
+| `CFI failure at init_module` / `Oops - CFI` | stale shim (old 19,256 B build) — install the current release (**v4.4.1**; shim 19,288 B, type id `0x687e7b47`); the prototype must use `struct tracepoint *` |
 | `O3SHADOW_ROLLBACK` | designed fallback after a shim failure; KernelSU unloaded, no `-ENOSYS` window; report the preceding `O3SHADOW_*` line |
-| device returns `-ENOSYS` for everything | should not happen on v4.4.0 (handler is registered last and rollback unloads the LKM); reboot immediately and report |
+| device returns `-ENOSYS` for everything | should not happen on v4.4.1 (handler is registered last and rollback unloads the LKM); reboot immediately and report |
 | manager not opening in shadow mode | the app needs `me.weishu.kernelsu`; it installs the bundled manager APK if missing — accept the installer prompt |
 | Shizuku restarted in root mode (`u:r:ksu:s0`) after a KSU grant | its bounded domain refuses to exec the payload — restart the Shizuku server in shell mode (or reboot) before retrying |
 | network dead after the run | not expected on O1 (stage 0 keeps `policycap` clean); the fallback leaves SELinux Permissive, which is what this path has always done |
@@ -316,9 +316,9 @@ no `-ENOSYS` window and the run continues on rootd.
 - Device codename (`dijun` / `jinghu` / `violin`), OTA build fingerprint, and
   `uname -r`; the O1 generation from the table above. If you have the image,
   its `sha256` (`tools/` can extract it from the OTA).
-- APK `sha256` (or versionCode `40400` / `v4.4.0`), manager package/version
+- APK `sha256` (or versionCode `40401` / `v4.4.1`), manager package/version
   (`me.weishu.kernelsu`), O1 module mode (Traditional / Adaptive / custom `.ko`), and Shizuku version.
-- The **diagnostics bundle** (**诊断包**, includes in-memory logs, full `run.log`, and `/data/local/tmp/o3shadow_report.txt`) or **导出缓存** (`Android/data/o3.st.root1/files/o3root-log-*.log`), plus `dmesg`, `/proc/modules`, `getenforce`, `id`, and rootd `--shell` output.
+- The **diagnostics bundle** (**诊断包**, includes in-memory logs, full `run.log`, and `/data/local/tmp/o3shadow_report.txt`) or **导出日志** (`Android/data/o3.st.root1/files/o3root-log-*.log`), plus `dmesg`, `/proc/modules`, `getenforce`, `id`, and rootd `--shell` output.
 - Which shape the run took (shadow success / `O3SHADOW_ROLLBACK` fallback /
   relaxed-gate fallback / `SAFE_ABORT`) and the end SELinux state; whether the
   next reboot was clean.

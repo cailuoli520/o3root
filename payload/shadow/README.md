@@ -1,10 +1,10 @@
-# o3ksu_shadow（v3.3.7.2+，沿用至 v4.4.0）
+# o3ksu_shadow（v3.3.7.2+，沿用至 v4.4.1）
 
 > English version: [`README.en.md`](README.en.md). 若中英文存在差异，以中文主版为准。
 
 GPL-2.0 垫片内核模块，用于在 O1（XRING）平台解决真实 `sys_call_table` 只读导致 KernelSU LKM 无法直接落地的难题。垫片在模块内存中维护私有 469 项系统调用表副本，通过 kprobe 重定向 `invoke_syscall` 查表，并**最后**注册 KSU 的静态 `sys_enter` handler——真实表页永不被写入，任一步骤失败均直接卸载 LKM 而不会打开 `-ENOSYS` 窗口。
 
-自 **v3.3.7.2** 随包集成并原样沿用至当前 **v4.4.0**（自 v4.3.3 起 O1 影子模式同时显式禁用实验性 Wacom 链）。目前仅在两代精确分析的 O1 内核上自动启用；`jinghu` / OS4.0.5.0 上已有**一次社区实测成功**（2026-11-15：SELinux Enforcing，KernelSU 管理器显示 LKM 工作中，证据见 [`../../docs/evidence/o1-shadow-success-2026-11-15/README.md`](../../docs/evidence/o1-shadow-success-2026-11-15/README.md)），但**维护者未独立复验**，旧代、`dijun`/`violin`、重启复测及管理器 `su`/模块操作均未验证。完整设计文档见 [`../../docs/tech/O1_KERNELSU_SHADOW.md`](../../docs/tech/O1_KERNELSU_SHADOW.md)。
+自 **v3.3.7.2** 随包集成并原样沿用至当前 **v4.4.1**（自 v4.3.3 起 O1 影子模式同时显式禁用实验性 Wacom 链）。目前仅在两代精确分析的 O1 内核上自动启用；`jinghu` / OS4.0.5.0 上已有**一次社区实测成功**（2026-11-15：SELinux Enforcing，KernelSU 管理器显示 LKM 工作中，证据见 [`../../docs/evidence/o1-shadow-success-2026-11-15/README.md`](../../docs/evidence/o1-shadow-success-2026-11-15/README.md)），但**维护者未独立复验**，旧代、`dijun`/`violin`、重启复测及管理器 `su`/模块操作均未验证。完整设计文档见 [`../../docs/tech/O1_KERNELSU_SHADOW.md`](../../docs/tech/O1_KERNELSU_SHADOW.md)。
 
 ## 构建
 

@@ -59,13 +59,10 @@
 
 ## 待办 / 后续候选
 
-1. **App v4.4.x UI 与运行态打磨（4.4.1 已发布）**：
-   - 已由 v4.4.1 真机验证：启动/转屏去重 `binder` 与 `probe` 日志、横竖屏 `recreate()` 持久化 `logFilter`、`RunStatus` 全量 `synchronized`、状态驱动中文主按钮/Shizuku 授权区分/兼容弹窗主题修复、`WindowInsets` 宽竖屏居中与选项开关 Card 化、`o1Profile` 无头退出修正；
-   - post-run E2E 已覆盖 `KernelSU 已加载` / `打开 KernelSU` 终态、深/浅色与横/竖屏；Wacom 链通过，默认链首次 `NO_RECLAIM` 作为既有可靠性问题保留。
-2. **Wacom 链 `@o3p_rootd` 生命周期补齐**：目前 Wacom 链加载完 KSU 后未拉起 `@o3p_rootd`（探针报告 `rootd=0`）。
-3. **O1 硬件独立复验**：收集 O1 影子模式冷启/重启/`su`/模块操作、自适应模式、自定义 `.ko` 及 `dijun`/`violin` 实测日志；核对 `o3selhide` 在 `enable_lsp=0` 路径的加载检查。
-4. **`lhasa` 与 Wacom 扩展**：取得 `lhasa` 实机验证与 `lhasa` Wacom 偏移/符号适配；排查默认僵尸链下 ADB Root 挂起根因。
-5. **长期工程与研究项**：原版 Shizuku 端到端实测；消除第二次 `timerqueue_del` `WARN`；`rootd` 随机后缀 + token 加固；Kernel profile JSON 化生成头文件；pstore 读取通道（当前受阻）；源码重编匹配 GKI 的 KernelSU LKM（消除 ABI 错配）。
+1. **Wacom 链 `@o3p_rootd` 生命周期补齐**：目前 Wacom 链加载完 KSU 后未拉起 `@o3p_rootd`（探针报告 `rootd=0`）。
+2. **O1 硬件独立复验**：收集 O1 影子模式冷启/重启/`su`/模块操作、自适应模式、自定义 `.ko` 及 `dijun`/`violin` 实测日志；核对 `o3selhide` 在 `enable_lsp=0` 路径的加载检查。
+3. **`lhasa` 与 Wacom 扩展**：取得 `lhasa` 实机验证与 `lhasa` Wacom 偏移/符号适配；排查默认僵尸链下 ADB Root 挂起根因。
+4. **长期工程与研究项**：原版 Shizuku 端到端实测；消除第二次 `timerqueue_del` `WARN`；`rootd` 随机后缀 + token 加固；Kernel profile JSON 化生成头文件；pstore 读取通道（当前受阻）；源码重编匹配 GKI 的 KernelSU LKM（消除 ABI 错配）。
 
 ## 开发与复现速查
 

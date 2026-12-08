@@ -2,7 +2,7 @@
 
 > English version: [`O1_KERNELSU_SHADOW.en.md`](O1_KERNELSU_SHADOW.en.md). 若中英文存在差异，以中文主版为准。
 
-**状态**：v3.3.7.2 引入，沿用至当前 **v4.4.0**（垫片 `o3ksu_shadow.ko` 大小 `19,288 B`，sha256 `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`；O1 传统/自适应/自定义 `.ko` 选项见 [`PROFILES.md`](PROFILES.md)，v4.3.3 起 O1 影子模式显式禁用 Wacom）。仅在两代精确分析过的 O1 内核上自动启用；v3.3.5 的纯 rootd 路径（`O3P_NOKSU=1`、`@o3p_rootd`）保留作回退。该路径目前仅在 `jinghu` / OS4.0.5.0 上有**一次社区实测成功**（2026-11-15，v3.3.7.2：SELinux Enforcing、KernelSU 管理器显示 LKM 工作中，证据见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)）；**维护者未独立复验**，`dijun` / `violin`、旧代内核、重启复测以及管理器 `su` / 模块安装仍未验证，请勿将其表述为“已全面验证”。
+**状态**：v3.3.7.2 引入，沿用至当前 **v4.4.1**（垫片 `o3ksu_shadow.ko` 大小 `19,288 B`，sha256 `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`；O1 传统/自适应/自定义 `.ko` 选项见 [`PROFILES.md`](PROFILES.md)，v4.3.3 起 O1 影子模式显式禁用 Wacom）。仅在两代精确分析过的 O1 内核上自动启用；v3.3.5 的纯 rootd 路径（`O3P_NOKSU=1`、`@o3p_rootd`）保留作回退。该路径目前仅在 `jinghu` / OS4.0.5.0 上有**一次社区实测成功**（2026-11-15，v3.3.7.2：SELinux Enforcing、KernelSU 管理器显示 LKM 工作中，证据见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)）；**维护者未独立复验**，`dijun` / `violin`、旧代内核、重启复测以及管理器 `su` / 模块安装仍未验证，请勿将其表述为“已全面验证”。
 
 ## 首次真机实测（2026-11-15）
 

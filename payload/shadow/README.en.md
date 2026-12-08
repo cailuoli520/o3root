@@ -1,4 +1,4 @@
-# o3ksu_shadow (v3.3.7.2+, carried through v4.4.0)
+# o3ksu_shadow (v3.3.7.2+, carried through v4.4.1)
 
 > Chinese primary: [`README.md`](README.md). If the two versions differ, the Chinese primary document is authoritative.
 
@@ -9,7 +9,7 @@ it with a kprobe, and registers KSU's static `sys_enter` handler **last** — so
 the real table is never written and a failure never opens the `-ENOSYS` window
 (the LKM is unloaded again instead).
 
-Shipped since **v3.3.7.2** and carried unchanged through **v4.4.0**. Enabled
+Shipped since **v3.3.7.2** and carried unchanged through **v4.4.1**. Enabled
 automatically only on the two analysed O1 kernels (O1 shadow mode also explicitly
 disables the experimental Wacom chain since v4.3.3). The shadow path has been
 **community-tested once** (`jinghu` / OS4.0.5.0, 2026-11-15: SELinux Enforcing,

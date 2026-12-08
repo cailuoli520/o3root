@@ -20,4 +20,4 @@
 
 ## 支持版本与风险说明
 
-仅支持当前最新正式版本（v4.4.0）。完整的威胁模型、运行时修改清单与重启恢复步骤见 [`docs/guides/SECURITY.md`](docs/guides/SECURITY.md)。
+仅支持当前最新正式版本（v4.4.1）。完整的威胁模型、运行时修改清单与重启恢复步骤见 [`docs/guides/SECURITY.md`](docs/guides/SECURITY.md)。
