@@ -163,7 +163,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         boolean firstStart = coordinator.claimStartup();
         replayCoordinator(snapshot);
         if (firstStart) {
-            append("Oxygen Root v" + BuildInfo.VERSION + " · CVE-2026-98260");
+            append("Oxygen Root v" + BuildInfo.VERSION);
             append("payload=" + payloadPath);
         }
         assets = AssetStore.open(this);
@@ -191,7 +191,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         wacomChain = getSharedPreferences(PREFS, 0).getBoolean("wacom_chain", false);
         if (firstStart && assets.hasWacom()) {
-            append("组件就绪：Wacom 实验链（o3w）");
+            append("组件就绪：CVE-2026-99491 · Wacom 实验链（o3w）");
         }
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
@@ -501,9 +501,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         } else if (o1Profile) {
             status.setChain("O1 rootd（不加载 LKM）", RunStatus.ACCENT);
         } else if (wacomChain) {
-            status.setChain("Wacom 实验链", RunStatus.WARN);
+            status.setChain("CVE-2026-99491 · Wacom 实验链", RunStatus.WARN);
         } else {
-            status.setChain("CVE-2026-98260 默认链", RunStatus.MUTED);
+            status.setChain("CVE-2026-98260 · 默认链", RunStatus.MUTED);
         }
     }
 
@@ -519,16 +519,26 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         String chain;
+        boolean warnPill = false;
         if (o1ShadowActive) {
             chain = "O1 影子表";
+            warnPill = o1Adaptive;
         } else if (o1Profile) {
             chain = "O1 rootd";
         } else if (wacomChain) {
-            chain = "Wacom 实验链";
+            chain = "99491 实验";
+            warnPill = true;
         } else {
-            chain = "默认链";
+            chain = "98260 默认";
         }
         subView.setText("v" + BuildInfo.VERSION + " · " + chain);
+        if (warnPill) {
+            subView.setTextColor(WARN);
+            subView.setBackground(roundStroked(WARN_BG, 10, WARN_EDGE));
+        } else {
+            subView.setTextColor(ACCENT);
+            subView.setBackground(roundStroked(CHIP_BG, 10, CHIP_EDGE));
+        }
     }
 
     /** The only method allowed to write the status card and warning banner. */
@@ -666,7 +676,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         titleRow.addView(title, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView sub = text("v" + BuildInfo.VERSION + " · 默认链", 11, ACCENT, false);
+        TextView sub = text("v" + BuildInfo.VERSION + " · 98260 默认", 11, ACCENT, false);
         subView = sub;
         sub.setPadding(dp(10), dp(4), dp(10), dp(4));
         sub.setBackground(roundStroked(CHIP_BG, 10, CHIP_EDGE));
@@ -838,8 +848,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         wacomRow.setOnClickListener(new ClickWacomMode(this));
         LinearLayout wacomTextCol = new LinearLayout(this);
         wacomTextCol.setOrientation(LinearLayout.VERTICAL);
-        wacomTitleView = text("实验性 Wacom 内核链", 13, TEXT, false);
-        wacomModeView = text("已关闭（默认走 CVE-2026-98260 链）", 11, MUTED, false);
+        wacomTitleView = text("Wacom 实验链（CVE-2026-99491）", 13, TEXT, false);
+        wacomModeView = text("已关闭（当前使用 CVE-2026-98260 默认链）", 11, MUTED, false);
         wacomModeView.setPadding(0, dp(2), dp(8), 0);
         wacomTextCol.addView(wacomTitleView);
         wacomTextCol.addView(wacomModeView);
@@ -2643,8 +2653,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         wacomModeView.setText(wacomChain
-                ? "已开启（本次使用 Wacom UAF 替代默认链）"
-                : "已关闭（默认使用 CVE-2026-98260 链）");
+                ? "已开启（当前使用 CVE-2026-99491 实验链）"
+                : "已关闭（当前使用 CVE-2026-98260 默认链）");
         wacomModeView.setTextColor(wacomChain ? WARN : MUTED);
         if (wacomSwitch != null) {
             wacomSwitch.setChecked(wacomChain);
@@ -2695,8 +2705,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         dialogBuilder()
-                .setTitle("开启实验性 Wacom 内核链")
-                .setMessage("开启后将替代默认的 CVE-2026-98260 提权链：\n\n"
+                .setTitle("开启 Wacom 实验链（CVE-2026-99491）")
+                .setMessage("开启后将切换为 CVE-2026-99491 · Wacom 实验链，替代 CVE-2026-98260 默认链：\n\n"
                         + "• 无僵尸进程与 POSIX timer，避免 reap 触发的 rb_next 内核崩溃；\n"
                         + "• 提权瞬间会短暂接管内核 file_systems 并在加载模块前自动还原校验；\n"
                         + "• 每次冷启动仅可尝试一次，失败可能需要重启设备，且本次忽略自定义 .ko。\n\n"
@@ -2718,7 +2728,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         box.addView(cb, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         AlertDialog.Builder b = dialogBuilder();
-        b.setTitle("O1 实验性 Wacom 链（未经真机验证）");
+        b.setTitle("O1 Wacom 实验链（CVE-2026-99491，未经真机验证）");
         b.setMessage("这是仅按 O1 当前内核放行的实验路径：\n"
                 + "• 结构体偏移已用 O1/O3 反汇编 + O3 BTF 静态核对（与 O3 一致），"
                 + "但整链时序/竞态未在 O1 硬件上跑过；\n"

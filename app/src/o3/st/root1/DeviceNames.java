@@ -71,9 +71,9 @@ final class DeviceNames {
     }
 
     static String supportedDetail() {
-        return "O3 主力机型（CVE-2026-98260 默认链 + 伴生隐藏）：\n"
-                + "• Xiaomi Pad 9 Pro Max（yingtian）— 已完成冷启动与 Wacom 实验链真机验证\n"
-                + "• Xiaomi 18 Fold（lhasa）— 与 yingtian 同一内核镜像，门禁通过（未单独真机验证；Wacom 未适配）\n\n"
+        return "O3 主力机型（CVE-2026-98260 默认链 / CVE-2026-99491 Wacom 实验链 + 伴生隐藏）：\n"
+                + "• Xiaomi Pad 9 Pro Max（yingtian）— 已完成 CVE-2026-98260 默认链与 CVE-2026-99491 实验链真机验证\n"
+                + "• Xiaomi 18 Fold（lhasa）— 与 yingtian 同一内核镜像，门禁通过（未单独真机验证；CVE-2026-99491 未适配）\n\n"
                 + "O1 实验性机型（dijun / jinghu / violin）：\n"
                 + "• Xiaomi Pad 7 Ultra（jinghu）— 社区实测通过（影子表 / skip-KSU）\n"
                 + "• Xiaomi 15S Pro（dijun）/ Xiaomi Pad 7S Pro（violin）— 同系列门禁放行（未真机验证）\n\n"
