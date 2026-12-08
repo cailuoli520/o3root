@@ -1,13 +1,16 @@
-# O3 Root — 一体化 APK 开发日志（CVE-2026-98260 + KernelSU）
+# O3 Root — 一体化 APK 开发日志（v1.5 – v4.1.0，历史归档）
 
 一句话：装一个 APK，点一次按钮，在**没有电脑、没有 root** 的机器上完成
 提权 → SELinux 关闭 → 加载 KernelSU LKM → 自动打开 KernelSU 管理器。
 
-> 说明：本文件是开发过程的原始日志，保留当时的目录名（`work/`、`app5/`、`ota_extract/` 等）。仓库中的正式位置是 `payload/`（载荷与内核符号）、`app/`（APK 源码）、`docs/`（本目录）。接手开发请先读根目录 `AGENTS.md`。
+> **历史冻结归档（只读，v1.5 – v4.1.0）**：本文件保留开发过程的原始流水账与早期目录名（`work/`、`app5/`、`ota_extract/` 等），**不再同步更新**。
+> 当前版本状态、架构与交接请看 [`README.md`](../../../README.md)、[`CHANGELOG.md`](../../../CHANGELOG.md)、[`docs/tech/ARCHITECTURE.md`](../../tech/ARCHITECTURE.md) 与 [`docs/ops/AGENT_HANDOFF.md`](../../ops/AGENT_HANDOFF.md)。
 
 ## 产物（v1.8，历史）
 
-> 当前发布件是 **v3.3.7.3**（稳定版，2026-11-16）：`release/o3root2-v3.3.7.3.apk`
+> **注意**：下段“当前发布件是 v3.3.7.3”等表述属于 2026-11-16 当时的开发日志原文，现行发布请以 `README.md` 与 `CHANGELOG.md` 为准。
+>
+> 当时发布件为 **v3.3.7.3**（2026-11-16）：`release/o3root2-v3.3.7.3.apk`
 > （14,407,252 B，sha256
 > `069c6d9ff95122fc2202c7983c0bc2950156aa672912d744fa2430fa14e19a51`，
 > versionCode 32）；它把内置 LKM 从三种扩到四种（新增 SukiSU-Nova v3.0.0，

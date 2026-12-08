@@ -1,8 +1,6 @@
 # yingtian OS4.0.16.0 OTA 内核提取与 EnneaO3V2 通路核验报告
 
-> **Reference (partially superseded 2026-10-25)** — the OTA extraction and kernel constants are
-> still accurate and used by the payload; the EnneaO3V2 route audit in this file is obsolete
-> (both CVEs it covers are patched in OS4.0.16). Mainline: release v3.0.
+> **历史冻结归档（部分取代于 2026-10-25）**：OTA 提取方法与内核常量仍具参考价值（现行常量见 [`docs/tech/ARCHITECTURE.md`](../../tech/ARCHITECTURE.md)）；文中 EnneaO3V2 通路审计已过时（两个 CVE 在 OS4.0.16 中已修补）。
 
 
 - 生成时间：2026-10-23 14:50 (UTC+8)

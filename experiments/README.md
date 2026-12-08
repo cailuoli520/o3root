@@ -1,7 +1,9 @@
 # experiments — branch `exp/v3-tracepoint` (merged as v3.0)
 
+> **历史原型归档（已冻结）**：本目录保留 `exp/v3-tracepoint` 分支的研究原型代码与原始英文说明。v3.0 已合并其中方案 A（two-reap + enforcing-only 零写），现行主线为 **v4.4.0**，架构说明见 [`docs/tech/ARCHITECTURE.md`](../docs/tech/ARCHITECTURE.md)，历史索引见 [`docs/history/README.md`](../docs/history/README.md)。
+
 Prototypes for the v3 direction suggested by [EAEdward/xiaomi9pmroot](https://github.com/EAEdward/xiaomi9pmroot)
-(MIT). See `docs/PRIOR-ART.md` for the comparison and the credit.
+(MIT). See [`docs/tech/PRIOR_ART.md`](../docs/tech/PRIOR_ART.md) for the comparison and the credit.
 
 **Status:** A is the shipped default since v3.0 (two-reap payload); B/C/D remain
 prototypes. The single-reap combination of A+D was attempted as v3a and panicked
@@ -261,7 +263,7 @@ Build them with the NDK clang like any other host-side test.
 
 The A+D single-reap combination was shipped behind `O3P_D3V3` and attempted as
 v3a/v3b/v3c; all three cold boots panicked shortly after `D3ADDR` (see
-`docs/V3-DESIGN.md`). v3.0 therefore ships the **two-reap** payload: A
+[`docs/history/milestones/V3_SINGLE_REAP_DESIGN.md`](../docs/history/milestones/V3_SINGLE_REAP_DESIGN.md)). v3.0 therefore ships the **two-reap** payload: A
 (enforcing-only zero) in stage 0 and the proven `task_cred` swap in stage 1, with
 KernelSU loaded without the init patch. B/C remain validated prototypes but are
 not in the shipped payload.

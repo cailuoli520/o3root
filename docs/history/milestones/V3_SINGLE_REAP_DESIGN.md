@@ -1,5 +1,7 @@
 # v3 payload design (historical; shipped as two-reap v3.0)
 
+> **历史冻结归档（只读）**：本文件记录 `exp/v3-tracepoint` 分支探索的 **single-reap** 方案（v3a/v3b/v3c 三次触发 panic 后已废弃），保留英文原稿供研究参考；v3.0 实际采用 two-reap 方案，现行架构见 [`docs/tech/ARCHITECTURE.md`](../../tech/ARCHITECTURE.md)。
+
 Status: this document records the **single-reap** design explored on branch
 `exp/v3-tracepoint`. That variant (v3a/v3b/v3c) panicked three times and was
 abandoned; v3.0 ships a **two-reap** variant that keeps the enforcing-only zero

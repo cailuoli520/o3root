@@ -1,9 +1,7 @@
 # CVE-2026-98260 完整 root 达成报告（HyperOS OS4.0.16.0.XBMCNXM / 内核 6.18.21）
 
-> **Historical (first-generation chain; superseded 2026-10-25)** — this is the original
-> proof-of-concept run (shell-domain t32 payload, manual command channel). The shipped flow is
-> the v3.0 app (`Shizuku shell -> two-reap v3 -> KernelSU`); keep this as the first full-root
-> evidence report, not as usage instructions.
+> **历史冻结归档（初代 PoC，已于 2026-10-25 取代）**：这是首次完整达成 root 的原始验证记录（shell 域 `t32` 载荷 + 手工命令通道）。
+> 当前主线已由应用内链实现，见 [`README.md`](../../../README.md) 与 [`docs/tech/ARCHITECTURE.md`](../../tech/ARCHITECTURE.md)。本文仅保留作为首例实证，不可作为使用指引。
 
 
 日期：2026-10-24（设备 boot_id 1b71aad5-73b0-4275-81a1-ce40712c2be5 未变）

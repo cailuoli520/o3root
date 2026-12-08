@@ -1,16 +1,13 @@
 # yingtian（小米平板 9 Pro Max / XRING O3）替代 root 方向调研
 
-> **Historical (superseded 2026-10-25)** — written before CVE-2026-98260 was found, when an
-> unlock + Magisk route looked like the only path. It is kept for the research record only;
-> the current mainline is the in-app chain in `README.md` / `docs/ARCHITECTURE.md`
-> (release v3.0). Do not follow its unlock recommendations for this device.
+> **历史冻结归档（已于 2026-10-25 取代）**：写于发现 CVE-2026-98260 之前，当时解锁 + Magisk 被视为唯一可能路径。
+> 当前主线为免解锁的应用内提权链，见 [`README.md`](../../../README.md) 与 [`docs/tech/ARCHITECTURE.md`](../../tech/ARCHITECTURE.md)。请勿按本文解锁建议操作本机型。
 
-
-> **状态更新（2026-10-23 18:28）**：用户决定暂不走解锁路径，保留经验待后续进展；本文件仅作备查，不执行解锁。归档要点见 `notes/05_ALTERNATIVE_DIRECTIONS.md`（原工作区文件，未随仓库分发）。
+> **状态更新（2026-10-23 18:28）**：用户决定暂不走解锁路径，保留经验待后续进展；本文件仅作备查，不执行解锁。归档要点见维护者早期工作区笔记（未随仓库分发）。
 
 - 日期：2026-10-23
 - 设备：Xiaomi Pad 9 Pro Max（代号 yingtian，型号 M367FC），**玄戒 O3（XRING O3）自研 SoC**，HyperOS 4.0 / Android 17.0，当前系统 OS4.0.16.0.XBMCNXM
-- 前提：现有 EnneaO3V2 的 APK 路线与脚本路线均已在 4.0.16 上失效（见 [OTA_4.0.16_kernel_report.md](OTA_4.0.16_kernel_report.md)）、bootloader 锁定、设备已拔出
+- 前提：现有 EnneaO3V2 的 APK 路线与脚本路线均已在 4.0.16 上失效（见 [OTA_4.0.16_KERNEL_REPORT.md](OTA_4.0.16_KERNEL_REPORT.md)）、bootloader 锁定、设备已拔出
 
 ## 一、方向总览（按可行性排序）
 
