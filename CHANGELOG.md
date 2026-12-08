@@ -1,6 +1,7 @@
-# 更新日志（简明版）
+# 更新日志（Changelog）
 
-> 完整技术细节见 `docs/AGENT_HANDOFF.md` 与 `docs/research/`；这里只列用户可见的变化。
+> English version: [`CHANGELOG.en.md`](CHANGELOG.en.md). 若中英文存在差异，以中文主版为准。
+> 本文件是**全版本演变与发布校验指纹的唯一记录处**，按版本号严格倒序排列。技术细节与设计分析见 [`docs/tech/`](docs/tech/ARCHITECTURE.md) 与 [`docs/research/`](docs/research/README.md)。
 
 ## v4.4.0 — 2026-12-08（公开发布）
 
@@ -9,10 +10,10 @@
 - **重绑复核**：修复用户审计的 5 点（headless `SAFE_ABORT` 的 boot_id/终态、`onCreate` 幂等、`bindAndSnapshot` 原子重绑、已加载 KSU 的阶段行、运行态按钮），提交 `81189ed`。真机在 Wacom payload 运行中用 `wm density 420` 强制 Activity 重建：重绑后仍显示“载荷运行中”、按钮“运行中…”，payload 继续跑完；恢复 density 后 Activity 再次重建。两次重建后启动版本头、资产行、固件门禁行和 `payload exit=0` 在 UI dump 中均只有 1 份；最终 KSU 加载、Enforcing、伴生参数正确。
 - **资产/状态细化**：按复核意见，`AssetStore` 改为对 6 个固定资产逐个 `open()`/`close()` 探测，不再依赖 `AssetManager.list("")`；普通 `adb install -r` 增量安装后三类资产仍显示就绪（首次启动可能受 IncrementalFS 影响较慢）。`PayloadCoordinator` 同时识别 Wacom 的 `selinux enforce=0`；`Main.onLine()` 只追加日志并投递 `RefreshTask`，删除重复的 `StatusTask`/`statusNow`/`cacheCompanion`；移除 `RunStatus.Snapshot/restore`，`checkFirmware()` 在 `coordinator.hasRunState()` 时跳过 gate/warning/phase/KSU 写入，避免重建回滚运行状态。提交 `463f76b`。
 - **宽屏 UI 与安全区**：横屏且 `screenWidthDp >= 720` 时左侧约 40% 放标题/状态/主按钮/配置，右侧 60% 放全高日志；窄屏回退单列。root 改用 `WindowInsets`（system bars + cutout），日志操作与 KO/Wacom 次级操作提升到 48dp 触控高度；状态卡标签与长参数值分开占位，避免窄栏换行挤压。
-- **验证**：`scripts/verify.sh` stable + beta 通过（4.4.0 / 40400；4.4.0-o1-test / 40401）。冷启动后跑通 Wacom 链：KSU 加载、`uid=0`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`；日志与完成态正确。运行中 `selinux enforce=0` 现能在状态卡显示为 `Permissive`，density 重建后仍保持“载荷运行中”，完成后恢复 `Enforcing`；启动行均只有 1 份。详见 `work/ktool/APP-4.4.0-REBIND-TEST.md` 与 `work/ktool/APP-4.4.0-AUDIT-FIX.md`。
+- **验证**：`scripts/verify.sh` stable + beta 通过（4.4.0 / 40400；4.4.0-o1-test / 40401）。冷启动后跑通 Wacom 链：KSU 加载、`uid=0`、`COMPANION_PARAM=min_uid=10000 enable_lsp=1`、`COMPANION_MODULE_LIVE=1`、`payload exit=0`；日志与完成态正确。运行中 `selinux enforce=0` 现能在状态卡显示为 `Permissive`，density 重建后仍保持“载荷运行中”，完成后恢复 `Enforcing`；启动行均只有 1 份（维护者离线测试记录，未入库）。
 - **产物**：正式 APK `release/o3root2-v4.4.0.apk` 14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode 40400 / versionName 4.4.0，官方证书 `454260ca…09953`（与 v4.3.3 相同，可直接覆盖升级）。
-- **官方 RC**：`work/ktool/o3root2-v4.4.0-rc.apk` 14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，官方证书 `454260ca…09953`。已安装，设备内 base.apk hash 一致；横屏双栏、竖屏单列、安全区截图通过。冷启动 boot `3ed72bed…` 上默认链完整跑通：`UID 0`、`KSU_MODULE LIVE`、`payload exit=0`、最终 Enforcing、管理器正常打开；证据 `work/ktool/rc_done.png`。
-- **覆盖安装**：v4.3.3→4.4.0 RC 已验证：卸载 RC→安装官方 v4.3.3→开启 Wacom→`adb install -r RC`，versionCode 40400、`firstInstallTime` 保留、Wacom 开关继承。直接降级到 v4.3.3 被系统 `INSTALL_FAILED_VERSION_DOWNGRADE` 拒绝，属预期版本约束。详见 `work/ktool/RC-4.4.0-FINAL-CHECKS.md`。
+- **官方 RC 与端到端验证**：同代码与同官方证书 RC 包（14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`）在设备内验证 hash 一致；横屏双栏、竖屏单列、安全区截图通过。冷启动 boot `3ed72bed…` 上默认链完整跑通：`UID 0`、`KSU_MODULE LIVE`、`payload exit=0`、最终 Enforcing、管理器正常打开。
+- **覆盖安装**：v4.3.3→4.4.0 RC 已验证（卸载测试态 → 安装官方 v4.3.3 → 开启 Wacom → `adb install --no-incremental -r` 升级 4.4.0），versionCode 40400、`firstInstallTime` 保留、Wacom 开关继承；直接降级到 v4.3.3 被系统 `INSTALL_FAILED_VERSION_DOWNGRADE` 拒绝，属预期版本约束。
 - **发布状态**：v4.4.0 已进入正式发布流程；`release/SHA256SUMS.txt`、release notes 和网盘 05/04 以此文件为准。companion/o3w/payload 未改；GitLab/GitHub 不推送。
 
 ## v4.3.3 — 2026-12-07（公开发布）
@@ -35,29 +36,13 @@
 - **签名**：正式包使用项目既有发布证书（CN=Ennea O3V2 Patched，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），与 v4.2.1 同签名，可直接覆盖安装；不要用内部测试证书包覆盖正式版。
 - **真机验证（2026-12-04，yingtian）**：冷启动 → 手动 Shizuku → wacom → LSPosed 软重启后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与 `COMPANION_MODULE_LIVE=1`，设备 KO 为 `a3989ffc…`。春秋 Native check-Eros 4.6.4 的唯一异常变为“USB 调试已开启”，原 `dsp_bypass system_server/self scrubbed verdict` 未再出现；Duck Build 1159 为 2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed CLEAR，`system_server/self execmem` 与 `apk_data execute` 均为 DENIED/DENIED，DirtySepolicy compatibility=OK、Invalid=0；用户现场观察 Maple 仍为 335/335 完美。
 - **边界**：单台 yingtian、单次冷启动 + 软重启；春秋只剩 USB 调试 warning，不能宣称春秋整体 CLEAR；Duck 的 Dangerous Apps 本次回到 DANGER、TEE 仍 DANGER，均归因第三方环境/设备，不是 companion 修改。Maple 无文本导出。`release/o3root2-v4.3.2.apk` 与 `release/SHA256SUMS.txt` 已归档；本轮作为正式版发布，Codeberg `main` + tag `v4.3.2` 为发布源；GitLab 未推送、GitHub 仍 suspended。
-- **覆盖安装验证**：官方 v4.2.1 → v4.3.2 在 `yingtian` 上 `adb install -r` 返回 `Success`，同签名（安装签名哈希 `7afc2e04`）、versionCode 40302、`firstInstallTime` 保持 2026-12-04 19:01:38、`lastUpdateTime` 19:01:43；启动 `.Main` 正常并显示 v4.3.2。测试机原为测试签名包，验证前必须先卸载，因而旧测试数据被清空；正常官方 v4.2.1 升级不卸载。详见 `work/ktool/V432-UPGRADE-TEST.md`。
-
-## 从 v4.2.1 升级（v4.2.1 → v4.3.2 累计变更）
-
-### v4.3.0（相对 v4.2.1）
-· 内置 companion 加入 LSPosed 入口与 apk_data execute 隐藏；只在已验证的 yingtian/lhasa 同内核上自动开启，其他机型/内核保持关闭。
-· 增加加载期门控与失败回退：探针注册失败时整体回退，不保留半套改写。
-
-### v4.3.1（相对 v4.3.0）
-· 修复 wacom 链漏传 companion 参数：开启“实验性 Wacom 内核链”时也能正确启用 LSPosed/apk_data 隐藏，不再退回旧 v9 行为。
-· 该修复让 v4.3.0 的隐藏能力在 wacom 链上真正生效。
-
-### v4.3.2（相对 v4.3.1）
-· 修正 system_server/self 的 execmem 隐藏：只清 PROCESS__EXECMEM（0x02000000），保留 fork/getsched/setrlimit 等合法 self 权限。
-· 同宽回写，保持 selinuxfs 六字段响应布局；春秋 dsp_bypass system_server/self 告警消失，Duck 仍见 SELinux CLEAR。
-· 发布 APK：o3root2-v4.3.2.apk（14,673,800 B）sha256 ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538。
-· 包名 o3.st.root1 不变，官方 v4.2.1 可直接覆盖安装。
+- **覆盖安装验证**：官方 v4.2.1 → v4.3.2 在 `yingtian` 上 `adb install -r` 返回 `Success`，同签名（安装签名哈希 `7afc2e04`）、versionCode 40302、`firstInstallTime` 保持 2026-12-04 19:01:38、`lastUpdateTime` 19:01:43；启动 `.Main` 正常并显示 v4.3.2（测试机原为测试签名包，验证前已先卸载；正常官方 v4.2.1 用户直接覆盖升级，无需卸载）。
 
 ## v4.3.1 — 2026-12-04（内部版，未公开发布）
 
 - **修复 wacom 链的 companion 参数丢失**：`payload/o3w/o3w.c` 调 `ksu_relink` 加载 `companion_re.ko` 时，第三个 module-args 参数原来为空，导致 companion 以默认 `enable_lsp=0` 启动、LSPosed/`apk_data` 改写全部跳过，Duck 表现等同 v9。现在把 `O3P_COMPANION_PARAM`（默认 `min_uid=10000`）作为第三个参数传入，并写入 `COMPANION_PARAM=` 日志。
 - **产物**：`payload/o3w/prebuilt/o3w` 34,056 B，sha256 `feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`；companion 不变 255,816 B / `ea0e2aa8…`；内部 APK 14,669,702 B，sha256 `72e72e624a3214367e3cfd891106d65f224ac785974f63cbb1b0dda3afae2028`，versionCode 40301，包名 `o3.st.root1`。
-- **真机验证（2026-12-04，yingtian）**：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed 均 CLEAR，`system_server -> apk_data_file:file execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑。详见 `work/ktool/LSPOSED-HIDE-V43-RESULT.md`。
+- **真机验证（2026-12-04，yingtian）**：冷启动 + wacom + LSPosed 后，`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 和 `COMPANION_MODULE_LIVE=1`；Duck Build 1159 为 1 DANGER（仅 TEE）/ 2 WARNING / 20 READY，SELinux 与 LSPosed 均 CLEAR，`system_server -> apk_data_file:file execute` 为 DENIED/DENIED，DirtySepolicy compatibility=OK、original checks=no dirty sepolicy found；Maple v3.2.0 为 335/335 完美、0 危险、0 可疑（维护者离线测试记录，未入库）。
 - **边界**：本次是单台 yingtian、单次冷启动 + 软重启结果；TEE 仍是 Duck 唯一 DANGER，lhasa 仍无独立真机证据；公开 v4.2.1 基线、`release/`、tag 与公开 SHA256SUMS 均未变化。
 
 ## v4.3.0 — 2026-12-04（内部版，未公开发布）
@@ -81,38 +66,12 @@
 - **使用方式**：App 新增“实验性 Wacom 内核链”开关（默认关闭，开启前有警告确认）。开启后点“继续”走新链；默认链行为与 v4.1.2 完全一致，发布包同时包含两条链。
 - **安全设计**：链内先把 `panic_on_oops=0`、SELinux 置 permissive；读原语临时改写的内核全局 `/proc/filesystems` 链表在提权后立刻由 `fsfix.ko` 还原，并用 `/proc/filesystems` 校验，失败不继续；重启即清空一切临时状态。
 - **实测**：yingtian（OS4.0.21 / kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`）干净启动（Enforcing、无 KernelSU、无 Shizuku 自动启动）由 App 点一次“继续”跑通：KernelSU 加载、SukiSU Nova 管理器正常打开、SELinux 回到 Enforcing、设备未重启、`/proc/filesystems` 正常。已知限制：仅 yingtian 真机验证；O1 当前内核仅有静态标定 profile（从未在 O1 真机运行，App 会多弹一层警告），旧代 O1 与 lhasa 未适配新链的常量/符号；wacom 链为一次性 per-boot root，不持久化。
-- **O1 警告（新增）**：O1 当前内核（`g284297031c53`）新增**静态标定**的 wacom 链 profile（符号取自 O1 内核、结构体偏移经 O3 BTF/反汇编交叉核对），App 会显示 wacom 开关并在开启前多弹一层 O1 风险确认；该 profile **从未在 O1 真机运行**，仅建议测试机使用；旧代 O1 OS4.0.0.x 仍不支持/隐藏。
+- **O1（`4.3.3` 起行为说明）**：O1 影子模式禁用实验性 Wacom 开关（忽略历史开关并提示原因）；v4.2.0 时的 O1 静标 profile 不再暴露给用户触发。
+- **已知限制**：仅 `yingtian` 真机验证；`lhasa` 未适配；O1 已禁用。
 - **随包组件**：payload `libo3p.so` 2,135,876 B sha256 `59b396a86f69058486d9b3b6ce4d77cf1e4f4adeabbfd4d8895fba7cffbac5cd`；o3w 34,416 B sha256 `5aeaa02b…`；fixcred.ko 192,960 B sha256 `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9`；fsfix.ko 189,280 B；ksu_relink 11,768 B sha256 `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe`；companion 不变 224,496 B sha256 `4c6eb682…`。
 - **ADB Root（真机验证）**：使用 wacom 链提权后，SukiSU Nova 管理器的 ADB Root 开关可正常启用——adbd 以 root 重启，设备不挂死（`adb shell id` → `uid=0(root) ... context=u:r:ksu:s0`，Enforcing，`/proc/modules` 有 kernelsu，`/proc/filesystems` 正常）。默认僵尸链仍不可开启 ADB Root（late-load KSU 的 adbd execve 钩子会硬挂），文档已按此边界标注。
 - **APK**：`o3root2-v4.2.0.apk`，14,661,512 B，sha256 `a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`；versionCode 40200；包名 `o3.st.root1` 不变，可直接覆盖安装。
 - 本版同时包含 v4.1.2 的 O1 自定义 `.ko` 选择修复（从 v4.1.1 或更早升级时生效）。
-
-## 从 v3.3.7.2 升级到 4.0.0.0（累计变更）
-
-- 管理：新增 SukiSU Nova 支持（com.sukisu.nova，UAPI 6，tag 4 LKM）；保留 KernelSU / KernelSU-Next / 旧 SukiSU Ultra。
-- 内核链：回收阶段 v2（多轮回收 + 8 KiB pipe + BAD_OFFSET_REPAIR + SAFE_ABORT 安全中止）；trace probe 修复。
-- 界面与品牌：Oxygen Root 改名、液氧配色与新图标、设备/适配/内核信息行、日志三档过滤、日志导出分享、自动滚动修复。
-- 实测：yingtian / OS4.0.21 10 次冷启动 8 次成功、0 次 panic；成功率冻结在 8/10。
-- 适配：yingtian / lhasa（未真机）；O1：jinghu / dijun / violin（影子模式仅两代已分析内核）。
-
-## 从 v4.0.0.0 升级（4.0.0.0 → 4.1.1 累计变更）
-
-### v4.0.1（相对 4.0.0.0）
-· 首次随包内置 SELinux 状态隐藏 companion：提权时自动加载，管理器里不用再点；官方 KernelSU 下同样生效。
-
-### v4.1.0（相对 4.0.1）
-· O1（玄戒 O1）影子模式新增“传统 / 自适应”内核模块选择：传统为默认（KernelSU tiann + 影子表），自适应按已装管理器自动选 KernelSU / KernelSU-Next / SukiSU Ultra / SukiSU Nova（需警告确认）。
-· O1 影子模式支持自定义 KernelSU `.ko`，App 内置 O1LkmValidator 检查并给出 通过 / 警告 / 不通过。
-· SELinux 隐藏 companion 升级：从 /proc/modules 与 /sys/module 隐藏自身，并过滤 app uid 写入中含 “ksu” 的 selinuxfs 查询。
-· 维护者实测：春秋 check-Eros 异常项 8 → 6（“设备取得ROOT权限/异常模块”和“检测 SELinux Policy”卡片消失）。
-
-### v4.1.1（相对 4.1.0）
-· 修复 SELinux 隐藏的 access seqno 检测：伪造 status 页（sequence=4 / policyload=1）的同时，把 /sys/fs/selinux/access 响应里的 seqno 改写为干净启动值 1，检测器不再报 status.sequence/policyload、access seqno。
-· 只更新 companion，App 界面/载荷/功能与 4.1.0 相同；维护者实测 check-Eros 6 项，与未提权干净启动一致（SELinux 卡片消失）。
-· 包名不变（o3.st.root1），可直接覆盖安装。
-
-### v4.1.2（相对 4.1.1）
-· 修复 O1 影子模式下自定义 `.ko` 被旧 UI 拦截的问题：现在选 `.ko` 会先走 O1LkmValidator 校验（五个影子表符号、两条 CALL26、ksu_install_fd 魔数、同系列 vermagic），支持 通过/警告/不通过 + 强制尝试，失败自动回退内置模块；自定义 `.ko` 下传统模式不再强制 tiann 管理器。载荷/companion 不变。
 
 ## v4.1.2 — 2026-11-21
 
@@ -137,6 +96,12 @@
 - **实测（维护者 / yingtian / OS4.0.21）**：春秋 Native check-Eros 检测项 8 → 6，“设备取得ROOT权限/异常模块”和“检测 SELinux Policy 时发现可疑问题”消失；`o3selhide` 不再出现在 `/proc/modules` 与 `/sys/module`；剩余 6 项与本项目无关。
 - **已知限制**：O1 自适应模式与 O1 自定义 ko 尚未经 O1 真机验证（默认仍是传统模式）；context/access 过滤仅针对含 `ksu` 的写入且仅 app uid>=10000；status 隐藏仍限 status 层面；`SAFE_ABORT` 仍非绝对安全（持有僵尸的载荷被强杀仍可能 panic）。
 - **APK**：14,456,469 B sha256 `b21f0fa902190950fd2ce4a3d813833f71fe23678b75b786b03813c8f976f409`；内嵌 libo3p.so `4af538d9…`、o3selhide.ko `e0413879…`、o3ksu_shadow.ko `1acab527…`。
+
+## v4.0.1 — 2026-11-17
+
+- **首次内置 SELinux 状态隐藏伴生模块**：将 status-only companion `o3selhide.ko`（211,440 B，sha256 `3dcbe41b…`）打进 APK assets，载荷提权后、KernelSU 加载前经 `finit_module` 加载（参数 `min_uid=10000`），并加入 `--stat` 探针。
+- **实测与其余改动**：`yingtian` / OS4.0.21 复测冷启动成功率仍为 **8/10**（载荷重构外层后 `libo3p.so` 2,134,284 B，`o3p.bin` 95,560 B）；仅伪造 status 页，检测项尚未下降。
+- **APK**：`o3root2-v4.0.1.apk`，14,444,181 B，sha256 `fc1295996f0219096e90eadeb57f44d3bc81b4e3e4a1dca16e5e74d11244cc1e`，versionCode 40001。
 
 ## v4.0.0.0 — 2026-11-17（Oxygen Root 正式版）
 

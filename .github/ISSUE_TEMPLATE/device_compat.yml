@@ -8,7 +8,7 @@ body:
       value: |
         Ports are per **exact kernel build** — the exploit offsets, BTF layouts
         and the KernelSU symbol table are compiled into the payload. Fill in as
-        much as you can; see `docs/ARCHITECTURE.md` (Porting).
+        much as you can; see `docs/tech/ARCHITECTURE.md` (Porting).
   - type: input
     id: device
     attributes:

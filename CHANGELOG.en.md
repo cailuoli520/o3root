@@ -1,0 +1,76 @@
+# Changelog
+
+> Chinese primary: [`CHANGELOG.md`](CHANGELOG.md). If the two versions differ, the Chinese primary document is authoritative.
+> This file is the **sole chronological record** of releases and verification artifacts across the project (strictly reverse-chronological). Technical deep dives live in [`docs/tech/`](docs/tech/ARCHITECTURE.en.md) and [`docs/research/`](docs/research/README.en.md).
+
+## v4.4.0 — 2026-12-08 (public release)
+
+- **App runtime modularization**: extracted `CustomKoStore`, `LogStore`, `AssetStore`, and `PayloadCoordinator`; payload assets are read lazily on the worker thread instead of retaining byte arrays in `Main`; `LogWriter` batches disk writes with condition-variable wakeups (`run.log` capped at 2 MiB).
+- **Process-level lifecycle & Activity rebind**: `PayloadCoordinator` owns `RunStatus`, `LogStore`, `LogWriter`, and run flags across Activity recreation/teardown (no ForegroundService added).
+- **Rebind hardening (`81189ed`)**: fixed headless `SAFE_ABORT` `boot_id` recording and end-state handling, made `onCreate` idempotent without duplicate banner/asset/gate logs, made `bindAndSnapshot` atomic, synced the KSU-loaded phase row, and kept the running button locked on rebind. Verified on `yingtian` by forcing `wm density 420` mid-run during Wacom execution and restoring after `payload exit=0`.
+- **Direct asset probing & SELinux status (`463f76b`)**: `AssetStore` probes the six fixed assets via `open()`/`close()` instead of `AssetManager.list("")` (fixing missing-asset false positives after incremental `adb install -r`); `PayloadCoordinator` parses `selinux enforce=0` so `Permissive` shows live mid-run; removed `RunStatus.Snapshot/restore` and made `Main.onLine()` delegate state parsing solely to `PayloadCoordinator`.
+- **Responsive two-column UI & safe areas (`72f2904`, `736e4de`)**: landscape layout with `screenWidthDp >= 720 && screenWidthDp > screenHeightDp` renders a 40/60 split (controls left, full-height LogBox right), while portrait tablets and phones keep single-column; root uses `WindowInsets` (`systemBars | displayCutout`) via named `RootInsetsListener`; secondary log/KO/Wacom controls raised to 48dp touch height with 12dp label-value gaps.
+- **Release artifact & E2E checks**: `release/o3root2-v4.4.0.apk` (14,686,088 B, sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`, versionCode `40400`, official signer `454260ca…09953`). `scripts/verify.sh` stable + beta passed; official RC cold-boot default-chain E2E (`UID 0`, `KSU_MODULE LIVE`, `payload exit=0`, final `Enforcing`), Wacom mid-run rebind, and `v4.3.3 -> v4.4.0` in-place upgrade (`firstInstallTime` and Wacom pref preserved) all verified. Companion, `o3w`, and payload unchanged from v4.3.3.
+
+## v4.3.3 — 2026-12-07 (public release)
+
+- **Unified 5-row status model**: introduced `RunStatus` + single `renderStatus()` for Shizuku, kernel chain, SELinux/companion, KernelSU, and phase/gate; late probes cannot overwrite firmware gates or UID 0 results.
+- **Status semantics & companion visibility**: separated Shizuku not-running vs not-installed; accurate O1 shadow status (`影子表已加载/未加载`); Enforcing normal vs Permissive warning tones; priority-owned warnings; parsed actual `COMPANION_PARAM=`, `COMPANION_MODULE_LIVE=`, `COMPANION load rc=` cached per `boot_id`; rootd probe checks `/proc/net/unix` `@o3p_rootd`; added single-file diagnostics bundle; explicit custom-`.ko` clear and Wacom/O1-shadow mutual-exclusion messaging.
+- **Artifact & hardware check**: `release/o3root2-v4.3.3.apk` (14,681,992 B, sha256 `67f10aa8f11955a900d6f06006d377f9e63bf629615c2f186705c9f5869ff8ce`, versionCode `40303`); `v4.3.2 -> v4.3.3` in-place upgrade and `yingtian` Wacom run verified; companion/o3w/payload unchanged.
+
+## v4.3.2 — 2026-12-04 (public release)
+
+- **Single-bit `system_server/self` fix & fixed-width rewrite**: cleared only `PROCESS__EXECMEM` (`0x02000000`) while keeping legitimate self bits (`fork`/`getsched`/`setrlimit`/etc.), preserving fixed-width hex response length.
+- **Artifact & detector run**: `payload/companion/o3selhide.ko` (256,344 B, sha256 `a3989ffc…ff40`) and `release/o3root2-v4.3.2.apk` (14,673,800 B, sha256 `ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`, versionCode `40302`). Verified `v4.2.1 -> v4.3.2` upgrade and `yingtian` cold-boot/Wacom/LSPosed regression (Duck SELinux & LSPosed CLEAR, `execmem` & `apk_data execute` DENIED/DENIED, DirtySepolicy OK, Chunqiu `dsp_bypass` gone, Maple 335/335).
+
+## v4.3.1 — 2026-12-04 (internal, unreleased)
+
+- Fixed Wacom `o3w` forwarding `O3P_COMPANION_PARAM` as the third argument to `ksu_relink` (`o3w` 34,056 B, sha256 `feca62b7…`); verified `COMPANION_PARAM=min_uid=10000 enable_lsp=1` on `yingtian`.
+
+## v4.3.0 — 2026-12-04 (internal, unreleased)
+
+- Merged load-time gated `enable_lsp` companion (`o3selhide.ko` 255,816 B) with rollback on kprobe registration failure.
+
+## v4.2.1 — 2026-11-30 (public release)
+
+- **Companion v9**: normalized KSU SELinux contexts on `security_setprocattr`; `release/o3root2-v4.2.1.apk` (14,665,608 B, sha256 `3ddfe6e10778d0b3f4637f5c9df37b0d7605bc8c5d64aeb3c8c5a6eca150b4fa`, versionCode `40210`).
+
+## v4.2.0 — 2026-11-25 (public release)
+
+- **Optional experimental Wacom HID UAF chain (`payload/o3w/`)**: self-developed chain without zombie processes or POSIX timers (`fixcred.ko` + `fsfix.ko` + `ksu_relink`); hardware-verified on `yingtian` (including ADB Root under Wacom); `release/o3root2-v4.2.0.apk` (14,661,512 B, sha256 `a7e9746a…3f85`, versionCode `40200`). *(Since v4.3.3, Wacom is disabled under O1 shadow mode.)*
+
+## v4.1.2 — 2026-11-21 (public release)
+
+- Fixed stale `pickKo()` guard blocking custom `.ko` selection in O1 shadow mode and paired Traditional mode with the selected module's actual manager package (`release/o3root2-v4.1.2.apk`, sha256 `5b6db51f…62b8`, versionCode `40102`).
+
+## v4.1.1 — 2026-11-18 (public release)
+
+- Companion-only patch rewriting `/sys/fs/selinux/access` `av_decision` `seqno` from 2 back to 1 for app UIDs ≥ 10000 (`o3selhide.ko` 224,496 B; `release/o3root2-v4.1.1.apk`, sha256 `8abf0f26…465b`, versionCode `40101`).
+
+## v4.1.0 — 2026-11-17 (public release)
+
+- Added O1 Traditional/Adaptive module mode, `O1LkmValidator` custom `.ko` check, and companion v4 (`hide_self` + `filter_ksu`, `release/o3root2-v4.1.0.apk`, sha256 `b21f0fa9…f409`, versionCode `40100`).
+
+## v4.0.1 — 2026-11-17 (public release)
+
+- First release bundling status-only `o3selhide.ko` (211,440 B; `release/o3root2-v4.0.1.apk`, sha256 `fc129599…cc1e`, versionCode `40001`).
+
+## v4.0.0.0 — 2026-11-17 (public release)
+
+- Packaging/identity release with Oxygen Root launcher icon & liquid-oxygen palette; payload byte-identical to v3.3.7.4 (`release/o3root2-v4.0.0.0.apk`, 14,341,716 B, sha256 `0068c417…bc939`, versionCode `40000`).
+
+## v3.3.7.4 — 2026-11-16
+
+- Renamed UI to **Oxygen Root**; multi-round reclaim v2 + 8 KiB pipe engine + `BAD_OFFSET_REPAIR` + `SAFE_ABORT` zombie contract; LogBox filter & log sharing; 8/10 measured cold-boot rate on `yingtian`.
+
+## v3.3.7.3 — 2026-11-16
+
+- Expanded bundled LKMs to 4 forks with SukiSU-Nova v3.0.0 (tag 4, static-checked).
+
+## v3.3.7.2 — 2026-11-15
+
+- Integrated O1 shadow syscall-table mode (`o3ksu_shadow.ko`); first community success on `jinghu` / OS4.0.5.0.
+
+## v3.3.7.1 / v3.3.7 / v3.3.6 / v3.3.5 / v3.3 and earlier
+
+- Dual-generation O1 `selinux_state` constants (`v3.3.6`), O1 `O3P_NOKSU=1` `@o3p_rootd` fallback (`v3.3.5`), two-stage `selinux_state-7` zero-write & no-init-patch runtime kallsyms KernelSU loader (`v3.0`), and adaptive multi-LKM container + custom `.ko` (`v2.x`).

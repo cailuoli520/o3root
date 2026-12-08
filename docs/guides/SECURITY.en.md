@@ -1,39 +1,14 @@
 # Security notes and threat model
 
-> Chinese translation: [`SECURITY.zh-CN.md`](SECURITY.zh-CN.md) — a translation of this file; if the two disagree, this English file is authoritative.
+> Chinese primary: [`SECURITY.md`](SECURITY.md). If the two versions differ, the Chinese primary document is authoritative.
 
-**Scope:** v4.3.2 (2026-12-04, the first public build of the v4.3 companion
-line); it builds on v4.2.1 (2026-11-30, companion v9 — the previous public
-baseline), v4.2.0 (2026-11-25, optional wacom chain), v4.1.2 (2026-11-21,
-app-only O1 custom-`.ko` picker fix), v4.1.1 (2026-11-18), v4.1.0 (2026-11-17),
-v4.0.1 (status-only companion) and on v4.0.0.0, whose payload was byte-identical
-to v3.3.7.4 (2026-11-16); legacy v1.7–v2.1 behaviour is called out explicitly.
+**Scope:** current public release **v4.4.0** (2026-12-08, `release/o3root2-v4.4.0.apk`, 14,686,088 B, sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`, versionCode `40400`, official signer `CN=Ennea O3V2 Patched`). v4.3.3 and v4.4.0 modify only the App runtime (`PayloadCoordinator`, `AssetStore`, `LogStore`/`LogWriter`, `CustomKoStore`), 5-row status model, two-column UI, and single-file diagnostics; the underlying root chains, `o3w`, and the v4.3.2 companion (`256,344 B`, `a3989ffc…`, see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)) are unchanged. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
 
-v4.2.0 keeps the default chain unchanged (same source, rebuilt) and adds a
-**second, optional, default-OFF experimental root chain**, the wacom chain
-(`payload/o3w/`, enabled by an App toggle that is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning and
-`yingtian`-only; see "Optional wacom chain" below). v4.1.2 only fixed the
-app-side O1 custom-`.ko` picker, and v4.1.1 changed only the SELinux status
-companion (it now also rewrites the `/sys/fs/selinux/access` av_decision seqno
-from the post-KernelSU-injection policy value back to the clean-boot value for
-app uids). The reclaim stage / `SAFE_ABORT` configuration, the embedded
-four-LKM set and the shadow shim are unchanged, so the supported-device matrix
-and the default-chain risk profile do not change — but the optional wacom chain
-has its own risk profile, documented below.
-
-v4.3.2's public delta over v4.2.1 is confined to the status companion and the
-wacom chain's companion parameter plumbing; the default CVE-2026-98260 chain,
-payload loader, device gates and O1 paths are unchanged. The public package
-`release/o3root2-v4.3.2.apk` is 14,673,800 B,
-`sha256 ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`,
-versionCode 40302, and is signed with the same project certificate as v4.2.1
-(`CN=Ennea O3V2 Patched`, certificate SHA-256
-`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`), so it
-upgrades in place. The companion is 256,344 B `sha256
-a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40` and
-`o3w` is 34,056 B `sha256
-feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2`. Its
-verification boundary is in the status-companion section below.
+> **v4.3.3+ UI & safety clarifications:**
+> - O1 shadow mode **explicitly disables the Wacom chain toggle** (ignores any saved `wacom_chain` preference without clearing it);
+> - Wacom mode uses the built-in adaptive LKM only (custom `.ko` selection is disabled while Wacom is on);
+> - Granting Shizuku permission refreshes state only — the payload runs only after the user taps the button again;
+> - Diagnostics bundles share merged logs through the read-only `o3.st.root1.logs` `ContentProvider`; redact sensitive IDs before sharing.
 
 ## Read this first
 
@@ -141,7 +116,7 @@ the kernel**, so treat it as code, not data:
   the payload defaults to the current `selinux_state` address, so a shifted
   static can still turn a run into a kernel write to the wrong page. Treat every
   run as a potential panic/boot-loop and only test devices you own and can
-  recover; see `docs/TESTING_O1.md`.
+  recover; see [`TESTING_O1.en.md`](TESTING_O1.en.md).
 
 ### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 `enable_lsp` gate, public with v4.3.2; v4.3.2 self execmem fix)
 
@@ -182,7 +157,7 @@ Traditional/Adaptive choice.
   dropping the companion parameter (so `enable_lsp` stayed 0); v4.3.2 replaced
   v4.3.1's `system_server/self` target substitution — which had also zeroed
   legitimate self bits — with a single-bit `PROCESS__EXECMEM` clear plus
-  same-width hex writeback. See `docs/COMPANION-COMPATIBILITY.md`.
+  same-width hex writeback. See [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md).
 - Limits: the KSU filter only covers the first three fields of app-uid
   `context`/`access` writes, the LSPosed rewrite is gated and itself still
   leaves timing/side-channel evidence, and the fake status page plus the
@@ -253,7 +228,7 @@ The payload modifies kernel memory only:
    v4.1.1/v4.1.2 and on the v4.2.0 default chain) is a
    multi-round engine with a pipe engine for whole-8-KiB coverage; the
    optimisation is frozen at this configuration
-   (`docs/research/SUCCESS-RATE.md`). If it cannot prove it owns the timer
+   (`../research/SUCCESS_RATE.en.md`). If it cannot prove it owns the timer
    tree it is about to
    reap, it takes the **SAFE_ABORT** path instead: `SAFE_ABORT reason=…
    zombie=1 reboot_required=1`, writes `/data/local/tmp/o3p_safe_abort`, and
@@ -325,7 +300,7 @@ Enforcing, manager shows the LKM working); the maintainer has **not**
 independently repeated it and the legacy generation, reboot-retest and manager
 `su`/module operations remain untested — so treat it as experimental and do not
 call it verified. Evidence:
-`evidence/o1-shadow-success-2026-11-15/`.
+[`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md).
 
 ## Optional wacom chain (v4.2.0, default OFF)
 
@@ -334,7 +309,7 @@ default CVE-2026-98260 chain: the self-developed **wacom chain**
 (`payload/o3w/o3w.c`), based on the public HID wacom use-after-free family /
 CVE-2026-99491 area — it is **not** a port of the public `exp.c`. It is off
 unless the operator enables the App's **"Experimental Wacom kernel chain"**
-toggle (a warning confirmation is required; the row is hidden on legacy O1; on the analysed O1 current kernel it appears behind an extra warning). The
+toggle (a warning confirmation is required; **disabled on O1 shadow mode** since v4.3.3 with an explanation dialog, and custom `.ko` selection is disabled while enabled). The
 default chain, its covered devices and its risk profile are unchanged.
 
 - **Mechanics:** wacom HID UAF → controlled 8-byte kernel write →
@@ -366,7 +341,7 @@ default chain, its covered devices and its risk profile are unchanged.
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`: KSU live, Enforcing,
   `boot_id` unchanged, `/proc/filesystems` normal, `COMPANION_MODULE_LIVE=1`).
   O1 (`dijun`/`jinghu`/`violin`) and `lhasa` are **not adapted** and the App
-  hides the toggle on O1; do not claim support on any other device.
+  disables/hides the toggle on O1; do not claim support on any other device.
 - **Supply chain:** `o3w`, `fixcred.ko`, `fsfix.ko` and `ksu_relink` are
   committed prebuilts built from this project's source (no third-party binary
   content); the KernelSU LKM it relinks is the bundled upstream fork (GPL-3.0).
@@ -459,6 +434,7 @@ because it affects exploitability.
 ## Reporting
 
 Please do not file this as a vulnerability against Xiaomi's bounty program
-without reading `docs/history/CVE-2026-98260_FEASIBILITY.md`; the underlying bugs
+without reading [`../history/exploration/CVE-2026-98260_FEASIBILITY.md`](../history/exploration/CVE-2026-98260_FEASIBILITY.md); the underlying bugs
 (`CVE-2026-98260`, and the earlier `CVE-2026-64560`/`CVE-2026-49881`) are
 documented there with upstream fix references.
+The optional Wacom chain (`payload/o3w/`) is an independent implementation in the CVE-2026-99491 area; see [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md).

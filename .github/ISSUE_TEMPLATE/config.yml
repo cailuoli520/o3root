@@ -5,4 +5,4 @@ contact_links:
     about: Report a vulnerability in this project privately via the Security tab.
   - name: Documentation
     url: https://gitlab.com/125-group1/o3rrrr#readme
-    about: Read the README, docs/ARCHITECTURE.md and docs/AGENT_HANDOFF.md first.
+    about: Read the README, docs/tech/ARCHITECTURE.md and docs/ops/AGENT_HANDOFF.md first.

@@ -1,120 +1,27 @@
-# O1（XRING）测试指引 —— 正式版 v4.2.0
+# O1（XRING）测试指引 —— 正式版 v4.4.0
 
-> 英文原版：[`TESTING_O1.md`](TESTING_O1.md)
+> English version: [`TESTING_O1.en.md`](TESTING_O1.en.md). 若中英文存在差异，以中文主版为准。
 
-本文指导在小米 **O1（XRING）SoC** 设备（`dijun` / `jinghu` / `violin`）上测试
-**正式版 v4.2.0**。v3.3.7.2 起的 O1 支持已内置在正式版 APK 中，不再需要单独的
-测试构建；正式版**没有**隐藏 root 控制台，root 请通过日志、KernelSU 管理器或
-`adb` 验证。v4.1.0 是**功能版本**：O1 精确内核影子模式新增**内核模块模式**
-（传统/自适应）与**自定义 `.ko` 校验**，status companion 升到 **v4**
-（`hide_self` + `filter_ksu`）；利用链、App 门禁、内核 profile 与内置 LKM 集合
-都不变，载荷与 v4.0.1 相同。默认仍是**传统模式**（tiann + 影子表），行为与
-v4.0.1 相同；自适应模式与自定义 `.ko` **均尚未经 O1 真机验证**。v4.1.1 只更新
-status companion（`access` 响应 `seqno` 改写）；v4.1.2 只修自定义 `.ko` 选择
-守卫与管理器配对；v4.2.0 新增的可选 wacom 链只在 `yingtian` 真机验证；O1 当前内核（`g284297031c53`）
-会显示该开关并多一层 O1 警告（profile 仅静态标定、从未在 O1 真机运行），
-旧代 O1 仍隐藏；O1 路径与门禁其余不变。因此本指引对
-v4.1.0–v4.2.0 同样适用。
+本文指导在小米 **O1（XRING）SoC** 设备（`dijun` / `jinghu` / `violin`）上测试当前正式版 **v4.4.0**（包名 `o3.st.root1`，versionCode `40400`）。O1 支持已内置在正式版 APK 中，无需单独测试构建；正式版不含隐藏控制台，请通过 5 行状态卡、日志、`@o3p_rootd` 或 KernelSU 管理器验证（原理详见 [`../tech/O1_KERNELSU_SHADOW.md`](../tech/O1_KERNELSU_SHADOW.md)）。
 
-### v4.2.0 / v4.1.2 兼容性结论
-
-v4.1.2 与 v4.2.0 都没有改 O1 路径、门禁或影子逻辑：
-
-- **v4.1.2** 只修 O1 分析内核影子模式下“选择自定义 `.ko`”被旧守卫拦下的问题，
-  并让所选自定义 `.ko` 可以配对其它已装管理器（不再强制 tiann）；传统模式默认
-  行为、影子表契约与风险面不变。自适应/自定义 `.ko` 仍未 O1 真机验证。
-- **v4.2.0** 新增的可选 wacom UAF 链只在 `yingtian` 真机验证；O1 当前内核
-  （`g284297031c53`）会显示该开关并多一层 O1 警告（仅静态标定，无 O1 真机
-  运行），旧代 O1 隐藏该开关；默认 CVE-2026-98260 链与影子表路径不变。
-
-因此 O1 的支持矩阵、验证状态与风险面继续沿用下面的 v4.1.0 / v4.1.1 结论，
-**没有新增 O1 真机验证**。
-
-### v4.1.1 兼容性结论
-
-v4.1.1 是 companion-only 修复版本：App 门禁、O1 影子路径、载荷提权逻辑都与
-v4.1.0 相同，只有 `o3selhide.ko` 变化（对 app uid 把 `/sys/fs/selinux/access`
-响应中的 `seqno` 改写回干净启动值 1）。因此 O1 的支持矩阵与风险面不变，逐项
-结论沿用 v4.1.0（下节）。
-
-### v4.1.0 兼容性结论（历史）
-
-v4.1.0 的 App 门禁与 v4.0.1 相同、载荷除 companion 外不变，因此 O1 的支持矩阵
-与风险面不变；新增行为只影响 O1 影子模式与 companion 加载路径。O1 仍只有两个
-已分析内核启用影子模式（legacy
-`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` 与 current
-`6.18.21-android17-5-g284297031c53-abogki553682993-4k`），默认是**传统模式**
-（tiann 管理器 + 影子表），行为与 v3.3.7.3 / v3.3.7.4 / v4.0.0.0 / v4.0.1 相同；
-`jinghu` / OS4.0.5.0 仍是 1 次社区实测（2026-11-15）、维护者未独立复验；其他
-`6.18.21-android17…-4k` 在 O1 代号上进入 rootd-only“宽松”档（无 KernelSU、
-SELinux 可能仍 Permissive、偏移 best-effort）——这是既有风险，不是 v4.1.0 回归。
-
-v4.1.0 新增两项 O1 能力，均**未在 O1 真机验证**：
-
-- **内核模块模式**：传统（默认）/ 自适应（实验性）。自适应按已装管理器自动选
-  tiann / KernelSU-Next / SukiSU Ultra / SukiSU Nova；首次切换需在警告弹窗勾选
-  确认（实验性、按已装管理器选 fork、非 tiann 尚未 O1 真机验证、失败自动卸载
-  LKM/不写分区/重启恢复），选择持久化（SharedPreferences `o3root` /
-  `o1_adaptive`）。载荷不再硬编码 tiann（`O3P_KSU_FORK=` 传实际 fork）。
-- **自定义 `.ko`**：影子模式下可选自定义 KernelSU LKM，App 用 `O1LkmValidator`
-  静态校验（ELF64/AArch64/ET_REL、`name=kernelsu`、5 个必需符号、到 `setenforce`
-  与 `tracepoint_probe_register_prio` 的 `R_AARCH64_CALL26`、`ksu_install_fd` 魔数
-  `0x6fbb3035`、同系列 vermagic），分通过/警告/不通过；不通过仍可“仍然尝试”
-  （运行时失败会卸载 LKM、不写分区、重启恢复）。
-
-status companion v4 的 `hide_self` / `filter_ksu` 在官方 KernelSU LKM 下同样生效，
-但**必须在 KSU 之前加载**；其效果（春秋 8 → 6）是维护者在 `yingtian` /
-OS4.0.21 上实测的，**不是 O1 结果**。
-
-### v4.0.0.0 静态兼容性结论（历史）
-
-v4.0.0.0 的 App 门禁与 v3.3.7.4 完全一致、载荷字节相同，因此 O1 的支持矩阵与
-风险面不变。O1 仍只有两个已分析内核启用影子模式（legacy
-`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k` 与 current
-`6.18.21-android17-5-g284297031c53-abogki553682993-4k`），需要 tiann 管理器，
-行为与 v3.3.7.3 / v3.3.7.4 相同；`jinghu` / OS4.0.5.0 仍是 1 次社区实测
-（2026-11-15）、维护者未独立复验；其他 `6.18.21-android17…-4k` 在 O1 代号上
-进入 rootd-only“宽松”档（无 KernelSU、SELinux 可能仍 Permissive、偏移
-best-effort）——这是既有风险，不是 v4 回归。
-
-O1 现有**两代内核**，v4.1.0 都支持：
-
-- **旧代 OS4.0.0.x**：`jinghu` / OS4.0.0.16 有过一次社区实测，但当时跑的是
-  v3.3.5 时代的 **skip-KSU rootd** 路径，不是影子模式；维护者未独立复验；
-  `dijun` / `violin` 未测试。
-- **新代 OS4.0.5.0 / 4.0.6.0**：2026-11-14 做过静态分析；2026-11-15 由社区在
-  `jinghu` / `OS4.0.5.0` 上**实测影子模式一次成功**（SELinux 最终 Enforcing、
-  KernelSU 管理器显示 LKM 工作中；维护者未独立复验，见文末证据链接）。
-- **v3.3.7.2 起的影子模式（v3.3.7.4 / v4.0.0.0 / v4.0.1 保持；v4.1.0–v4.2.0 默认传统模式仍走它）**：已有上述一次社区实测成功；
-  **维护者未独立复验**，旧代影子模式、重启后复测、`dijun`/`violin` 仍是未验证项；
-  v4.0.0.0 / v4.0.1 的 O1 代码未变，也没有新的真机验证；v4.1.0 默认传统模式的
-  O1 行为与之相同（新增的自适应模式与自定义 `.ko` 未真机验证）；v4.1.1 / v4.1.2
-  / v4.2.0 的默认模式也未改 O1 路径（v4.2.0 的 wacom 链在 O1 当前内核仅为静态标定（无真机运行），旧代 O1 隐藏），同样没有
-  新的 O1 真机验证。
-
-每次测试都可能弄坏启动，只测试你拥有且能自行恢复的设备。
+> **v4.4.0 当前口径摘要**：
+> - O1 两代已分析内核启用 **KernelSU 影子系统调用表模式**（传统默认 tiann / 自适应实验性 / `O1LkmValidator` 自定义 `.ko`）；其余同系列内核或垫片回滚（`O3SHADOW_ROLLBACK`）自动落回 `O3P_NOKSU=1` + `@o3p_rootd`（Permissive、无管理器）。
+> - **v4.3.3 起，O1 影子模式明确禁用实验性 Wacom 内核链开关**（点按弹窗解释原因，并忽略历史 `wacom_chain` 偏好）；旧代/宽松 O1 同样不启用 Wacom 链。
+> - **v4.3.3 / v4.4.0 状态与诊断改进**：5 行状态卡区分「影子表已加载 / 影子表未加载」；探针改查 `/proc/net/unix` 中的 `@o3p_rootd`；授予 Shizuku 权限后仅刷新状态，需用户再次点击按钮才执行；可用「导出缓存」或「诊断包」（含 `o3shadow_report.txt`）一键导出分享。
+> - **实机证据边界**：O1 仅有两次早期社区实测（`jinghu` OS4.0.5.0 影子模式 1 次、`jinghu` OS4.0.0.16 rootd 1 次），**维护者未独立复验**；自适应模式、自定义 `.ko`、`dijun` / `violin` 与重启复测仍无 O1 实机结果。每次测试都可能触发重启或 panic，仅在可自行线刷恢复的自有设备上测试。
 
 ## 验证状态
 
 | 项目 | 状态 |
 |---|---|
-| 旧代 O1 端到端 root | **社区实测一次**：GitHub issue #2，@Silas-02 于 2026-11-07 在 Xiaomi Pad 7 Ultra `jinghu` 上报告 —— HyperOS `OS4.0.0.16.XOXCNXM`，Android 17 / API 37，内核 `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，**bootloader 锁定 / vbmeta green**。两次干净启动均在 10 s 内取得 `uid=0` 且 `@o3p_rootd` 常驻（尝试 1–2 次）。当时用的是 v3.3.5 时代构建，只覆盖 skip-KSU rootd 路径。 |
-| 新代 O1（OS4.0.5.0 / 4.0.6.0） | **2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功**（`jinghu` / `OS4.0.5.0.XOXCNXM`：SELinux 最终 Enforcing、KernelSU 管理器 v3.3.1 显示 LKM 工作中、rootd 返回 `uid=0`）。维护者未独立复验；重启后复测、管理器授权/`su`/模块安装仍未测。 |
-| v3.3.6 双常量修复 | 该逻辑随 v3.3.7.2 的首次真机影子运行在设备上实际执行（2026-11-15，`jinghu` / OS4.0.5.0）；没有单独用 v3.3.6 APK 在真机上跑过。 |
-| **v3.3.7.2 起的 O1 影子模式** | **社区实测一次成功**（2026-11-15，`jinghu` / `OS4.0.5.0`，见 `evidence/o1-shadow-success-2026-11-15/`）；维护者未独立复验，旧代影子模式、`dijun`/`violin`、重启后复测与模块安装未验证。v3.3.7.4 只改载荷 reclaim 与 App UI，O1 路径未改、未再次真机验证；v4.0.0.0 / v4.0.1 / v4.1.0（默认传统模式）的载荷与 O1 路径未再变；v4.1.1 / v4.1.2 / v4.2.0 的默认模式同样如此（v4.2.0 的 wacom 链在 O1 当前内核仅为静态标定（无真机运行），旧代 O1 隐藏），未新增 O1 真机验证。 |
-| **v4.1.0 O1 新功能** | **未在 O1 真机验证**：内核模块模式（传统/自适应）与自定义 `.ko` 校验是 v4.1.0 新增；默认仍是传统模式（行为与 v4.0.1 相同）。自适应模式需警告弹窗勾选确认，选择持久化；自定义 `.ko` 经 `O1LkmValidator` 静态校验，通过/警告/不通过（不通过仍可强制尝试）。 |
-| status companion v4 | **维护者实测（`yingtian` / OS4.0.21，非 O1）**：春秋 Native check-Eros 检测项 8 → 6，`o3selhide` 不出现在 `/proc/modules` 与 `/sys/module`；`hide_self` 与 `filter_ksu` 在 O1 上未实测。 |
-| 维护者复现 | **未做** —— 维护者没有独立复现任何 O1 结果（两次社区报告/运行除外；v4.1.0 的 companion 实测在 `yingtian` 上，不是 O1）。 |
-| `dijun` / `violin` | **未测试**。 |
-| 宽松门禁构建 | 未测试。门禁也接受 `6.18.21-android17…-4k` 系列中其他 OS4.0.x 构建；这些构建无法使用影子模式，只能走 rootd 回退，且沿用的 O1 `selinux_state` 地址未逐构建比对，属于已知风险。 |
+| 旧代 O1 端到端 root | **社区实测一次**：早期反馈（`jinghu` / `OS4.0.0.16`，Android 17，内核 `6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`），两次干净启动 10 s 内取得 `uid=0` 与 `@o3p_rootd`；当时仅覆盖 skip-KSU rootd 路径。 |
+| 新代 O1（OS4.0.5.0 / 4.0.6.0） | **2026-11-14 静态分析；2026-11-15 影子模式社区实测一次成功**（`jinghu` / `OS4.0.5.0`，SELinux 最终 Enforcing，KernelSU 管理器显示 LKM 工作中）。维护者未独立复验；重启复测、管理器授权/`su`/模块安装未测。 |
+| **O1 影子模式（v3.3.7.2 起）** | **社区实测一次成功**（见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)）；旧代影子模式、`dijun`/`violin` 仍未验证；**v4.3.3 起影子模式已禁用 Wacom 开关**。 |
+| **O1 自适应 / 自定义 `.ko`（v4.1.0 起）** | **未在 O1 真机验证**（v4.1.2 修复了选择器守卫与管理器配对）；默认仍走传统模式（tiann）。 |
+| status companion（v4.3.2，256,344 B） | 对 O1 门控 `enable_lsp=0`（只保留 status 页伪造、`access` seqno、KSU 过滤与自隐藏）；检测项 8→6 的实测来自 `yingtian`，**不是 O1 结果**。 |
+| 维护者复现 / `dijun` / `violin` / 宽松档 | **均未独立验证**。宽松档虽放行同系列 `6.18.21-android17…-4k`，但只走 rootd 回退且沿用静态偏移，存在写错页风险。 |
 
-**v3.3.5 及更早版本（包括 `v3.3.5-o1-test`）在新代 OS4.0.5.0 / 4.0.6.0 上会失败**，
-原因是它们只带旧 `selinux_state` 常量。**v3.3.6** 修好了两代常量，但**没有影子
-模式**（O1 上仍跳过 KernelSU LKM）。要在 O1 上体验 KernelSU 影子表，必须用
-**v3.3.7.2 起**（当前正式版 v4.2.0，默认传统模式，行为与 v3.3.7.4 / v4.0.1 相同）。
-
-不要把这理解为对所有 O1 设备的支持。一台 `jinghu` 的报告只能说明旧代 skip-KSU
-整条链在该机可用；不同机型、OEM 构建或更新的 OTA 可能采用不同的内核布局。
+**v3.3.5 及更早版本在新代 OS4.0.5.0 / 4.0.6.0 上会失败**（仅含旧 `selinux_state` 常量）；请使用当前正式版 **v4.4.0**。
 
 ## 两代 O1 内核
 
@@ -179,20 +86,7 @@ v3.3.6 让 payload 同时携带两代常量，按内核 release 字符串选择�
   里仍带 “staging” 字样，属滞后措辞，v3.3.7.2 已是正式版）；成功后按钮为
   **打开 KernelSU** 并自动拉起管理器，而不是 **再次运行**。影子模式成功时终端
   SELinux 回到 **Enforcing**；回退路径仍以 Permissive 结束。
-- **载荷/垫片/companion**：`libo3p.so` 2,134,284 B，sha256
-  `4af538d92e4b986ee44819e3dc3a9c78951d388693db0b7a77b226425a1f6a08`；
-  `o3p.bin` 95,560 B（sha256 `d565ac11…`）。APK 内 `assets/o3ksu_shadow.ko` 仍为
-  19,288 B，sha256
-  `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`（未变）；
-  `assets/o3selhide.ko` 为 companion（v4.0.1 引入、v4.1.0 升到 v4、v4.1.1 增加
-  `access` 响应 seqno 改写），224,496 B，sha256
-  `4c6eb682ca93efa851c7555b5066cb446b97c3fdb3d525e0709ec1fe7b0be213`。载荷与
-  v4.0.1 相同（v4.0.1 起 payload 新增 companion 加载与 `--stat` 探针；v4.1.0 /
-  v4.1.1 / v4.1.2 未再改 `o3p.c`；v4.2.0 的改动只是可选 `wacom_chain()`，O1 当前内核为静态标定（无真机运行），
-  旧代 O1 不会启用）；O1 影子模式默认仍是 tiann，影子表逻辑未变。冷启动时若
-  出现 `BAD_OFFSET_REPAIR … -> pipe coverage` 或
-  `SAFE_ABORT reason=… zombie=1 reboot_required=1`，属 reclaim v2 的预期输出：
-  前者会自动切 pipe 引擎继续；后者必须重启设备后再试（App 会提示）。
+- **载荷/垫片/companion（v4.4.0 基线）**：APK 内置 `libo3p.so`（`2,137,860 B`，sha256 `f164cca6…`）、`assets/o3ksu_shadow.ko`（`19,288 B`，sha256 `1acab527…`）与 `assets/o3selhide.ko`（v4.3.2，256,344 B，`a3989ffc…`；O1 下 `enable_lsp=0`）；**v4.3.3 起 O1 影子模式明确禁用 Wacom 链开关**。冷启动时若出现 `BAD_OFFSET_REPAIR … -> pipe coverage` 或 `SAFE_ABORT reason=… zombie=1 reboot_required=1`，属 reclaim v2 的预期输出：前者会自动切 pipe 引擎继续；后者必须重启设备后再试（App 会提示）。
 - **正式版没有隐藏 root 控制台**：root 请通过日志里的 `ROOTD_OUT` 行、KernelSU
   管理器或 `adb` 验证。历史测试构建 `v3.3.5-o1-test`（含控制台）只适用旧代，且在
   新代 OTA 上会失败。
@@ -283,27 +177,14 @@ O1 LKM 加载路径**：先 改写成 `mov w0,#0` 并清除重定位（`R_AARCH6
 ## 安装与运行
 
 ```bash
-adb install -r release/o3root2-v4.2.0.apk
+adb install --no-incremental -r release/o3root2-v4.4.0.apk
 # 如果 MIUI 拒绝：先在开发者选项里允许“USB 安装”
 ```
 
-先核对产物：14,661,512 B，sha256
-`a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`
-（versionCode 40200 / versionName `4.2.0`）。versionCode 40200 高于历史测试
-构建（26）与 v4.1.2（40102）、v4.1.1（40101）、v4.1.0（40100）、v4.0.1（40001）、v4.0.0.0（40000）、
-v3.3.7.4（33）、v3.3.6（28）；从 `v3.3.5-o1-test` 换回正式版可直接覆盖安装，
-反过来需要先卸载或用 `adb install -r -d`。v3.3.7.4 与 v3.3.7.3 的 APK 已从
-`release/` 移除，需要旧版请用 `release/o3root2-v3.3.6.apk`（versionCode 28）降级
-或使用本地构建的测试变体。
+先核对产物：`14,686,088 B`，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`（versionCode `40400` / versionName `4.4.0`）。versionCode `40400` 高于所有历史正式版与测试版，可直接从早期官方版本覆盖升级。
 
-1. 打开 **Oxygen Root**。版本行必须显示 `v4.2.0`；模块行应体现影子模式 + 内置
-   tiann KernelSU（代码文案可能仍写 “staging”，忽略该措辞）。模块行还会显示
-   `O1 内核模块模式: 传统（tiann + 影子表；点按切换）`（默认）；点按可切到
-   自适应（实验性，需勾选警告确认）。若要用自定义 `.ko`，在影子模式下点
-   **选择 .ko**，等 `O1 自定义模块验证:` 行给出 通过/警告/不通过 再继续。
-2. 点 **Continue to UID 0**。任何操作开始前会先弹两步警告：风险对话框，然后是
-   启用 **开始提权** 的勾选框。两者都接受才会开始；取消不会触碰设备。O1 上还会
-   出现影子模式风险说明（需管理器、失败自动卸载 LKM、重启可恢复）。
+1. 打开 **Oxygen Root**。副标题显示 `v4.4.0`；KernelSU 状态行在影子模式显示「影子模式（待加载）」，**实验性 Wacom 内核链开关处于禁用态**（点击会弹窗说明原因，不参与执行）。点按 `O1 内核模块模式` 可切换传统（默认）/ 自适应（实验性）；若要用自定义 `.ko`，点 **选择 .ko** 并等待 `O1 自定义模块验证:` 结果。
+2. 首次点按钮授予 Shizuku 权限后仅刷新状态，**再次点击按钮**才会开始执行；O1 上任何操作前还会先弹两步确认（风险对话框 + 勾选 **开始提权**）。
 3. 检查门禁日志：两代精确内核打印
    `固件门禁通过（O1 影子模式：<codename> / <kernel>）`；其他
    `6.18.21-android17…-4k` 构建打印 `固件门禁通过（O1 宽松模式：<codename> / <kernel>）`
@@ -332,8 +213,7 @@ v3.3.7.4（33）、v3.3.6（28）；从 `v3.3.5-o1-test` 换回正式版可直�
 8. 验证 root：影子模式看管理器与日志；回退模式看 `ROOTD_OUT` 的 `id` 输出
    （载荷会自动经 `@o3p_rootd` 执行 `id; echo ---; getenforce`）或 `adb`。正式版
    没有控制台。
-9. 点 **导出日志**（v3.3.7.4 起拉起系统分享面板，v4.1.0–v4.2.0 沿用；或 **复制**）并保留
-   原始日志文件；影子路径另外 pull `/data/local/tmp/o3shadow_report.txt`。
+9. 点 **诊断包**（v4.4.0 推荐，合并内存日志、完整 `run.log` 与 `o3shadow_report.txt` 一键分享）或 **导出缓存** / **复制**，保留原始记录。
 
 ## 预期日志（两代，影子模式）
 
@@ -362,7 +242,7 @@ v4.1.0 起 App 还会在模块行显示内核模块模式（传统/自适应）�
 **O1 上未真机验证**。
 
 上表的新代形态已在 2026-11-15 由 `jinghu` / `OS4.0.5.0` 的一次社区实测验证
-（维护者未独立复验；证据见 `evidence/o1-shadow-success-2026-11-15/`）；旧代仍是
+（维护者未独立复验；证据见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)）；旧代仍是
 按同一设计推导的预期，旧代影子模式尚未在设备上运行过。
 
 关于 `src`：经 App 启动时会导出 `O3P_SELINUX_PROFILE=o1`，所以通常是
@@ -399,7 +279,7 @@ companion 只提供 status 隐藏，加载失败不影响 rootd。
 
 **新代已有一次实测**：上述新代标记的形态来自 2026-11-15 `jinghu` /
 `OS4.0.5.0` 的一次社区运行（维护者未独立复验，证据见
-`evidence/o1-shadow-success-2026-11-15/`）；旧代标记仍是静态推导的预期，旧代影子
+[`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)）；旧代标记仍是静态推导的预期，旧代影子
 模式尚未在设备上运行过。干净启动期望 2 次 attempt 内、10 s 内成功；第二次冷启动、
 重启后复测与更多设备仍以测试者日志为准。
 
@@ -407,7 +287,7 @@ companion 只提供 status 隐藏，加载失败不影响 rootd。
 
 | 现象 | 含义 / 处理 |
 |---|---|
-| dmesg `CFI failure at init_module` / `Oops - CFI` | 装的是旧垫片（19,256 B）；请用 v3.3.7.2 起（当前 v4.2.0；垫片 19,288 B，type id `0x687e7b47`），原型必须是 `struct tracepoint *` |
+| dmesg `CFI failure at init_module` / `Oops - CFI` | 装的是旧垫片（19,256 B）；请用当前正式版（v4.4.0；垫片 19,288 B，type id `0x687e7b47`），原型必须是 `struct tracepoint *` |
 | `O3SHADOW_ROLLBACK` | 垫片加载或上报失败，KernelSU 已被自动卸载。看前面的 `O3SHADOW_PREP/SYM/LOAD` 行和 `/data/local/tmp/o3shadow_report.txt`，反馈日志。 |
 | `O3SHADOW_PREP got<6` / `O3SHADOW_SYM got<5` | kallsyms 里缺少影子模式所需符号，影子表不会接管；会回退。反馈日志与内核版本。 |
 | `O3SHADOW_CFG_FAIL rc=…` | 垫片 ELF 配置回填失败（垫片与载荷版本不匹配？）。反馈 APK sha 与日志。 |
@@ -416,7 +296,7 @@ companion 只提供 status 隐藏，加载失败不影响 rootd。
 | `固件门禁未通过` | 内核/指纹不匹配——不要重试，反馈日志。 |
 | 管理器已打开但仍显示未工作 | 先强停管理器再重开；若仍异常，附日志与 `o3shadow_report.txt` 反馈。 |
 | 反复 `VERDICT NO_RECLAIM` | 竞争是概率性的；重试（常见 1–6 次），卡住则重启。 |
-| `SAFE_ABORT … reboot_required=1` | v3.3.7.4 起（v4.0.0.0–v4.2.0 沿用）的保护行为：载荷已安全中止并抱着僵尸等重启。按 App 提示重启设备后再试，重启前禁止重跑；重启期间可能有一次系统异常重启，属预期。不要用 `O3P_LEGACY_REAP=1` 绕过。 |
+| `SAFE_ABORT … reboot_required=1` | v3.3.7.4 起沿用的保护行为：载荷已安全中止并抱着僵尸等重启。按 App 提示重启设备后再试，重启前禁止重跑；重启期间可能有一次系统异常重启，属预期。不要用 `O3P_LEGACY_REAP=1` 绕过。 |
 | `O1 自定义模块验证: 不通过` | 自定义 `.ko` 缺少必需符号/`CALL26` 调用点，或 vermagic 不是 6.18 系列。可点“仍然尝试”强制加载，但运行时失败会自动卸载 LKM；默认退回内置 tiann 模块更稳。该项 O1 未真机验证。 |
 | `COMPANION load rc≠0 errno=…` | status companion 加载失败（多为 vermagic/符号或加载顺序问题）。不影响提权与 KernelSU，但 `hide_self`/`filter_ksu` 不生效；请附 dmesg 与日志反馈。 |
 | 选了自适应模式但 fork 与已装管理器不符 | 自适应按已装管理器包名自动选 fork；已装管理器被改名/魔改时用 `O3P_KSU_FORK` 覆盖或切回传统模式。自适应模式 O1 未真机验证。 |
@@ -425,13 +305,13 @@ companion 只提供 status 隐藏，加载失败不影响 rootd。
 
 ## 需要反馈什么
 
-开 issue（GitLab 主仓库；历史 GitHub issue #2 / #3 仅作记录），附上：
+在公开镜像仓库反馈（Codeberg；历史 GitHub issue #2 / #3 仅作记录），附上：
 
-- **APK 文件名及其 sha256**（`o3root2-v4.2.0.apk` 对应 `a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`）—— 用于锁定
+- **APK 文件名及其 sha256**（`o3root2-v4.4.0.apk` 对应 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`）—— 用于锁定
   确切产物；
 - 设备代号、完整 `Build.FINGERPRINT`、`uname -r` / 内核行，以及 OS4 构建号
   （`OS4.0.0.x` 还是 `OS4.0.5.0` / `4.0.6.0`）；
-- App 版本（`v4.2.0`）、Shizuku 版本与模式（`shell` 还是 root）、KernelSU
+- App 版本（`v4.4.0`）、Shizuku 版本与模式（`shell` 还是 root）、KernelSU
   管理器分支与版本（tiann / KernelSU-Next / 旧 SukiSU-Ultra / SukiSU-Nova）以及
   是预装还是 App 代装；O1 传统模式只支持 tiann，自适应模式可加载其它 fork，
   请注明用的模式与 `KSU_FORK chosen=` 行；
@@ -470,13 +350,8 @@ KernelSU LKM 与 kprobe，仍请在可恢复设备上测试。
   （SELinux 最终 Enforcing、管理器显示 LKM 工作中），但**维护者未独立复验**，
   也没有重启后复测、管理器授权/`su`/模块安装或长时间稳定性数据；仍可能 panic、
   boot loop 或出现 `-ENOSYS` 类异常。必须反馈日志。
-- **v4.1.0–v4.2.0 没有新的 O1 真机验证**：v4.1.0 是功能版本（O1 内核模块模式 +
-  自定义 `.ko` + companion v4），默认传统模式的 O1 行为与 v4.0.1 相同；新增的
-  自适应模式与自定义 `.ko` **均未在 O1 真机验证**；v4.1.1 只改 companion；
-  v4.1.2 只修自定义 `.ko` 选择守卫与管理器配对；v4.2.0 的 wacom 链在 O1 当前内核仅为静态标定（无真机运行），旧代 O1 隐藏。
-  O1 路径与默认链均未动。载荷仍含 reclaim v2，O1 路径同样会走多轮/pipe 引擎与
-  `SAFE_ABORT`。影子模式唯一一次真机成功仍是 v3.3.7.2 时期（2026-11-15）的记录。
-- **`SAFE_ABORT` 不等于“失败永远安全”**：v3.3.7.4 起（v4.0.0.0–v4.2.0 沿用）的 reclaim v2 在中止时会抱住
+- **v4.1.0 起尚未新增 O1 真机验证**：v4.1.0–v4.4.0 期间，默认传统模式的 O1 影子流程未变（**v4.3.3 起在 O1 影子模式明确禁用 Wacom 开关**）；自适应模式与自定义 `.ko` 均未在 O1 真机验证。影子模式唯一一次社区实测仍是 2026-11-15 的记录。
+- **`SAFE_ABORT` 不等于“失败永远安全”**：v3.3.7.4 起沿用的 reclaim v2 在中止时会抱住
   僵尸直到重启（写 `/data/local/tmp/o3p_safe_abort`），这只是延后风险；若僵尸
   持有进程被杀（手动重启 / OOM / force-stop），init 的 `wait4` 仍可能命中损坏的
   timer 树而 panic。看到 `SAFE_ABORT reason=… reboot_required=1` 后按 App 提示
@@ -485,8 +360,7 @@ KernelSU LKM 与 kprobe，仍请在可恢复设备上测试。
   逻辑也只在这次运行中执行过；第二次冷启动、更多 OTA 版本仍可能暴露其他偏移变化，
   可能 panic 或 boot loop。
 - **旧代只有一份社区报告**（`jinghu`，issue #2），且发生在 v3.3.5 时代、只覆盖
-  rootd 路径；维护者未独立复验，`dijun` / `violin` 从未运行，v3.3.7.2 起（含
-  v3.3.7.4 / v4.0.0.0 / v4.0.1 / v4.1.0 / v4.1.1 / v4.1.2 / v4.2.0）在旧代上也未复测。
+  rootd 路径；维护者未独立复验，`dijun` / `violin` 从未运行，v3.3.7.2 起至今在旧代上也未复测。
 - 内置 tiann LKM 是针对 `6.18.32-4k` 构建后重链接到 `6.18.21` 的，ABI 错配风险
   仍在；能加载不代表长期稳定，反馈问题时请注明此点。
 - O1 内核的 `posix_cpu_timer_del` 比 yingtian 旧；UAF 时序可能不同，可能需要更多

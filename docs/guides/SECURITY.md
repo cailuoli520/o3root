@@ -1,39 +1,14 @@
-# 安全说明与威胁模型（中文版）
+# 安全说明与威胁模型
 
-> 英文原版：[`SECURITY.md`](SECURITY.md)。若两者不一致，以英文版为准并同步本文件。
+> English version: [`SECURITY.en.md`](SECURITY.en.md). 若中英文存在差异，以中文主版为准。
 
-**适用范围：** v4.3.2（2026-12-04；v4.3 companion 线首个公开发布）与 v4.2.1（2026-11-30；companion v9，之前的公开基线）、v4.2.0（2026-11-25；可选、实验性的 wacom UAF 链）、v4.1.2（2026-11-21；O1 自定义 `.ko` 选择守卫与管理器配对修复）；v4.1.1（2026-11-18；status companion 的 access seqno 修复）、v4.1.0（2026-11-17；O1 内核模块模式、O1 自定义 `.ko`、status companion v4）与更早版本的其余行为继续适用；旧 v1.7–v2.1 行为会单独标注。
+**适用范围：** 当前正式版 **v4.4.0**（2026-12-08，`release/o3root2-v4.4.0.apk`，14,686,088 B，sha256 `F582317A4302FBD023988110DA6B53025EBBAF795177BC969D72F69E37782A9A`，versionCode `40400`，官方证书 `CN=Ennea O3V2 Patched`）。v4.3.3 与 v4.4.0 仅改进 App 运行时（`PayloadCoordinator`）、5 行状态模型、双栏 UI 与单文件诊断包，**未修改**底层利用链、`o3w` 或 companion（v4.3.2 起稳定为 `256,344 B` / `a3989ffc…`，见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
 
-v4.1.0 在 v4.0.1（首次把 status companion 打包进 APK）之上增加两项 O1 侧能力：
-O1 影子模式可选**传统**（默认，tiann + 影子表）或**自适应**（实验性，按已装管理器
-选 tiann / KernelSU-Next / SukiSU-Ultra / SukiSU-Nova），以及 O1 影子模式可经
-`O1LkmValidator` 采用自定义 `.ko`。status companion v4 增加 `hide_self` 与
-`filter_ksu`（见“status companion 的隐藏与过滤”）。这些改动**不新增本地提权面**：
-payload 的 UAF、写原语、reclaim 与 `SAFE_ABORT` 和 v4.0.1 相同，App 侧只是多了
-选择与校验；但内核里多了一个会自隐藏的模块，且自适应模式与自定义 `.ko` 尚未经
-O1 真机验证，必须按实验性能力对待。**v4.1.1 只更新 status companion**（对 app uid
-改写 `/sys/fs/selinux/access` 响应里的 `seqno`），不改变提权面、策略本身或其它
-副作用口径。**v4.1.2 只修 O1 自定义 `.ko` 的选择守卫与管理器配对**（见
-`docs/ARCHITECTURE.zh-CN.md`），不改变提权面。
-
-**v4.2.0 新增一条默认关闭、可选的 wacom UAF 提权链**（见“可选的 wacom 链：攻击面
-与恢复边界”）。只有 App 开关打开时才启用；未开启时默认链、提权面与副作用口径与
-v4.1.2 完全一致。开启后设备会短暂处于内核被临时改写的状态（`panic_on_oops`、
-SELinux permissive、`file_systems` 全局），链自己负责还原并校验，但失败时可能需
-重启。该链仍属实验性，只在一个 `yingtian` 真机上做过一次 App E2E 验证。
-
-v4.3.2 是 v4.3 companion 线首个**公开发布**（2026-12-04）：`enable_lsp` 门控后的
-LSPosed / `apk_data` 改写只在 `yingtian`/`lhasa` 精确内核上生效，wacom 链把
-`O3P_COMPANION_PARAM` 传给 companion，`system_server/self` 只清
-`PROCESS__EXECMEM` 单 bit；默认链、载荷 loader、设备门禁与 O1 路径不变。公开包
-`release/o3root2-v4.3.2.apk` 14,673,800 B，sha256
-`ec852e3872e6c995f1b161e1c04e0d13888d3f1e00f4fde2285afa56f3066538`，
-versionCode 40302，使用与 v4.2.1 相同的正式签名证书（CN=Ennea O3V2 Patched，
-证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），
-可直接覆盖安装；companion 256,344 B / `a3989ffc…`，`o3w` 34,056 B /
-`feca62b7…`。真机证据与边界见“status companion 的隐藏与过滤”一节：单台
-`yingtian`、单次冷启动 + 软重启，Duck 的 Dangerous Apps/TEE 属第三方/设备判定，
-不能宣称检测器整体 CLEAN。
+> **v4.3.3+ 交互与安全边界更新**：
+> - O1 影子模式**明确禁用实验性 Wacom 内核链**（忽略持久化的 `wacom_chain` 偏好，不再展示或允许触发）；
+> - Wacom 模式使用内置自适应模块，已选自定义 `.ko` 保留但不参与本轮加载；
+> - 授予 Shizuku 权限后仅刷新状态，不会自动启动载荷，必须由用户再次点按主按钮确认；
+> - 诊断包经只读 `ContentProvider`（`o3.st.root1.logs`）导出合并日志，分享前仍请检查并脱敏个人或设备信息。
 
 ## 先读这一节
 
@@ -72,10 +47,7 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   提醒，不是安全保证。
 - v3.1.1 起选中的模块会持久化在应用专用 files 目录（外部存储 `Android/data/o3.st.root1/files`，`custom-ko.ko` +
   `custom-ko.meta`），下次启动恢复，因此试过不可信模块后应长按模块行清除。
-- 测试版（历史：v3.2.1-console / v3.3.5-o1-test）还带一个隐藏的 root 控制台
-  （长按版本行）：通过三道不可跳过的
-  确认后可经 rootd socket 执行任意命令。它不新增权限（正式版本来也能启动载荷），
-  但把 root 命令执行缩短到一次手势；隐藏入口不是安全边界，正式版（含 v3.3.6–v4.2.0）则完全不含控制台代码。
+- 测试版（如 `v3.2.1-console`、`v3.3.5-o1-test` 及本地 `VERIFY_BETA=1` 验证包）还带隐藏控制台（见构建指南）；**正式发布版完全不含控制台代码**。
 - v3.3 增加实验性 O1（XRING）内核 profile，适用 `dijun` / `jinghu` /
   `violin`；v3.3.6 起支持 O1 的**两代内核**：旧代 OS4.0.0.x
   （`6.18.21-android17-5-g1d099fcb35e0-abogki538445360-4k`，
@@ -111,11 +83,10 @@ v3.1 允许操作者加载自选 `.ko`。这个文件会**在内核里执行**�
   v3.3.7.2 起（当前 v4.2.0；传统模式行为与 v4.0.1 相同，载荷在 v4.0.1 起含
   companion 暂存）。v4.1.0 的**自适应模式**只是改变影子模式下按已装管理器选择
   的 fork（启用前有警告弹窗 + 勾选确认，选择持久化在 `o1_adaptive`）；v4.1.1 未改
-  O1 路径，v4.1.2 只修自定义 `.ko` 的选择守卫与管理器配对，v4.2.0 的 wacom 链
-  不适用于 O1（开关隐藏）。所选 fork
+  O1 路径，v4.1.2 只修自定义 `.ko` 的选择守卫与管理器配对，**v4.3.3 起 O1 影子模式明确禁用 wacom 链开关**（忽略持久化偏好，点按说明原因）。所选 fork
   若不满足影子表的 5 个符号 / 可中和的 `CALL26` 契约，载荷会卸载 LKM 并回退
   rootd 路径。该模式与自定义 `.ko` 均未在 O1 真机上验证。每次运行都可能 panic/启动循环，只在自己拥有且能恢复的设备上测试；见
-  `docs/TESTING_O1.zh-CN.md`。
+  [`TESTING_O1.md`](TESTING_O1.md)。
 
 ## 威胁模型
 
@@ -214,7 +185,7 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
   `system_server/self` process 的 `PROCESS__EXECMEM`（0x02000000）单 bit 清零
   （保留 fork/getsched 等 self 位）；两个入口 kprobe 整体注册，任一失败或 tx filter
   不可用都会回滚到 v9 行为（`lsp_state=-1`），不留半套改写。lhasa 只有同内核静态
-  证据、无独立真机运行。详见 `docs/COMPANION-COMPATIBILITY.md`。
+  证据、无独立真机运行。详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)。
 
 v4.3.2 的真机回归（2026-12-04，单台 `yingtian`：冷启动 → 手动 Shizuku → wacom →
 LSPosed 软重启）：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与
@@ -241,8 +212,8 @@ verdict` 未再出现；Maple 现场观察 335/335。TEE 与 Dangerous Apps 属�
 ### 可选的 wacom 链：攻击面与恢复边界（v4.2.0，实验性）
 
 只有在 App 里打开“实验性 Wacom 内核链”开关（默认关闭，开启前有警告确认）时，
-载荷才会在默认链之前转入这条链；O1 profile 下 App 隐藏该开关。它与默认链
-**互斥**：不会同时执行两条提权路径。
+载荷才会在默认链之前转入这条链；O1 影子模式下该开关被**禁用**（点按弹窗说明原因）。它与默认链
+**互斥**：不会同时执行两条提权路径；且固定使用内置自适应 LKM，不加载自定义 `.ko`。
 
 链内对内核的临时改写（全部是 per-boot 内存状态）：
 
@@ -271,7 +242,7 @@ verdict` 未再出现；Maple 现场观察 335/335。TEE 与 Dangerous Apps 属�
 
 攻击面：这条链不新增持久化面，也不新开 App 可达的内核入口；它只是把默认链
 已经拥有的“内核任意写”能力换了一条触发路径。开关本身是 App 里的用户选择，
-不是安全边界。实现与移植记录见 `docs/research/CVE-2026-99491.zh-CN.md`。
+不是安全边界。实现与移植记录见 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)。
 
 ### 旧 policycap 污染（仅 `O3P_SELDIRTY=1`）→ 开启 enforcing 时断网
 
@@ -341,7 +312,7 @@ O1 fork 选择改了载荷外层（`libo3p.so` 2,134,284 B sha256 `4af538d9…`�
   生产路径使用；`QUEUE_EMPTY` 变体改为 benign 重试。
 - 实测（维护者在 `yingtian` / OS4.0.21）：10 次冷启动 8/10 成功、2 次
   `SAFE_ABORT`（均 `NO_RECLAIM`）、未见 panic；冷启动 80% 未达 ≥90% 目标，失败
-  主因是受害页从未归还 buddy，完整数据见 `docs/research/SUCCESS-RATE.md`。
+  主因是受害页从未归还 buddy，完整数据见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)。
 
 ### 残留文件与标签
 
@@ -385,11 +356,11 @@ rootd **没有 seccomp 过滤**；`system_server`、`systemui` 与普通 App 是
 
 ## 报告
 
-在未读 `docs/history/CVE-2026-98260_FEASIBILITY.md` 之前，请不要把本工作当作漏洞提交给
+在未读 [`../history/exploration/CVE-2026-98260_FEASIBILITY.md`](../history/exploration/CVE-2026-98260_FEASIBILITY.md) 之前，请不要把本工作当作漏洞提交给
 小米的赏金计划；底层漏洞（`CVE-2026-98260`，以及更早的
 `CVE-2026-64560`/`CVE-2026-49881`）都在该文件里记录了上游修复引用。
 
-v4.2.0 的可选 wacom 链基于公开的 HID wacom UAF 家族（CVE-2026-99491 同域问题），
+v4.2.0 起的可选 wacom 链基于公开的 HID wacom UAF 家族（CVE-2026-99491 同域问题），
 是针对本设备内核的**独立实现**，不是上游 PoC 的复现或移植；自研记录、与公开
-PoC 的对比及移植日志见 `docs/research/CVE-2026-99491.zh-CN.md`。向厂商报告时
+PoC 的对比及移植日志见 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)。向厂商报告时
 请区分“上游 CVE”与“本项目自研利用链”。

@@ -8,7 +8,8 @@ body:
       value: |
         Thanks for the report. **Redact** serial numbers, Wi-Fi SSID/BSSID and
         any credentials before pasting logs. For security problems in this
-        project itself, use the Security tab instead (see `SECURITY.md`).
+        project itself, follow `SECURITY.md` (Codeberg / maintainer private contact;
+        GitHub is suspended).
   - type: dropdown
     id: device
     attributes:
