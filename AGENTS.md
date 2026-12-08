@@ -69,4 +69,5 @@ BETA=1 BETA_VERSION=4.4.1-o1-test BETA_CODE=40402 bash app/build.sh
   - 面向人的文档采用 `*.md`（中文主版）+ `*.en.md`（英文译文），**禁止新建 `*.zh-CN.md`**。
   - `README.md` 只写当前版本概览与导航；版本历史只追加到 `CHANGELOG.md`（及 `.en.md`）与 `release/RELEASE_NOTES_*.md`；日常交接与待办只更新 `docs/ops/AGENT_HANDOFF.md`；**禁止在 `AGENTS.md` 或 `README.md` 堆砌历史版本流水账**。
   - **禁止把维护者本地绝对路径或 `work/...` 仓外相对路径写入入库文档。**
+  - **每次正式发布后必须写 `release/SHORT_CHANGELOG_v<version>.md`**：对比上一个正式 tag，3–6 条用户可见变化 + 升级/边界，并在 `CHANGELOG.md` 本版段加链接。
   - 提交前必跑 `bash scripts/verify.sh`（覆盖语法、必选文件、checksum、敏感串、相对链接与双语一致性）。

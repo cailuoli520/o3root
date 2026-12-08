@@ -47,6 +47,16 @@ git push -u origin main --tags
    - **不要**上传 `VERIFY_BETA=1` 生成的内部测试包（如 `4.4.0-o1-test`），也不要把历史测试版 `v3.3.5-o1-test` 重新设为 Latest；
    - 发布后从网页下载 APK 重新计算 SHA-256，确认与 `release/SHA256SUMS.txt` 逐字节一致。
 
+### 3.1 发布后短日志（每次正式发布必做）
+
+每次正式发布完成后，**必须**对比上一个正式发布 tag（不是 RC/内部版）并写一条短日志：
+
+- 文件：`release/SHORT_CHANGELOG_vX.Y.Z.md`
+- 长度：3–6 条用户可见变化，按“界面 / 状态 / 日志 / 兼容性”归类；不写内部重构、文档搬迁、测试细节，也不复制 `RELEASE_NOTES` 全文。
+- 结尾必须写升级与边界：同包名/签名、能否覆盖安装、payload/companion/o3w 是否变化、已知失败路径或未验证机型。
+- 在 `CHANGELOG.md` 本版段顶部加一行链接；给用户的发布回复里附同一短日志。
+- 示例：`release/SHORT_CHANGELOG_v4.4.1.md`（v4.4.0 → v4.4.1，App-only）。
+
 ## 4. versionCode 与覆盖安装规则
 
 - v4.0.0.0 起 `versionCode` 跃升至 `40000+`（v4.3.2=`40302`、v4.3.3=`40303`、v4.4.0=`40400`、v4.4.1=`40401`），且延续同一正式签名与包名 `o3.st.root1`，可原地 `adb install --no-incremental -r` 覆盖升级（保留 `firstInstallTime` 与 Wacom/KO 偏好）。

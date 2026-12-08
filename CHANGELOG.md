@@ -5,6 +5,8 @@
 
 ## v4.4.1 — 2026-12-09（公开发布）
 
+> 简短对比（v4.4.0 → v4.4.1）：[`release/SHORT_CHANGELOG_v4.4.1.md`](release/SHORT_CHANGELOG_v4.4.1.md)
+
 - **App UI 层级重排**：横屏宽屏改为 42/58 双栏（左侧状态/操作/配置，右侧全高日志），设备标题恢复全宽；平板竖屏改为 640dp 居中单列；状态行增加分隔线，选项区独立 Card；日志字号提升到 10.5sp，操作改为 Pill 芯片。
 - **状态与日志收口**：RunStatus 全量同步，StateProbe 回 UI 线程刷新；Shizuku 未安装/未运行/已授权/非 shell 模式细分；主按钮随状态切换；Wacom 改用 Switch 并保留确认弹窗；O1 跳过 KSU 的终态文案明确；binder/probe/manager 重复日志去重，导出仍保持完整。
 - **对话框与 Console**：统一 dialog 主题；测试版 Console 配色与 Insets 对齐。
