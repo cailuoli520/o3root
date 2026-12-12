@@ -6,7 +6,7 @@ This repository is security research tooling. Run it only on hardware you own.
 Several bundled or build-time components are third-party software with their own
 licenses and redistribution terms.
 
-> **Status baseline (v4.4.1, 2026-12-09):** v4.3.3–v4.4.1 modify only the App runtime, status model, UI, and diagnostics; third-party LKMs, the v4.3.2 companion (`o3selhide.ko` 256,344 B, `a3989ffc…`), O1 shim, Wacom assets (`o3w` 34,056 B, `feca62b7…`), and license scopes are unchanged.
+> **Status baseline (v4.4.2, 2026-12-12):** v4.4.2 updates bundled `tiann/KernelSU` LKM (`437,176 B`) and manager APK (`v3.3.2` / `32767`, `14,877,611 B`) to official `v3.3.2` and unifies dual-chain UI labels/header pill; other third-party LKMs, the v4.3.2 companion (`o3selhide.ko` 256,344 B, `a3989ffc…`), O1 shim, Wacom assets (`o3w` 34,056 B, `feca62b7…`), and license scopes are unchanged.
 
 ## Prior-art credits (research; no code bundled)
 

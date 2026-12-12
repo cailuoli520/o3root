@@ -3,6 +3,16 @@
 > Chinese primary: [`CHANGELOG.md`](CHANGELOG.md). If the two versions differ, the Chinese primary document is authoritative.
 > This file is the **sole chronological record** of releases and verification artifacts across the project (strictly reverse-chronological). Technical deep dives live in [`docs/tech/`](docs/tech/ARCHITECTURE.en.md) and [`docs/research/`](docs/research/README.en.md).
 
+## v4.4.2 — 2026-12-12 (public release)
+
+> Short diff (v4.4.1 → v4.4.2): [`release/SHORT_CHANGELOG_v4.4.2.md`](release/SHORT_CHANGELOG_v4.4.2.md)
+
+- **Unified dual-chain UI labels & header pill (`2f3cdb7`)**: the header pill now uses symmetric tags `v4.4.2 · 98260 默认` (blue `ACCENT`) and `v4.4.2 · 99491 实验` (amber `WARN`, matching O1 adaptive shadow); the status card chain row uses `CVE-2026-98260 · 默认链` / `CVE-2026-99491 · Wacom 实验链`; the options toggle, O3/O1 Wacom dialogs, and `DeviceNames.supportedDetail()` include `CVE-2026-99491`; startup banner simplifies to `Oxygen Root v4.4.2`.
+- **Bundled KernelSU updated to official v3.3.2 (`c41ac67`, `451a2cc`)**: `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` updated to official `v3.3.2` (`437,176 B`, sha256 `0da628fe6f8b240bf2c17421d7d1af24293e9220497bc485baf2126f5f755d12`, 242 UNDEF symbols with 0 misses on target O3/O1 `vmlinux`); `app/assets/ksu-manager.apk` updated to `v3.3.2 / 32767` (`14,877,611 B`, sha256 `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790`); `payload/ksu/ksu_symtab.h` expanded to **265** entries (0 address drift on prior 248); `KernelSU-Next v3.4.2`, `SukiSU-Nova v3.0.0`, and frozen `SukiSU-Ultra v4.2.1-r2` unchanged.
+- **Artifact**: `release/o3root2-v4.4.2.apk` `15,955,848 B`, sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`, versionCode `40402` / `4.4.2`, official signer `454260ca…09953`; `libo3p.so` rebuilt with the new LKM and 265-symbol table (`2,200,868 B`, sha256 `515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`, exploit logic unchanged); `o3selhide.ko` (`256,344 B` / `a3989ffc…ff40`), `o3ksu_shadow.ko`, and `o3w` unchanged; full `VERIFY_BETA=1` `scripts/verify.sh` passed.
+- **Hardware check (2026-12-12, `yingtian`)**: official `v4.4.1 → v4.4.2` in-place upgrade preserved `firstInstallTime` and Wacom preference with byte-identical `base.apk`; cold boot (`1916600c…`) confirmed `v4.4.2 · 98260 默认` / `Oxygen Root v4.4.2` and dark/light/portrait/landscape UI checks passed; same payload passed `v3.3.2` default-chain (clean boot `f8657ab9…`: `KALLSYMS_PATCH found=242 missing=0`, `KSU_INSMOD_OUT:[rc=0]`, `KSU_MODULE LIVE`, `COMPANION load rc=0 param=min_uid=10000 enable_lsp=1`, `Enforcing`, network OK) and Wacom-chain (boot `a230ecd6…`: `FS_RESTORE OK`, `RELINK found=242 missing=0`, `FINIT rc=0`, `COMPANION_MODULE_LIVE=1`, `WACOM_CHAIN rc=0`, `WACOM_KSU_LIVE=1`) E2E runs with manager `v3.3.2 (32767-7)` in LKM working mode.
+- **Boundary**: single `yingtian` upgrade + one default and one Wacom cold-boot run; Duck/Maple/Chunqiu not re-run (unchanged `o3selhide.ko` binary); default-chain `8/10` rate and `lhasa`/O1 boundaries unchanged.
+
 ## v4.4.1 — 2026-12-09 (public release)
 
 > Short diff (v4.4.0 → v4.4.1): [`release/SHORT_CHANGELOG_v4.4.1.md`](release/SHORT_CHANGELOG_v4.4.1.md)

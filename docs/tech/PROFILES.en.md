@@ -2,7 +2,7 @@
 
 > Chinese primary: [`PROFILES.md`](PROFILES.md). If the two versions differ, the Chinese primary document is authoritative.
 
-Oxygen Root (`v4.4.1` / versionCode `40401`) ships one APK for two very different
+Oxygen Root (`v4.4.2` / versionCode `40402`) ships one APK for two very different
 flows. This note records where they diverge, which one is verified, and when
 (not) to split them into separate build flavors or branches. Since v4.2.0 the O3
 flow also has a second, **optional, experimental, default-OFF** root chain (the
@@ -18,8 +18,8 @@ and wacom ignores custom `.ko` modules.
 | KernelSU | stock tiann LKM loads directly; manager opens | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM. v4.1.0 adds **Traditional** (default, tiann) and **Adaptive** (experimental, fork picked from the installed manager) module modes |
 | Custom `.ko` | supported on default CVE-2026-98260 chain (`CustomKoStore` + `CustomKo`); ignored when wacom chain is enabled | supported in shadow mode since v4.1.0, after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced); the v4.1.2 picker fix routes the shadow flow to that validator again |
 | Expected end state | `uid=0`, `KSU_MODULE LIVE`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing, status companion loaded before KSU; fallback: rootd only, Permissive |
-| Hardware status | verified on `yingtian` (default reclaim-v2 payload: 8/10 cold boots on `OS4.0.21`, 2 `SAFE_ABORT`, 0 panic; wacom chain + v4.3.2 companion with `enable_lsp=1` verified E2E on `yingtian` through v4.4.1 including mid-run Activity recreation) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); the v4.1.0 Adaptive/custom-`.ko` paths are not O1-hardware-verified; legacy rootd: one community report (issue #2). The wacom chain is explicitly disabled in O1 shadow mode since v4.3.3 |
-| Code | default chain frozen since v3.3.7.4; v4.3.2 updates companion (`enable_lsp`); v4.3.3 tightens `RunStatus` and O1/wacom guards; v4.4.0–v4.4.1 extract `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, and `ClickSupportedDevices` | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
+| Hardware status | verified on `yingtian` (default reclaim-v2 payload: 8/10 cold boots on `OS4.0.21`, 2 `SAFE_ABORT`, 0 panic; default + wacom chains + v4.3.2 companion (`enable_lsp=1`) + KernelSU v3.3.2 verified E2E on `yingtian` through v4.4.2 including mid-run Activity recreation) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); the v4.1.0 Adaptive/custom-`.ko` paths are not O1-hardware-verified; legacy rootd: one community report (issue #2). The wacom chain is explicitly disabled in O1 shadow mode since v4.3.3 |
+| Code | default chain frozen since v3.3.7.4; v4.3.2 updates companion (`enable_lsp`); v4.3.3 tightens `RunStatus` and O1/wacom guards; v4.4.0–v4.4.2 extract `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, and `ClickSupportedDevices`, unify dual-chain UI labels, and bump bundled KernelSU to v3.3.2 | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
 
 ## Paths and their markers
 
@@ -44,15 +44,16 @@ and wacom ignores custom `.ko` modules.
 
 ## Version and channel policy
 
-- **One stable APK** (`v4.4.1`, versionCode `40401`) carries all five paths; the
+- **One stable APK** (`v4.4.2`, versionCode `40402`) carries all five paths; the
   gate decides automatically, so users never pick a profile. The optional wacom
   chain is the only operator-selected path (App toggle, default OFF, `yingtian`
   only; explicitly disabled on O1 shadow mode since v4.3.3, and ignores custom
   `.ko`). The reclaim stage / `SAFE_ABORT` configuration has remained frozen
   since v3.3.7.4 (`8/10` on `yingtian`), while v4.3.2 updated the status
-  companion (`enable_lsp`), and v4.3.3–v4.4.1 hardened status synchronization,
-  service-free `PayloadCoordinator` execution across Activity recreation, and
-  tablet two-column / `WindowInsets` / dialog UI.
+  companion (`enable_lsp`), and v4.3.3–v4.4.2 hardened status synchronization,
+  service-free `PayloadCoordinator` execution across Activity recreation,
+  tablet two-column / `WindowInsets` / dialog UI, unified dual-chain labels, and
+  bundled KernelSU v3.3.2.
 - O1 status is stated per path in [`../../README.en.md`](../../README.en.md),
   [`../guides/TESTING_O1.en.md`](../guides/TESTING_O1.en.md), and the release
   notes. One community run exists for O1 shadow (`jinghu` / OS4.0.5.0,

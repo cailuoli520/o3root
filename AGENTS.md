@@ -3,11 +3,11 @@
 > 本文件为 Agent 与贡献者的精简权威入口（单语中文，≤ 220 行）。
 > 运行状态、失败实验与待办见 [`docs/ops/AGENT_HANDOFF.md`](docs/ops/AGENT_HANDOFF.md)；版本历史只写 [`CHANGELOG.md`](CHANGELOG.md)。
 
-## 当前状态（v4.4.1）
+## 当前状态（v4.4.2）
 
-- **最新公开发布**：**v4.4.1**（2026-12-09，`release/o3root2-v4.4.1.apk`，14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）。
+- **最新公开发布**：**v4.4.2**（2026-12-12，`release/o3root2-v4.4.2.apk`，15,955,848 B，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）。
 - **定位**：Android App 驱动 [Shizuku](https://github.com/RikkaApps/Shizuku)（**shell 模式** `uid=2000`），针对小米 `yingtian` / `lhasa`（HyperOS 4 / Android 17 / 内核 `6.18.21`）执行 `CVE-2026-98260` 提权（及可选 Wacom HID UAF 链），加载 KernelSU 系 LKM 并提供 `@o3p_rootd`；实验性支持 O1（`dijun` / `jinghu` / `violin`）影子表与 skip-KSU 模式。**仅当前 boot 生效，重启即清除。**
-- **二进制基线**（v4.3.2 起未变）：`libo3p.so`（2,137,860 B，`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`）、`payload/companion/o3selhide.ko`（256,344 B，`a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`）、`payload/o3w/prebuilt/o3w`（34,056 B，`feca62b7…`）、`ksu_relink`（11,768 B，`5e1dffc0…`）、`payload/shadow/o3ksu_shadow.ko`（19,288 B，`1acab527…`）。
+- **二进制基线**：`libo3p.so`（v4.4.2 起随 KSU v3.3.2 与 265 符号表重编为 `2,200,868 B`，`515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`）；`payload/companion/o3selhide.ko`（v4.3.2 起未变，256,344 B，`a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`）、`payload/o3w/prebuilt/o3w`（34,056 B，`feca62b7…`）、`ksu_relink`（11,768 B，`5e1dffc0…`）、`payload/shadow/o3ksu_shadow.ko`（19,288 B，`1acab527…`）。
 
 ## 目录地图
 
@@ -42,7 +42,7 @@ make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/companion" ARCH=arm64 L
 
 # App 正式版 & 测试版（传给 java/aapt2/zipalign 的 Windows 路径需用盘符正斜杠 <drive>:/...）
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... bash app/build.sh
-BETA=1 BETA_VERSION=4.4.1-o1-test BETA_CODE=40402 bash app/build.sh
+BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh
 ```
 
 ## 核心不变量（不要“清理”或弱化）

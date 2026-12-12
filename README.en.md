@@ -2,7 +2,7 @@
 
 > Chinese primary: [`README.md`](README.md). If the two versions differ, the Chinese primary document is authoritative.
 >
-> Since v3.3.7.4 the app and release name are **Oxygen Root**; the current release is **v4.4.1** (2026-12-09), while the Android package ID remains `o3.st.root1`.
+> Since v3.3.7.4 the app and release name are **Oxygen Root**; the current release is **v4.4.2** (2026-12-12), while the Android package ID remains `o3.st.root1`.
 >
 > Private primary mirror: <https://gitlab.com/125-group1/o3rrrr>; public mirror: <https://codeberg.org/zsw125/1>. The earlier GitHub repository is suspended (treat old GitHub links as historical). See [`docs/guides/MIRRORS.en.md`](docs/guides/MIRRORS.en.md).
 
@@ -16,21 +16,21 @@ Boot-only local privilege escalation and KernelSU loader for Xiaomi **yingtian**
 >
 > **Agents / automated contributors:** start with [`AGENTS.md`](AGENTS.md) and [`docs/ops/AGENT_HANDOFF.md`](docs/ops/AGENT_HANDOFF.md) (Chinese primary internal docs), and run `bash scripts/verify.sh` before committing.
 
-## Current status (v4.4.1)
+## Current status (v4.4.2)
 
 | Item | Summary |
 |---|---|
-| **Latest release** | **v4.4.1** ([`release/o3root2-v4.4.1.apk`](release/o3root2-v4.4.1.apk), 14,690,184 B, sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`, versionCode `40401`, official signer `CN=Ennea O3V2 Patched`). App UI/status/log polish; upgrades cleanly over v4.4.0 and earlier official builds. |
+| **Latest release** | **v4.4.2** ([`release/o3root2-v4.4.2.apk`](release/o3root2-v4.4.2.apk), 15,955,848 B, sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`, versionCode `40402`, official signer `CN=Ennea O3V2 Patched`). Updates bundled KernelSU to `v3.3.2` (`32767`) and unifies dual-chain UI labels/header pill; upgrades cleanly over v4.4.1 and earlier official builds. |
 | **Default root chain** | Shizuku shell → CVE-2026-98260 → `o3selhide` companion → KernelSU LKM (tiann / Next / Ultra / Nova) → `@o3p_rootd`. Cold-boot measured rate is **8/10** (frozen; `SAFE_ABORT` requires a reboot before retrying). Full version history lives in [`CHANGELOG.en.md`](CHANGELOG.en.md). |
 | **Optional Wacom chain** | Default-**OFF** experimental second path (self-developed from the Wacom HID UAF area; no zombie process or POSIX timers). Hardware-verified on `yingtian` only; uses the built-in adaptive LKM (custom `.ko` is skipped while enabled); **disabled on O1 shadow mode**. |
 | **Status companion** | `assets/o3selhide.ko` (v4.3.2, 256,344 B) loads before KernelSU, providing SELinux status faking, `access` seqno rewrite, module self-hide, and gated LSPosed / `execmem` / `apk_data` handling (`enable_lsp=1` only on the exact `yingtian`/`lhasa` kernel). |
-| **Target & test coverage** | • **yingtian** (Pad 9 Pro Max, `OS4.0.16`–`OS4.0.21`): both default and Wacom chains verified on hardware; v4.4.1 Wacom clean boot plus dark/light and portrait/landscape checks passed.<br>• **lhasa** (Xiaomi 18 Fold, `OS4.0.26.0`): bit-identical kernel blob to yingtian; default gate passes, **not independently hardware-tested**; Wacom unadapted.<br>• **O1** (`dijun` / `jinghu` / `violin`): experimental. Two analysed kernels enable the shadow syscall table with tiann LKM (one community report on `jinghu` OS4.0.5.0, not maintainer-repeated); other same-series builds fall back to `@o3p_rootd` (Permissive, no KSU). |
+| **Target & test coverage** | • **yingtian** (Pad 9 Pro Max, `OS4.0.16`–`OS4.0.21`): both default and Wacom chains verified on hardware; v4.4.2 in-place upgrade and KernelSU `v3.3.2` default + Wacom cold-boot checks passed.<br>• **lhasa** (Xiaomi 18 Fold, `OS4.0.26.0`): bit-identical kernel blob to yingtian; default gate passes, **not independently hardware-tested**; Wacom unadapted.<br>• **O1** (`dijun` / `jinghu` / `violin`): experimental. Two analysed kernels enable the shadow syscall table with tiann LKM (one community report on `jinghu` OS4.0.5.0, not maintainer-repeated); other same-series builds fall back to `@o3p_rootd` (Permissive, no KSU). |
 | **Persistence** | **None** (partitions, `vbmeta`, and Verified Boot state stay untouched; reboot restores stock state). |
 
 ## Quick start
 
 1. **Start Shizuku in shell mode**: enable Wireless Debugging and launch Shizuku (`shizuku_plus_server` must run as `uid=2000 u:r:shell:s0`, never root mode).
-2. **Install the APK and manager**: install [`release/o3root2-v4.4.1.apk`](release/o3root2-v4.4.1.apk) alongside KernelSU / KernelSU-Next / SukiSU-Nova (the App can install the bundled manager if none is present).
+2. **Install the APK and manager**: install [`release/o3root2-v4.4.2.apk`](release/o3root2-v4.4.2.apk) alongside KernelSU / KernelSU-Next / SukiSU-Nova (the App can install the bundled manager if none is present).
 3. **Grant permission and run**: open **Oxygen Root**, tap the main button to grant Shizuku permission (status refreshes automatically), then **tap the button again** to start the payload (20–120 s typical).
 4. **Verify & roll back**: on success the 5-row status card shows KernelSU loaded and `getenforce` ends `Enforcing` with `o3selhide` hidden from `/proc/modules`. **Reboot the device to revert completely.**
 
@@ -47,7 +47,7 @@ Boot-only local privilege escalation and KernelSU loader for Xiaomi **yingtian**
 |---|---|---|
 | **Root & Releases** | [`CHANGELOG.en.md`](CHANGELOG.en.md) ([ZH](CHANGELOG.md))<br>[`SECURITY.en.md`](SECURITY.en.md) ([ZH](SECURITY.md))<br>[`NOTICE.en.md`](NOTICE.en.md) ([ZH](NOTICE.md)) | Full chronological release history & hashes, private security reporting, third-party notices |
 | **User & Build Guides** | [`docs/guides/BUILD.en.md`](docs/guides/BUILD.en.md) ([ZH](docs/guides/BUILD.md))<br>[`docs/guides/SECURITY.en.md`](docs/guides/SECURITY.en.md) ([ZH](docs/guides/SECURITY.md))<br>[`docs/guides/TESTING_O1.en.md`](docs/guides/TESTING_O1.en.md) ([ZH](docs/guides/TESTING_O1.md))<br>[`docs/guides/MIRRORS.en.md`](docs/guides/MIRRORS.en.md) ([ZH](docs/guides/MIRRORS.md)) | Gradle-free build & verify guide, threat model & cleanup checklist, O1 testing guide, mirrors & offline bundles |
-| **Technical Architecture** | [`docs/tech/ARCHITECTURE.en.md`](docs/tech/ARCHITECTURE.en.md) ([ZH](docs/tech/ARCHITECTURE.md))<br>[`docs/tech/PROFILES.en.md`](docs/tech/PROFILES.en.md) ([ZH](docs/tech/PROFILES.md))<br>[`docs/tech/O1_KERNELSU_SHADOW.en.md`](docs/tech/O1_KERNELSU_SHADOW.en.md) ([ZH](docs/tech/O1_KERNELSU_SHADOW.md))<br>[`docs/tech/COMPANION.en.md`](docs/tech/COMPANION.en.md) ([ZH](docs/tech/COMPANION.md))<br>[`docs/tech/PRIOR_ART.en.md`](docs/tech/PRIOR_ART.en.md) ([ZH](docs/tech/PRIOR_ART.md)) | Exploit & v4.4.1 App architecture, O3/O1 profile policy, O1 shadow syscall table, companion compatibility, prior art |
+| **Technical Architecture** | [`docs/tech/ARCHITECTURE.en.md`](docs/tech/ARCHITECTURE.en.md) ([ZH](docs/tech/ARCHITECTURE.md))<br>[`docs/tech/PROFILES.en.md`](docs/tech/PROFILES.en.md) ([ZH](docs/tech/PROFILES.md))<br>[`docs/tech/O1_KERNELSU_SHADOW.en.md`](docs/tech/O1_KERNELSU_SHADOW.en.md) ([ZH](docs/tech/O1_KERNELSU_SHADOW.md))<br>[`docs/tech/COMPANION.en.md`](docs/tech/COMPANION.en.md) ([ZH](docs/tech/COMPANION.md))<br>[`docs/tech/PRIOR_ART.en.md`](docs/tech/PRIOR_ART.en.md) ([ZH](docs/tech/PRIOR_ART.md)) | Exploit & v4.4.2 App architecture, O3/O1 profile policy, O1 shadow syscall table, companion compatibility, prior art |
 | **Research Notes** | [`docs/research/README.en.md`](docs/research/README.en.md) ([ZH](docs/research/README.md)) | CVE-2026-99491 (Wacom), KernelSU `selinux_hide` root cause, reclaim success-rate analysis |
 | **Module Docs** | [`payload/README.en.md`](payload/README.en.md) ([ZH](payload/README.md))<br>[`payload/shadow/README.en.md`](payload/shadow/README.en.md) ([ZH](payload/shadow/README.md))<br>[`tools/README.en.md`](tools/README.en.md) ([ZH](tools/README.md))<br>[`third_party/NOTICE.en.md`](third_party/NOTICE.en.md) ([ZH](third_party/NOTICE.md)) | Native payload options, O1 shadow shim, OTA/BTF helper scripts, third-party inventory |
 | **Ops & Agents (ZH)** | [`AGENTS.md`](AGENTS.md) · [`docs/ops/AGENT_HANDOFF.md`](docs/ops/AGENT_HANDOFF.md) · [`docs/ops/PUBLISH.md`](docs/ops/PUBLISH.md) | Contributor invariants, verified state & open tasks, Codeberg/GitLab publishing manual |

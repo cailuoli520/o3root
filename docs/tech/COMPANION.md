@@ -1,10 +1,10 @@
-# Companion 兼容性与回退（`v4.4.1` 基线 / companion `v4.3.2`）
+# Companion 兼容性与回退（`v4.4.2` 基线 / companion `v4.3.2`）
 
 > English version: [`COMPANION.en.md`](COMPANION.en.md). 若中英文存在差异，以中文主版为准。
 >
 > 本文描述 [`payload/companion/o3selhide.c`](../../payload/companion/o3selhide.c) 主线 status companion 与 App 门控策略（[`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java)）。
 >
-> **状态**：当前 `v4.4.1`（`release/o3root2-v4.4.1.apk`，14,690,184 B，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401`）沿用 **v4.3.2** 的 status companion（`256,344 B`，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`），无二进制改动；相关归档见 [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) 与 [`../../release/RELEASE_NOTES_v4.4.1.md`](../../release/RELEASE_NOTES_v4.4.1.md)。使用项目官方签名证书（`CN=Ennea O3V2 Patched`，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖升级。
+> **状态**：当前 `v4.4.2`（`release/o3root2-v4.4.2.apk`，15,955,848 B，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402`）沿用 **v4.3.2** 的 status companion（`256,344 B`，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`），无二进制改动；相关归档见 [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) 与 [`../../release/RELEASE_NOTES_v4.4.2.md`](../../release/RELEASE_NOTES_v4.4.2.md)。使用项目官方签名证书（`CN=Ennea O3V2 Patched`，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖升级。
 
 ## 1. 设计边界
 

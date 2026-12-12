@@ -1,13 +1,13 @@
-# O1（XRING）测试指引 —— 正式版 v4.4.1
+# O1（XRING）测试指引 —— 正式版 v4.4.2
 
 > English version: [`TESTING_O1.en.md`](TESTING_O1.en.md). 若中英文存在差异，以中文主版为准。
 
-本文指导在小米 **O1（XRING）SoC** 设备（`dijun` / `jinghu` / `violin`）上测试当前正式版 **v4.4.1**（包名 `o3.st.root1`，versionCode `40401`）。O1 支持已内置在正式版 APK 中，无需单独测试构建；正式版不含隐藏控制台，请通过 5 行状态卡、日志、`@o3p_rootd` 或 KernelSU 管理器验证（原理详见 [`../tech/O1_KERNELSU_SHADOW.md`](../tech/O1_KERNELSU_SHADOW.md)）。
+本文指导在小米 **O1（XRING）SoC** 设备（`dijun` / `jinghu` / `violin`）上测试当前正式版 **v4.4.2**（包名 `o3.st.root1`，versionCode `40402`）。O1 支持已内置在正式版 APK 中，无需单独测试构建；正式版不含隐藏控制台，请通过 5 行状态卡、日志、`@o3p_rootd` 或 KernelSU 管理器验证（原理详见 [`../tech/O1_KERNELSU_SHADOW.md`](../tech/O1_KERNELSU_SHADOW.md)）。
 
-> **v4.4.1 当前口径摘要**：
+> **v4.4.2 当前口径摘要**：
 > - O1 两代已分析内核启用 **KernelSU 影子系统调用表模式**（传统默认 tiann / 自适应实验性 / `O1LkmValidator` 自定义 `.ko`）；其余同系列内核或垫片回滚（`O3SHADOW_ROLLBACK`）自动落回 `O3P_NOKSU=1` + `@o3p_rootd`（Permissive、无管理器）。
 > - **v4.3.3 起，O1 影子模式明确禁用实验性 Wacom 内核链开关**（点按弹窗解释原因，并忽略历史 `wacom_chain` 偏好）；旧代/宽松 O1 同样不启用 Wacom 链。
-> - **v4.3.3–v4.4.1 状态与诊断改进**：5 行状态卡区分「影子表已加载 / 影子表未加载」；探针改查 `/proc/net/unix` 中的 `@o3p_rootd`；授予 Shizuku 权限后仅刷新状态，需用户再次点击按钮才执行；可用「导出日志」或「诊断包」（含 `o3shadow_report.txt`）一键导出分享。
+> - **v4.3.3–v4.4.2 状态与诊断改进**：5 行状态卡区分「影子表已加载 / 影子表未加载」；探针改查 `/proc/net/unix` 中的 `@o3p_rootd`；授予 Shizuku 权限后仅刷新状态，需用户再次点击按钮才执行；可用「导出日志」或「诊断包」（含 `o3shadow_report.txt`）一键导出分享。
 > - **实机证据边界**：O1 仅有两次早期社区实测（`jinghu` OS4.0.5.0 影子模式 1 次、`jinghu` OS4.0.0.16 rootd 1 次），**维护者未独立复验**；自适应模式、自定义 `.ko`、`dijun` / `violin` 与重启复测仍无 O1 实机结果。每次测试都可能触发重启或 panic，仅在可自行线刷恢复的自有设备上测试。
 
 ## 验证状态
@@ -21,7 +21,7 @@
 | status companion（v4.3.2，256,344 B） | 对 O1 门控 `enable_lsp=0`（只保留 status 页伪造、`access` seqno、KSU 过滤与自隐藏）；检测项 8→6 的实测来自 `yingtian`，**不是 O1 结果**。 |
 | 维护者复现 / `dijun` / `violin` / 宽松档 | **均未独立验证**。宽松档虽放行同系列 `6.18.21-android17…-4k`，但只走 rootd 回退且沿用静态偏移，存在写错页风险。 |
 
-**v3.3.5 及更早版本在新代 OS4.0.5.0 / 4.0.6.0 上会失败**（仅含旧 `selinux_state` 常量）；请使用当前正式版 **v4.4.1**。
+**v3.3.5 及更早版本在新代 OS4.0.5.0 / 4.0.6.0 上会失败**（仅含旧 `selinux_state` 常量）；请使用当前正式版 **v4.4.2**。
 
 ## 两代 O1 内核
 
@@ -86,7 +86,7 @@ v3.3.6 让 payload 同时携带两代常量，按内核 release 字符串选择�
   里仍带 “staging” 字样，属滞后措辞，v3.3.7.2 已是正式版）；成功后按钮为
   **打开 KernelSU** 并自动拉起管理器，而不是 **再次运行**。影子模式成功时终端
   SELinux 回到 **Enforcing**；回退路径仍以 Permissive 结束。
-- **载荷/垫片/companion（v4.4.1 基线）**：APK 内置 `libo3p.so`（`2,137,860 B`，sha256 `f164cca6…`）、`assets/o3ksu_shadow.ko`（`19,288 B`，sha256 `1acab527…`）与 `assets/o3selhide.ko`（v4.3.2，256,344 B，`a3989ffc…`；O1 下 `enable_lsp=0`）；**v4.3.3 起 O1 影子模式明确禁用 Wacom 链开关**。冷启动时若出现 `BAD_OFFSET_REPAIR … -> pipe coverage` 或 `SAFE_ABORT reason=… zombie=1 reboot_required=1`，属 reclaim v2 的预期输出：前者会自动切 pipe 引擎继续；后者必须重启设备后再试（App 会提示）。
+- **载荷/垫片/companion（v4.4.2 基线）**：APK 内置 `libo3p.so`（`2,200,868 B`，sha256 `515159c8…`）、`assets/o3ksu_shadow.ko`（`19,288 B`，sha256 `1acab527…`）与 `assets/o3selhide.ko`（v4.3.2，256,344 B，`a3989ffc…`；O1 下 `enable_lsp=0`）；**v4.3.3 起 O1 影子模式明确禁用 Wacom 链开关**。冷启动时若出现 `BAD_OFFSET_REPAIR … -> pipe coverage` 或 `SAFE_ABORT reason=… zombie=1 reboot_required=1`，属 reclaim v2 的预期输出：前者会自动切 pipe 引擎继续；后者必须重启设备后再试（App 会提示）。
 - **正式版没有隐藏 root 控制台**：root 请通过日志里的 `ROOTD_OUT` 行、KernelSU
   管理器或 `adb` 验证。历史测试构建 `v3.3.5-o1-test`（含控制台）只适用旧代，且在
   新代 OTA 上会失败。
@@ -177,13 +177,13 @@ O1 LKM 加载路径**：先 改写成 `mov w0,#0` 并清除重定位（`R_AARCH6
 ## 安装与运行
 
 ```bash
-adb install --no-incremental -r release/o3root2-v4.4.1.apk
+adb install --no-incremental -r release/o3root2-v4.4.2.apk
 # 如果 MIUI 拒绝：先在开发者选项里允许“USB 安装”
 ```
 
-先核对产物：`14,690,184 B`，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`（versionCode `40401` / versionName `4.4.1`）。versionCode `40401` 高于所有历史正式版与测试版，可直接从早期官方版本覆盖升级。
+先核对产物：`15,955,848 B`，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`（versionCode `40402` / versionName `4.4.2`）。versionCode `40402` 高于所有历史正式版与测试版，可直接从早期官方版本覆盖升级。
 
-1. 打开 **Oxygen Root**。副标题显示 `v4.4.1`；KernelSU 状态行在影子模式显示「影子模式（待加载）」，**实验性 Wacom 内核链开关处于禁用态**（点击会弹窗说明原因，不参与执行）。点按 `O1 内核模块模式` 可切换传统（默认）/ 自适应（实验性）；若要用自定义 `.ko`，点 **选择 .ko** 并等待 `O1 自定义模块验证:` 结果。
+1. 打开 **Oxygen Root**。副标题显示 `v4.4.2`；KernelSU 状态行在影子模式显示「影子模式（待加载）」，**Wacom 实验链开关处于禁用态**（点击会弹窗说明原因，不参与执行）。点按 `O1 内核模块模式` 可切换传统（默认）/ 自适应（实验性）；若要用自定义 `.ko`，点 **选择 .ko** 并等待 `O1 自定义模块验证:` 结果。
 2. 首次点按钮授予 Shizuku 权限后仅刷新状态，**再次点击按钮**才会开始执行；O1 上任何操作前还会先弹两步确认（风险对话框 + 勾选 **开始提权**）。
 3. 检查门禁日志：两代精确内核打印
    `固件门禁通过（O1 影子模式：<codename> / <kernel>）`；其他
@@ -213,7 +213,7 @@ adb install --no-incremental -r release/o3root2-v4.4.1.apk
 8. 验证 root：影子模式看管理器与日志；回退模式看 `ROOTD_OUT` 的 `id` 输出
    （载荷会自动经 `@o3p_rootd` 执行 `id; echo ---; getenforce`）或 `adb`。正式版
    没有控制台。
-9. 点 **诊断包**（v4.4.1 推荐，合并内存日志、完整 `run.log` 与 `o3shadow_report.txt` 一键分享）或 **导出日志** / **复制**，保留原始记录。
+9. 点 **诊断包**（v4.4.2 推荐，合并内存日志、完整 `run.log` 与 `o3shadow_report.txt` 一键分享）或 **导出日志** / **复制**，保留原始记录。
 
 ## 预期日志（两代，影子模式）
 
@@ -287,7 +287,7 @@ companion 只提供 status 隐藏，加载失败不影响 rootd。
 
 | 现象 | 含义 / 处理 |
 |---|---|
-| dmesg `CFI failure at init_module` / `Oops - CFI` | 装的是旧垫片（19,256 B）；请用当前正式版（v4.4.1；垫片 19,288 B，type id `0x687e7b47`），原型必须是 `struct tracepoint *` |
+| dmesg `CFI failure at init_module` / `Oops - CFI` | 装的是旧垫片（19,256 B）；请用当前正式版（v4.4.2；垫片 19,288 B，type id `0x687e7b47`），原型必须是 `struct tracepoint *` |
 | `O3SHADOW_ROLLBACK` | 垫片加载或上报失败，KernelSU 已被自动卸载。看前面的 `O3SHADOW_PREP/SYM/LOAD` 行和 `/data/local/tmp/o3shadow_report.txt`，反馈日志。 |
 | `O3SHADOW_PREP got<6` / `O3SHADOW_SYM got<5` | kallsyms 里缺少影子模式所需符号，影子表不会接管；会回退。反馈日志与内核版本。 |
 | `O3SHADOW_CFG_FAIL rc=…` | 垫片 ELF 配置回填失败（垫片与载荷版本不匹配？）。反馈 APK sha 与日志。 |
@@ -307,11 +307,11 @@ companion 只提供 status 隐藏，加载失败不影响 rootd。
 
 在公开镜像仓库反馈（Codeberg；历史 GitHub issue #2 / #3 仅作记录），附上：
 
-- **APK 文件名及其 sha256**（`o3root2-v4.4.1.apk` 对应 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`）—— 用于锁定
+- **APK 文件名及其 sha256**（`o3root2-v4.4.2.apk` 对应 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`）—— 用于锁定
   确切产物；
 - 设备代号、完整 `Build.FINGERPRINT`、`uname -r` / 内核行，以及 OS4 构建号
   （`OS4.0.0.x` 还是 `OS4.0.5.0` / `4.0.6.0`）；
-- App 版本（`v4.4.1`）、Shizuku 版本与模式（`shell` 还是 root）、KernelSU
+- App 版本（`v4.4.2`）、Shizuku 版本与模式（`shell` 还是 root）、KernelSU
   管理器分支与版本（tiann / KernelSU-Next / 旧 SukiSU-Ultra / SukiSU-Nova）以及
   是预装还是 App 代装；O1 传统模式只支持 tiann，自适应模式可加载其它 fork，
   请注明用的模式与 `KSU_FORK chosen=` 行；
@@ -350,7 +350,7 @@ KernelSU LKM 与 kprobe，仍请在可恢复设备上测试。
   （SELinux 最终 Enforcing、管理器显示 LKM 工作中），但**维护者未独立复验**，
   也没有重启后复测、管理器授权/`su`/模块安装或长时间稳定性数据；仍可能 panic、
   boot loop 或出现 `-ENOSYS` 类异常。必须反馈日志。
-- **v4.1.0 起尚未新增 O1 真机验证**：v4.1.0–v4.4.1 期间，默认传统模式的 O1 影子流程未变（**v4.3.3 起在 O1 影子模式明确禁用 Wacom 开关**）；自适应模式与自定义 `.ko` 均未在 O1 真机验证。影子模式唯一一次社区实测仍是 2026-11-15 的记录。
+- **v4.1.0 起尚未新增 O1 真机验证**：v4.1.0–v4.4.2 期间，默认传统模式的 O1 影子流程未变（**v4.3.3 起在 O1 影子模式明确禁用 Wacom 开关**；v4.4.2 升级内置 tiann LKM 至 `v3.3.2`，静态校验 O1 符号与 `CALL26` 均通过但未在 O1 真机复验）；自适应模式与自定义 `.ko` 均未在 O1 真机验证。影子模式唯一一次社区实测仍是 2026-11-15 的记录。
 - **`SAFE_ABORT` 不等于“失败永远安全”**：v3.3.7.4 起沿用的 reclaim v2 在中止时会抱住
   僵尸直到重启（写 `/data/local/tmp/o3p_safe_abort`），这只是延后风险；若僵尸
   持有进程被杀（手动重启 / OOM / force-stop），init 的 `wait4` 仍可能命中损坏的

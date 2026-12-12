@@ -66,11 +66,11 @@ PAYLOAD=.../payload/build/libo3p.so           # default is this
 ```bash
 bash payload/build-payload.sh
 # payload/build/o3p.bin      native payload ELF
-# payload/build/libo3p.so    2,137,860 B (payload + four LKMs, blob v2 trailer; sha256 f164cca6…)
+# payload/build/libo3p.so    2,200,868 B (payload + four LKMs, blob v2 trailer; sha256 515159c8…)
 #                            (companion and Wacom assets are packaged separately, see §3.6 / §3.7)
 ```
 
-`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.2 437,176 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`, unchanged since v4.2.1). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
+`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.2 437,176 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`, rebuilt in v4.4.2 with KernelSU v3.3.2 and the 265-symbol table; exploit logic unchanged). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
 
 ## 3.5 O1 shadow shim (`o3ksu_shadow.ko`)
 
@@ -86,7 +86,7 @@ llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko
 
 ## 3.6 Status companion (`o3selhide.ko`)
 
-`payload/companion/o3selhide.ko` (256,344 B, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, shipped since v4.3.2 and unchanged in v4.3.3–v4.4.1) provides status faking, `hide_self`, `filter_ksu`, `access` seqno rewrite, and the gated `enable_lsp` handling (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)):
+`payload/companion/o3selhide.ko` (256,344 B, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, shipped since v4.3.2 and unchanged in v4.3.3–v4.4.2) provides status faking, `hide_self`, `filter_ksu`, `access` seqno rewrite, and the gated `enable_lsp` handling (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)):
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
@@ -174,11 +174,11 @@ The app's LogBox shows every payload stage; its `日志` filter (`全部` / `重
 
 ## Reproducibility & beta variants
 
-Current reference release (**v4.4.1**, [`release/o3root2-v4.4.1.apk`](../../release/o3root2-v4.4.1.apk)):
+Current reference release (**v4.4.2**, [`release/o3root2-v4.4.2.apk`](../../release/o3root2-v4.4.2.apk)):
 
-- APK `14,690,184` bytes, sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`, versionCode `40401` / versionName `4.4.1`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
-- Unchanged native assets (carried from v4.3.2): `libo3p.so` (`2,137,860 B`, `f164cca6…`), `assets/o3selhide.ko` (`256,344 B`, `a3989ffc…`), `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `assets/o3w` (`34,056 B`, `feca62b7…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`189,280 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
+- APK `15,955,848` bytes, sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`, versionCode `40402` / versionName `4.4.2`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
+- Payload & unchanged native assets: `libo3p.so` (`2,200,868 B`, `515159c8…`, rebuilt in v4.4.2 with KernelSU v3.3.2); unchanged since v4.3.2: `assets/o3selhide.ko` (`256,344 B`, `a3989ffc…`), `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `assets/o3w` (`34,056 B`, `feca62b7…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`189,280 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
 - Local test variant (with hidden root console, not published):
-  `BETA=1 BETA_VERSION=4.4.1-o1-test BETA_CODE=40402 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh`
   Check both stable and beta builds via `VERIFY_BETA=1 bash scripts/verify.sh`.
 - Because `app/build.sh` re-zips with fresh timestamps and re-signs, compare `classes*.dex`, `lib/arm64-v8a/libo3p.so`, and `assets/` hashes rather than the outer APK hash when verifying a rebuild.

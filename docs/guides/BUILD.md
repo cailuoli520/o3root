@@ -61,11 +61,11 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 ```bash
 bash payload/build-payload.sh
 # payload/build/o3p.bin      载荷裸 ELF
-# payload/build/libo3p.so    载荷 + 四个 LKM（blob v2 trailer，2,137,860 B，sha256 f164cca6…）
+# payload/build/libo3p.so    载荷 + 四个 LKM（blob v2 trailer，2,200,868 B，sha256 515159c8…）
 #                            （companion 与 wacom 链资产不在此容器内，见 §3.6 / §3.7）
 ```
 
-`build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（`2,137,860 B`，sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`；v4.2.1–v4.4.1 未改 `o3p.c`）。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
+`build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（`2,200,868 B`，sha256 `515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`；v4.4.2 随 KernelSU v3.3.2 LKM 与 265 项符号表重编，`o3p.c` 提权逻辑未改）。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
 
 内置 LKM 集合（`payload/mk_payload.py` 的 `LKM_SET`）包含四种：tag 1 tiann KernelSU v3.3.2（437,176 B）、tag 2 KernelSU-Next v3.4.2（473,552 B）、tag 3 旧 SukiSU-Ultra v4.2.1-r2（569,752 B，冻结）、tag 4 **SukiSU-Nova v3.0.0**（619,984 B，sha256 `823a82a7…`，`payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`）。Nova 管理器（`com.sukisu.nova`）使用内核 UAPI 6，与旧 Ultra LKM（UAPI 5）互不兼容；Nova LKM 当前仅静态符号校验通过，**未真机加载验证**。
 
@@ -85,7 +85,7 @@ make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \\
 
 ## 3.6 status companion（`o3selhide.ko`）
 
-`payload/companion/o3selhide.ko`（v4.3.2 起稳定为 **256,344 B**，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`，v4.3.3–v4.4.1 逐字节沿用）负责 SELinux status 伪造、`hide_self`、`filter_ksu`、`access` seqno 改写与受门控的 `enable_lsp`（详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。可以用同一个 DDK 内核树重建：
+`payload/companion/o3selhide.ko`（v4.3.2 起稳定为 **256,344 B**，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`，v4.3.3–v4.4.2 逐字节沿用）负责 SELinux status 伪造、`hide_self`、`filter_ksu`、`access` seqno 改写与受门控的 `enable_lsp`（详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。可以用同一个 DDK 内核树重建：
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
@@ -231,11 +231,11 @@ App 的运行日志区支持三档展示过滤（全部 / 重要 / 关键）；*
 
 ## 可复现性与测试变体
 
-当前参考发布（**v4.4.1**，[`release/o3root2-v4.4.1.apk`](../../release/o3root2-v4.4.1.apk)）：
+当前参考发布（**v4.4.2**，[`release/o3root2-v4.4.2.apk`](../../release/o3root2-v4.4.2.apk)）：
 
-- APK：`14,690,184` 字节，sha256 `6afd4069930edfbf3253cd5b49a2451e8a435aeb56a9ae710068988d93a9acda`，versionCode `40401` / versionName `4.4.1`，官方发布证书 `CN=Ennea O3V2 Patched`（SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`）。
-- 内置不变组件（v4.3.2 起沿用）：`libo3p.so`（`2,137,860 B`，`f164cca6…`）、`assets/o3selhide.ko`（`256,344 B`，`a3989ffc…`）、`assets/o3ksu_shadow.ko`（`19,288 B`，`1acab527…`）、`assets/o3w`（`34,056 B`，`feca62b7…`）、`fixcred.ko`（`192,960 B`）、`fsfix.ko`（`189,280 B`）、`ksu_relink`（`11,768 B`）。历史各版本指纹见 [`../../CHANGELOG.md`](../../CHANGELOG.md) 与 [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt)。
+- APK：`15,955,848` 字节，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402` / versionName `4.4.2`，官方发布证书 `CN=Ennea O3V2 Patched`（SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`）。
+- 载荷与不变组件：`libo3p.so`（`2,200,868 B`，`515159c8…`，v4.4.2 随 KSU v3.3.2 重编）；v4.3.2 起沿用的原生资产：`assets/o3selhide.ko`（`256,344 B`，`a3989ffc…`）、`assets/o3ksu_shadow.ko`（`19,288 B`，`1acab527…`）、`assets/o3w`（`34,056 B`，`feca62b7…`）、`fixcred.ko`（`192,960 B`）、`fsfix.ko`（`189,280 B`）、`ksu_relink`（`11,768 B`）。历史各版本指纹见 [`../../CHANGELOG.md`](../../CHANGELOG.md) 与 [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt)。
 - 测试变体构建（带隐藏控制台，不对外发布）：
-  `BETA=1 BETA_VERSION=4.4.1-o1-test BETA_CODE=40402 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh`
   同时校验正式版与测试版：`VERIFY_BETA=1 bash scripts/verify.sh`（Windows Git Bash 下加 `PY=python`）。
 - `app/build.sh` 每次重打包并签名会产生不同的整包 APK 哈希；离线复现请直接比对包内 `classes*.dex`、`lib/arm64-v8a/libo3p.so` 与 `assets/` 字节哈希。

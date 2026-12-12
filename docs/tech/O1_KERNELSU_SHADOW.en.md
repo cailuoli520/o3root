@@ -3,7 +3,7 @@
 > Chinese primary: [`O1_KERNELSU_SHADOW.md`](O1_KERNELSU_SHADOW.md). If the two versions differ, the Chinese primary document is authoritative.
 
 **Status:** introduced in **v3.3.7.2** and carried unchanged through
-**v4.4.1** (`19,288 B`, sha256 `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`; see [`PROFILES.en.md`](PROFILES.en.md) for current Traditional/Adaptive/custom-`.ko` options and note that Wacom is explicitly disabled in O1 shadow mode since v4.3.3).
+**v4.4.2** (`19,288 B`, sha256 `1acab5279d6649a3401189d54b9e3687c5b0b27cda17eacaad02c1f4cd125b50`; see [`PROFILES.en.md`](PROFILES.en.md) for current Traditional/Adaptive/custom-`.ko` options and note that Wacom is explicitly disabled in O1 shadow mode since v4.3.3).
 It is enabled automatically only on the two analysed O1 kernels; the v3.3.5
 rootd-only path (`O3P_NOKSU=1`, `@o3p_rootd`) remains the fallback. The path has
 been **community-tested once** on `jinghu` / OS4.0.5.0 (2026-11-15, v3.3.7.2:

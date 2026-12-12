@@ -2,12 +2,12 @@
 
 > English version: [`ARCHITECTURE.en.md`](ARCHITECTURE.en.md). 若中英文存在差异，以中文主版为准。
 
-本文描述利用链以及 Android / KernelSU 的封装方式，当前代码基线为 **v4.4.1**（versionCode `40401`）。这里的一切都针对下面的目标配置档；常量与移植方法见[内核 profile](#内核-profile)。
+本文描述利用链以及 Android / KernelSU 的封装方式，当前代码基线为 **v4.4.2**（versionCode `40402`）。这里的一切都针对下面的目标配置档；常量与移植方法见[内核 profile](#内核-profile)。
 
 - **默认 CVE-2026-98260 链与页回收（reclaim v2）**：自 v3.3.7.4 起冻结，O1 影子模式与双常量门控逻辑沿用至今。
 - **可选 Wacom HID UAF 链（v4.2.0 起）**：仅 O3 `yingtian` 适配，默认关闭；启用后忽略自定义 `.ko`；v4.3.3 起在 O1 影子模式下显式强制禁用。
 - **Status companion（`o3selhide.ko`）**：v4.3.2 起含 `enable_lsp` 门控与 `system_server/self` 单 bit `execmem` 清零（256,344 B / `a3989ffc…`）；App 侧策略由 `CompanionPolicy` 控制（仅 `yingtian` / `lhasa` 精确内核传 `enable_lsp=1`）。
-- **App 架构收口（v4.3.3–v4.4.1）**：`RunStatus` 单一全量同步状态机、无前台服务的进程级单例 `PayloadCoordinator`（含 `binder`/`probe`/`manager` 日志去重与跨 `recreate()` `logFilter` 持久化）、`AssetStore` 按固定清单探测、`LogStore` + 按需唤醒的 `LogWriter`、`CustomKoStore` 统一管理自定义 `.ko`、`DiagnosticsTask` 异步导出诊断包、`ClickSupportedDevices` 适配详情弹窗，以及平板横屏 42/58 双栏与 `WindowInsets` / 竖屏 `640dp` 居中适配；详见下方 [App 封装](#app-封装)。
+- **App 架构收口（v4.3.3–v4.4.2）**：`RunStatus` 单一全量同步状态机、无前台服务的进程级单例 `PayloadCoordinator`（含 `binder`/`probe`/`manager` 日志去重与跨 `recreate()` `logFilter` 持久化）、`AssetStore` 按固定清单探测、`LogStore` + 按需唤醒的 `LogWriter`、`CustomKoStore` 统一管理自定义 `.ko`、`DiagnosticsTask` 异步导出诊断包、`ClickSupportedDevices` 适配详情弹窗、双链对称文案与右上角角标视觉区分，以及平板横屏 42/58 双栏与 `WindowInsets` / 竖屏 `640dp` 居中适配；详见下方 [App 封装](#app-封装)。
 - **早期公共版本注记**：v4.1.0–v4.3.2 历史细节见对应章节与 [`../../CHANGELOG.md`](../../CHANGELOG.md)，不再在文首堆叠跨版本说明。
 
 ## 目标 profile
@@ -464,14 +464,14 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
 
 ## App 封装
 
-- **基础架构（`v4.4.1` / versionCode `40401`）**：App（`o3root2.apk`，包名 `o3.st.root1`，显示名 `Oxygen Root`）通过 `dev.rikka.shizuku:api/provider/aidl/shared` 与 Shizuku 通信。载荷以 `lib/arm64-v8a/libo3p.so`（可执行 ELF，`extractNativeLibs=true`）随包分发。
-- **进程级生命周期与状态机（v4.3.3–v4.4.1）**：
+- **基础架构（`v4.4.2` / versionCode `40402`）**：App（`o3root2.apk`，包名 `o3.st.root1`，显示名 `Oxygen Root`）通过 `dev.rikka.shizuku:api/provider/aidl/shared` 与 Shizuku 通信。载荷以 `lib/arm64-v8a/libo3p.so`（可执行 ELF，`extractNativeLibs=true`）随包分发。
+- **进程级生命周期与状态机（v4.3.3–v4.4.2）**：
   - `PayloadCoordinator` 作为进程级单例持有同步化的 `RunStatus`、`LogStore`、按需在 `gate.wait()` 上唤醒的 `LogWriter` 后台写入线程、日志去重状态、`logFilter` 持久化、资产校验状态及运行中标志（记录 `o1Profile`）。启动后即与当前 `Main` Activity 解耦，**Activity 重建或退出后台绝不取消已启动的载荷**，重绑时通过 `bindAndSnapshot()` 原子恢复终态/运行态并回放日志。
   - `AssetStore` 通过逐个 `open()` / `close()` 探测 6 个固定资产（不依赖增量安装下可能失效的 `AssetManager.list("")`），并由后台线程按需读取，避免 `Main` 常驻多个 `byte[]`。
   - `CustomKoStore` 统一管理自定义 `.ko` 与 sidecar 元数据的读取、校验、持久化与长按删除；启用 Wacom 链时默认忽略自定义 `.ko`。
   - `CompanionPolicy` 收口 companion 加载参数：`enable_lsp=1` 仅授予 `yingtian` / `lhasa` 精确内核，其余与 O1 维持 `min_uid=10000`（`enable_lsp=0`）。
   - `DiagnosticsTask` 异步打包状态摘要与完整日志并经只读 `ContentProvider`（`o3.st.root1.logs`，`exported=false`）导出。
-- **双栏布局与安全区（v4.4.0–v4.4.1）**：`screenWidthDp >= 720 && screenWidthDp > screenHeightDp`（横屏平板）启用设备标题全宽 + 左 42% 控制卡 / 右 58% 全高日志框的双栏布局；平板竖屏（`screenWidthDp >= 600`）居中限制最大内容宽度 `640dp`；根视图通过命名类 `RootInsetsListener` 监听系统栏与刘海 `WindowInsets`，宽度桶变化时自动 `recreate()`，`dialogBuilder()` 显式跟随系统深浅色切换弹窗主题。
+- **双栏布局与安全区（v4.4.0–v4.4.2）**：`screenWidthDp >= 720 && screenWidthDp > screenHeightDp`（横屏平板）启用设备标题全宽 + 左 42% 控制卡 / 右 58% 全高日志框的双栏布局；平板竖屏（`screenWidthDp >= 600`）居中限制最大内容宽度 `640dp`；根视图通过命名类 `RootInsetsListener` 监听系统栏与刘海 `WindowInsets`，宽度桶变化时自动 `recreate()`，`dialogBuilder()` 显式跟随系统深浅色切换弹窗主题。
 - **状态探测与收尾**：常规状态探测由 `StateProbe` 执行并在无权限时经 `probeNoPerm()` 切回 UI 线程刷新（运行中同时识别 Wacom 的 `selinux enforce=0` 同步 `Permissive` 状态）；`SAFE_ABORT reason=…` 持久化锁定并比对 `boot_id`，要求重启后才重新放行。
 - **固件门禁**：精确内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 配 `/yingtian/` 或 `/lhasa/` 走 O3 路径；`/dijun/`、`/jinghu/`、`/violin/` 配两代已分析 O1 内核（`O1Profile.O1_KERNELS`）启用影子模式（传统默认 tiann / 自适应实验模式 / 经 `O1LkmValidator` 校验的自定义 `.ko`，显式禁用 Wacom）；同系列其他 `6.18.21-android17…-4k` 构建走宽松模式并回退 skip-KSU rootd。旧代与新代 O1 影子证据参见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)。
 

@@ -3,6 +3,16 @@
 > English version: [`CHANGELOG.en.md`](CHANGELOG.en.md). 若中英文存在差异，以中文主版为准。
 > 本文件是**全版本演变与发布校验指纹的唯一记录处**，按版本号严格倒序排列。技术细节与设计分析见 [`docs/tech/`](docs/tech/ARCHITECTURE.md) 与 [`docs/research/`](docs/research/README.md)。
 
+## v4.4.2 — 2026-12-12（公开发布）
+
+> 简短对比（v4.4.1 → v4.4.2）：[`release/SHORT_CHANGELOG_v4.4.2.md`](release/SHORT_CHANGELOG_v4.4.2.md)
+
+- **双链 UI 文案与右上角角标统一（`2f3cdb7`）**：右上角版本角标对称改为 `v4.4.2 · 98260 默认`（蓝底）与 `v4.4.2 · 99491 实验`（琥珀高亮），O1 自适应影子表同切琥珀高亮；状态卡「内核链」行统一为 `CVE-2026-98260 · 默认链` / `CVE-2026-99491 · Wacom 实验链`；选项开关、O3/O1 Wacom 确认弹窗与 `DeviceNames.supportedDetail()` 补全 `CVE-2026-99491`；启动首行日志精简为 `Oxygen Root v4.4.2`。
+- **内置 KernelSU 升级至官方 v3.3.2（`c41ac67`、`451a2cc`）**：`payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` 更新为官方 `v3.3.2`（`437,176 B`，sha256 `0da628fe6f8b240bf2c17421d7d1af24293e9220497bc485baf2126f5f755d12`，242 UNDEF 在目标 O3/O1 `vmlinux` 全命中）；`app/assets/ksu-manager.apk` 更新为官方 `v3.3.2 / 32767`（`14,877,611 B`，sha256 `6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790`）；`payload/ksu/ksu_symtab.h` 静态回退并集扩展为 **265 项**（旧 248 项地址零漂移）；`KernelSU-Next v3.4.2`、`SukiSU-Nova v3.0.0` 与冻结的 `SukiSU-Ultra v4.2.1-r2` 保持不变。
+- **产物**：`release/o3root2-v4.4.2.apk` `15,955,848 B`，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402` / versionName `4.4.2`，官方证书 `454260ca…09953`；`libo3p.so` 随新 LKM 与 265 项符号表重编为 `2,200,868 B` / sha256 `515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`（`o3p.c` 提权逻辑未改）；`o3selhide.ko`（`256,344 B` / `a3989ffc…ff40`）、`o3ksu_shadow.ko` 与 `o3w` 均未改；`VERIFY_BETA=1` 全项 `scripts/verify.sh` 通过。
+- **真机验证（2026-12-12，`yingtian`）**：官方 `v4.4.1 → v4.4.2` 覆盖安装通过（`firstInstallTime` 与 Wacom 开关偏好保留，设备 `base.apk` 与发布 APK 逐字节一致），冷启（boot `1916600c…`）显示 `v4.4.2 · 98260 默认` / `Oxygen Root v4.4.2`，浅/深色、横竖屏及弹窗核对通过；同载荷下完成 `v3.3.2` 默认链（clean boot `f8657ab9…`：`KALLSYMS_PATCH found=242 missing=0`、`KSU_INSMOD_OUT:[rc=0]`、`KSU_MODULE LIVE`、`COMPANION load rc=0 param=min_uid=10000 enable_lsp=1`、`Enforcing`、网络正常）与 Wacom 链（boot `a230ecd6…`：`FS_RESTORE OK`、`RELINK found=242 missing=0`、`FINIT rc=0`、`COMPANION_MODULE_LIVE=1`、`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`）双链回归，内置管理器均显示 `v3.3.2 (32767-7)`「工作中 [越狱模式] / LKM」。
+- **边界**：单台 `yingtian` 覆盖升级与默认/Wacom 各一次冷启回归；未重跑 Duck / Maple / 春秋（沿用同二进制 `o3selhide.ko` 证据）；默认链既有 `8/10` 回收边界与 `lhasa` / O1 边界不变。
+
 ## v4.4.1 — 2026-12-09（公开发布）
 
 > 简短对比（v4.4.0 → v4.4.1）：[`release/SHORT_CHANGELOG_v4.4.1.md`](release/SHORT_CHANGELOG_v4.4.1.md)

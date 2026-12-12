@@ -8,8 +8,8 @@
 
 | 位置 | 访问属性 | 说明 |
 |---|---|---|
-| `https://gitlab.com/125-group1/o3rrrr` | 私有 | 主镜像（注意：v4.3.2–v4.4.1 期间未自动推送） |
-| `https://codeberg.org/zsw125/1` | 镜像源 | 当前公开版本（含 v4.3.2 / v4.3.3 / v4.4.0 / v4.4.1）主发布源 |
+| `https://gitlab.com/125-group1/o3rrrr` | 私有 | 主镜像（注意：v4.3.2–v4.4.2 期间未自动推送） |
+| `https://codeberg.org/zsw125/1` | 镜像源 | 当前公开版本（含 v4.3.2–v4.4.2）主发布源 |
 | 离线 bundle | 本地备份 | `o3root-all-*.bundle`（完整分支与历史 tag） |
 
 从离线 bundle 恢复仓库并推向新远端：

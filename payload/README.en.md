@@ -13,11 +13,11 @@ shell-domain process.
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
 # -> build/o3p.bin      (payload executable)
-# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer; v4.4.1 baseline 2,137,860 B, sha256 f164cca6…)
+# -> build/libo3p.so    (payload + four KernelSU-family LKMs + table/trailer; v4.4.2 baseline 2,200,868 B, sha256 515159c8…)
 ```
 
-The current **v4.4.1** release carries `libo3p.so` (`2,137,860 B`, sha256
-`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`) together with
+The current **v4.4.2** release carries `libo3p.so` (`2,200,868 B`, sha256
+`515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`) together with
 the **v4.3.2** status companion (`256,344 B`, `a3989ffc…`), shadow shim
 (`19,288 B`, `1acab527…`), and optional Wacom prebuilts (`o3w` `34,056 B`,
 `fixcred.ko` `192,960 B`, `fsfix.ko` `189,280 B`, `ksu_relink` `11,768 B`).
@@ -199,7 +199,7 @@ unset.
 | `shadow/o3ksu_shadow.ko` | prebuilt shim for `android17-6.18` (19,288 B); the payload loads it in shadow mode. |
 | `shadow/Makefile`, [`shadow/README.en.md`](shadow/README.en.md) | shim build recipe and integration notes. |
 | `companion/o3selhide.c` | SELinux status companion (GPL-2.0): status-page fake, `hide_self` from `/proc/modules` + `/sys/module`, `filter_ksu` kprobe/transaction filter, `enable_lsp` gate; loaded before KernelSU. |
-| `companion/o3selhide.ko` | `android17-6.18` prebuilt companion (`v4.3.2+`, `256,344 B`, sha256 `a3989ffc…b43ff40`); bundled in `assets/` of `release/o3root2-v4.4.1.apk` (`14,690,184 B`, versionCode `40401`). |
+| `companion/o3selhide.ko` | `android17-6.18` prebuilt companion (`v4.3.2+`, `256,344 B`, sha256 `a3989ffc…b43ff40`); bundled in `assets/` of `release/o3root2-v4.4.2.apk` (`15,955,848 B`, versionCode `40402`). |
 | `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
 | `o3w/o3w.c` | optional wacom chain (v4.2.0+, self-developed): HID wacom UAF → 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/`real_cred` → root daemon → relinked KernelSU LKM. Only runs with `O3P_ROOT_CHAIN=wacom`; design + M5 result in [`../docs/research/CVE-2026-99491.en.md`](../docs/research/CVE-2026-99491.en.md). |
 | `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 34,056 B (sha256 `feca62b7…`), `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
@@ -221,5 +221,5 @@ unset.
   Enforcing is safe; the app therefore ships no recovery guard. Only the legacy
   `O3P_SELDIRTY=1` path corrupts `policycap[]` (bytes 2..7) and can break the
   network once Enforcing returns; see [`../docs/guides/SECURITY.en.md`](../docs/guides/SECURITY.en.md).
-- **v4.4.1 reference outputs**: `libo3p.so` `2,137,860 B` (`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`), status companion `256,344 B` (`a3989ffc…`), shadow shim `19,288 B` (`1acab527…`), Wacom prebuilts `o3w` `34,056 B` / `fixcred.ko` `192,960 B` / `fsfix.ko` `189,280 B` / `ksu_relink` `11,768 B`. Earlier payload revisions (`v3.3.7.2`–`v4.2.0`) are recorded in [`../CHANGELOG.en.md`](../CHANGELOG.en.md).
+- **v4.4.2 reference outputs**: `libo3p.so` `2,200,868 B` (`515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`), status companion `256,344 B` (`a3989ffc…`), shadow shim `19,288 B` (`1acab527…`), Wacom prebuilts `o3w` `34,056 B` / `fixcred.ko` `192,960 B` / `fsfix.ko` `189,280 B` / `ksu_relink` `11,768 B`. Earlier payload revisions (`v3.3.7.2`–`v4.2.0`) are recorded in [`../CHANGELOG.en.md`](../CHANGELOG.en.md).
 - For O1 shadow-mode details, see [`../docs/guides/TESTING_O1.en.md`](../docs/guides/TESTING_O1.en.md) and [`../docs/tech/O1_KERNELSU_SHADOW.en.md`](../docs/tech/O1_KERNELSU_SHADOW.en.md).

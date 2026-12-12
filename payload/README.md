@@ -13,7 +13,7 @@ wacom UAF 链（默认关闭，见下文“可选的 wacom 链”）。
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
 # -> build/o3p.bin      （载荷可执行文件）
-# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；v4.4.1 基线 2,137,860 B，sha256 f164cca6…）
+# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；v4.4.2 基线 2,200,868 B，sha256 515159c8…）
 #                       （status companion o3selhide.ko 与 wacom 链资产不在容器内，
 #                        均由 APK assets 单独打包，见下文）
 ```
@@ -190,7 +190,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,288 B），影子模式下由载荷加载。 |
 | `shadow/Makefile`、[`shadow/README.md`](shadow/README.md) | 垫片构建方法与集成说明。 |
 | `companion/o3selhide.c` | status companion（GPL-2.0）：SELinux status 页伪造、`hide_self`、`filter_ksu`、`enable_lsp` 门控；不在 `libo3p.so` 容器内。 |
-| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.3.2 起沿用至 v4.4.1：`256,344 B`，`sha256 a3989ffc…`），随公开 APK（`release/o3root2-v4.4.1.apk`，`14,690,184 B` / versionCode `40401`）的 `assets` 分发，载荷在 KSU 之前加载。 |
+| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.3.2 起沿用至 v4.4.2：`256,344 B`，`sha256 a3989ffc…`），随公开 APK（`release/o3root2-v4.4.2.apk`，`15,955,848 B` / versionCode `40402`）的 `assets` 分发，载荷在 KSU 之前加载。 |
 | `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `o3w/o3w.c` | 可选 wacom UAF 链实现（GPL-2.0，约 49.5 KB C）：UHID anchor 泄漏 slide、三次 UAF 写（`panic_on_oops` / SELinux permissive / `file_systems` 任意读）、cred 替换、`fixcred`/`fsfix`/companion/KSU 加载。 |
 | `o3w/prebuilt/o3w` | `android17-6.18`（yingtian 6.18.21）预编译链（34,056 B，sha256 `feca62b7…`），随 APK `assets` 分发。 |
@@ -216,7 +216,7 @@ timer 树引用未拥有页面的任务，而是打印
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 [`../docs/guides/SECURITY.md`](../docs/guides/SECURITY.md)。
-- **v4.4.1 参考构建**：`libo3p.so` `2,137,860 B`（sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`）、status companion `256,344 B`（`a3989ffc…`）、shadow shim `19,288 B`（`1acab527…`）、Wacom 预编译资产 `o3w` `34,056 B` / `fixcred.ko` `192,960 B` / `fsfix.ko` `189,280 B` / `ksu_relink` `11,768 B`。早期历史版本哈希见 [`../CHANGELOG.md`](../CHANGELOG.md)。
+- **v4.4.2 参考构建**：`libo3p.so` `2,200,868 B`（sha256 `515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`）、status companion `256,344 B`（`a3989ffc…`）、shadow shim `19,288 B`（`1acab527…`）、Wacom 预编译资产 `o3w` `34,056 B` / `fixcred.ko` `192,960 B` / `fsfix.ko` `189,280 B` / `ksu_relink` `11,768 B`。早期历史版本哈希见 [`../CHANGELOG.md`](../CHANGELOG.md)。
   影子模式下载荷先把内置 tiann v3.3.2 LKM 的 `tracepoint_probe_register_prio`
   调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe
