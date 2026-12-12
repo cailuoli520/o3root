@@ -1251,7 +1251,7 @@ static int ksu_try_load(unsigned char *b,size_t len,unsigned long long slide,con
     if(r){ printf("KSU_PATCH_FAIL r=%d",r); putchar(10); fflush(stdout); free(b); return -1; }
   } else {
     printf("KSU_LOADER relink (kallsyms r=%d missing=%d)",kres,ksm); putchar(10); fflush(stdout);
-    int r=ksu_patch(b,len,slide,1);   /* rewrite UNDEF symbols from the 248-symbol union */
+    int r=ksu_patch(b,len,slide,1);   /* rewrite UNDEF symbols from the 265-symbol union */
     if(r){ printf("KSU_PATCH_FAIL r=%d",r); putchar(10); fflush(stdout); free(b); return -1; }
   }
   const char *out="/data/local/tmp/o3p_ksu.ko";

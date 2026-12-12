@@ -15,8 +15,8 @@
 |---|---|
 | `payload/o3p.c` | C 提权载荷：CVE-2026-98260 UAF、reclaim v2（skb + pipe）、`SAFE_ABORT` 僵尸保持、RB 写原语、KASLR slide、KSU kallsyms/relink 加载器、O1 影子加载、`o3selhide` 加载、`O3P_ROOT_CHAIN=wacom` 分支、`@o3p_rootd` |
 | `payload/o3w/` | 可选 Wacom 链：`o3w.c` 与提交的 `prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` |
-| `payload/ksu/` | `ksu_symtab.h`（248 符号并集）、`mksymtab.py`、`relink_ksu.py` |
-| `payload/lkm/` | 四个未修改上游 LKM（GPL-3.0）：tiann v3.3.1、KernelSU-Next v3.4.2、legacy SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0（tag 4） |
+| `payload/ksu/` | `ksu_symtab.h`（265 符号并集）、`mksymtab.py`、`relink_ksu.py` |
+| `payload/lkm/` | 四个未修改上游 LKM（GPL-3.0）：tiann v3.3.2、KernelSU-Next v3.4.2、legacy SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0（tag 4） |
 | `payload/shadow/` | O1 影子系统调用表垫片 `o3ksu_shadow.c`（GPL-2.0）与 `o3ksu_shadow.ko` |
 | `payload/companion/` | SELinux 伴生隐藏模块 `o3selhide.c`（GPL-2.0）与 `o3selhide.ko`（v4.3.2，256,344 B） |
 | `app/src/o3/st/root1/` | Java App（无 Gradle）：`Main`、`RunStatus`（5 行状态模型）、`PayloadCoordinator`（进程级运行态/无头 `SAFE_ABORT`/重绑回放）、`PayloadRunner`、`AssetStore`（6 资产直接 `open()` 探测）、`LogStore`、`LogWriter`、`CustomKoStore`、`CompanionPolicy`、`CustomKo`、`O1LkmValidator`、`O1Profile`、`StateProbe`、`ManagerInstaller`、`LogShareProvider`、`RootInsetsListener`、`RefreshTask`、`DiagnosticsTask`、`DeviceNames`、`WacomWarning`、`O1Warning`、`BuildInfo`、测试版 `Console*` |

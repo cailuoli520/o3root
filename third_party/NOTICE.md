@@ -11,8 +11,8 @@
 
 - 上游：https://github.com/tiann/KernelSU（GPL-3.0）
 - 内置文件：
-  - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— KernelSU v3.3.1
-    release 的官方预编译 LKM（未修改的二进制，375,328 字节）。
+  - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— KernelSU v3.3.2
+    release 的官方预编译 LKM（未修改的二进制，437,176 字节）。
   - `payload/lkm/aarch64-next-android17-6.18_kernelsu.ko` —— KernelSU-Next
     v3.4.2 的官方 LKM（未修改的二进制，473,552 字节），上游
     https://github.com/KernelSU-Next/KernelSU-Next（GPL-3.0）。
@@ -25,8 +25,8 @@
     https://github.com/SukiSU-Nova/SukiSU-Nova（GPL-3.0）。新管理器
     （`com.sukisu.nova`，内核 UAPI 6）专用，v3.3.7.3 起内置；与旧 Ultra LKM
     互不兼容。
-  - `app/assets/ksu-manager.apk` —— KernelSU 管理器 APK（v3.3.1、32680、
-    13,637,206 字节），在没有管理器时由 App 安装。
+  - `app/assets/ksu-manager.apk` —— KernelSU 管理器 APK（v3.3.2、32767、
+    14,877,611 字节），在没有管理器时由 App 安装。
 - 修改是**由我们的载荷在运行时施加**的，不是改本仓库里的文件：每个未定义符号被
   改写为当前内核的绝对地址。v3.0 加载的是**未修改**的模块（不打 init 补丁）：
   载荷保持 `policycap` 干净，KernelSU 自己的 `setenforce(1)` 不影响网络。旧

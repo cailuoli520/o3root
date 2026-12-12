@@ -67,7 +67,7 @@ bash payload/build-payload.sh
 
 `build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（`2,137,860 B`，sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`；v4.2.1–v4.4.1 未改 `o3p.c`）。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
 
-内置 LKM 集合（`payload/mk_payload.py` 的 `LKM_SET`）包含四种：tag 1 tiann KernelSU v3.3.1（375,328 B）、tag 2 KernelSU-Next v3.4.2（473,552 B）、tag 3 旧 SukiSU-Ultra v4.2.1-r2（569,752 B，冻结）、tag 4 **SukiSU-Nova v3.0.0**（619,984 B，sha256 `823a82a7…`，`payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`）。Nova 管理器（`com.sukisu.nova`）使用内核 UAPI 6，与旧 Ultra LKM（UAPI 5）互不兼容；Nova LKM 当前仅静态符号校验通过，**未真机加载验证**。
+内置 LKM 集合（`payload/mk_payload.py` 的 `LKM_SET`）包含四种：tag 1 tiann KernelSU v3.3.2（437,176 B）、tag 2 KernelSU-Next v3.4.2（473,552 B）、tag 3 旧 SukiSU-Ultra v4.2.1-r2（569,752 B，冻结）、tag 4 **SukiSU-Nova v3.0.0**（619,984 B，sha256 `823a82a7…`，`payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`）。Nova 管理器（`com.sukisu.nova`）使用内核 UAPI 6，与旧 Ultra LKM（UAPI 5）互不兼容；Nova LKM 当前仅静态符号校验通过，**未真机加载验证**。
 
 ## 3.5 O1 影子垫片（`o3ksu_shadow.ko`）
 

@@ -36,7 +36,7 @@
 ## KernelSU（GPL-3.0）
 
 - 项目：KernelSU — https://github.com/tiann/KernelSU
-- 使用版本：v3.3.1（内核 API 32680）
+- 使用版本：v3.3.2（内核 API 32767）
 - 本仓库中源自 KernelSU 发布产物的文件：
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。

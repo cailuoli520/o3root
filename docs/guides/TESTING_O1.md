@@ -133,7 +133,7 @@ v4.1.0 内置四种 LKM 不变；普通路径按已装管理器选择。O1 影�
 
 | 已装管理器（包名） | 内置 LKM（容器 tag） | O1 影子模式 | O1 回退路径 |
 |---|---|---|---|
-| tiann KernelSU（`me.weishu.kernelsu`） | tag 1，375,328 B | **支持**（传统模式默认；自适应也可选） | — |
+| tiann KernelSU（`me.weishu.kernelsu`） | tag 1，437,176 B | **支持**（传统模式默认；自适应也可选） | — |
 | KernelSU-Next（`com.rifsxd.ksunext`） | tag 2，473,552 B | 传统模式不支持（提示装内置管理器或切自适应）；自适应可选（未真机验证） | 可用 |
 | 旧 SukiSU-Ultra（`com.sukisu.ultra`，UAPI 5） | tag 3，569,752 B（冻结） | 传统模式不支持（提示切自适应）；自适应可选（未真机验证） | 可用 |
 | SukiSU-Nova（`com.sukisu.nova`，UAPI 6，管理器 versionCode 30000） | tag 4，619,984 B（v3.3.7.3 新增，仅静态验证；v4.1.0 仍保持） | 传统模式不支持（提示切自适应）；自适应可选（未真机验证） | 可用 |

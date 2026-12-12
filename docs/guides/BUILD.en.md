@@ -70,7 +70,7 @@ bash payload/build-payload.sh
 #                            (companion and Wacom assets are packaged separately, see §3.6 / §3.7)
 ```
 
-`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann 375,328 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`, unchanged since v4.2.1). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
+`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.2 437,176 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`, unchanged since v4.2.1). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
 
 ## 3.5 O1 shadow shim (`o3ksu_shadow.ko`)
 

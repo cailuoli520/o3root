@@ -24,7 +24,7 @@ the **v4.3.2** status companion (`256,344 B`, `a3989ffc…`), shadow shim
 See [`../CHANGELOG.en.md`](../CHANGELOG.en.md) for earlier payload/container
 deltas (`v3.3.7.2`–`v4.2.0`).
 
-`mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.1
+`mk_payload.py` writes a v2 container: the payload, four LKMs — KernelSU v3.3.2
 (tag 1), KernelSU-Next v3.4.2 (tag 2), legacy SukiSU-Ultra v4.2.1-r2 (tag 3)
 and **SukiSU-Nova v3.0.0** (tag 4, 619,984 B) — a 24-byte-per-entry tag table
 and a `O3KSKM02` + `u32 count` trailer. SukiSU upstream renamed itself to
@@ -91,7 +91,7 @@ The status companion is **not** in this container: the app stages
    managers/LKMs use different kernel UAPI versions (5 vs 6) and cannot be
    mixed. It then resolves the LKM's undefined symbols at
    runtime via `/proc/kallsyms` (temporarily lowering `kptr_restrict`, then
-   restoring it); `O3P_RELINK_ONLY=1` falls back to the 248-symbol union +
+   restoring it); `O3P_RELINK_ONLY=1` falls back to the 265-symbol union +
    address+slide. With the v3 default the module is loaded **unmodified** (no
    init patch): `policycap` stays clean, so KernelSU's own `setenforce(1)` is
    harmless (`O3P_CODEPATCH=1` restores the legacy patch). It writes
@@ -178,7 +178,7 @@ unset.
 | `O3P_COMPANION_PARAM` | string | companion module parameters; default `min_uid=10000` (the app passes it explicitly). |
 | `O3P_ROOT_CHAIN` | `wacom` | **v4.2.0, optional/experimental**: run the wacom chain instead of the default CVE-2026-98260 chain. Unset/empty = default chain; any other value is ignored. The App sets it only when the "Experimental Wacom kernel chain" toggle is on (`yingtian` only, default OFF). |
 | `O3P_WACOM_DIR` | path | wacom staging directory (default `/data/local/tmp/o3w`): `o3w`, `fixcred.ko`, `fsfix.ko`, `ksu_relink`, the generated `ksu.ko` and `o3w.log`. The App stages the assets there. |
-| `O3P_RELINK_ONLY` | `1` | bypass `/proc/kallsyms`; relink with the embedded 248-symbol table + slide. |
+| `O3P_RELINK_ONLY` | `1` | bypass `/proc/kallsyms`; relink with the embedded 265-symbol table + slide. |
 | `O3P_KSU_FORK` | `tiann` / `next` / `sukisu` / `sukisu-nova`\|`nova` | force one embedded LKM instead of manager-based selection (`sukisu` = legacy Ultra, `sukisu-nova`/`nova` = SukiSU-Nova). |
 | `O3P_CUSTOM_KO` | path | load this user-supplied `.ko` instead of the embedded blob (v3.1). The payload validates it first (ELF64 AArch64 `ET_REL`, `.modinfo` `name=kernelsu`, same kernel series); an unreadable/rejected file or a failed `insmod` falls back to the embedded adaptive LKM automatically. On O1 shadow mode the app additionally runs `O1LkmValidator` (OK/WARN/FAIL; a FAIL verdict can be force-tried). |
 | `O3P_D3` | `1` | lab demo of the three-timerqueue single reap (D); no KernelSU, shell domain only. |
@@ -191,7 +191,7 @@ unset.
 | file | role |
 |---|---|
 | `o3p.c` | complete payload (≈55 KB of C; generated from the t32/t34 lineage) |
-| `ksu/ksu_symtab.h` | union of 248 KernelSU symbols (upstream forks) → vmlinux addresses; used by the relink fallback |
+| `ksu/ksu_symtab.h` | union of 265 KernelSU symbols (upstream forks) → vmlinux addresses; used by the relink fallback |
 | `ksu/mksymtab.py` | regenerate `ksu_symtab.h` from `vmlinux.elf` (+ env `VMLINUX`) |
 | `ksu/relink_ksu.py` | offline relinker, reference for the runtime `ksu_patch` |
 | `mk_payload.py` | pack payload + four LKMs + tag table/trailer → `libo3p.so` |
@@ -203,7 +203,7 @@ unset.
 | `companion/Makefile` | companion build recipe (`make KDIR=…` with the DDK `android17-6.18` tree). |
 | `o3w/o3w.c` | optional wacom chain (v4.2.0+, self-developed): HID wacom UAF → 8-byte kernel writes → `/proc/filesystems` arbitrary read → `cred`/`real_cred` → root daemon → relinked KernelSU LKM. Only runs with `O3P_ROOT_CHAIN=wacom`; design + M5 result in [`../docs/research/CVE-2026-99491.en.md`](../docs/research/CVE-2026-99491.en.md). |
 | `o3w/prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` | committed wacom-chain prebuilts staged into the APK assets by `app/build.sh`: `o3w` 34,056 B (sha256 `feca62b7…`), `fixcred.ko` 192,960 B, `fsfix.ko` 189,280 B, `ksu_relink` 11,768 B. |
-| `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.1 LKM for `android17-6.18` (GPL-3.0) |
+| `lkm/lkm-aarch64-…kernelsu.ko` | official KernelSU v3.3.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/aarch64-next-…kernelsu.ko` | official KernelSU-Next v3.4.2 LKM for `android17-6.18` (GPL-3.0) |
 | `lkm/sukisu-aarch64-…ko` | official SukiSU-Ultra v4.2.1-r2 LKM for `android17-6.18` (GPL-3.0; legacy/frozen, UAPI 5) |
 | `lkm/sukisu-nova-aarch64-…ko` | official SukiSU-Nova v3.0.0 LKM for `android17-6.18` (GPL-3.0, 619,984 B, sha256 `823a82a7…`, UAPI 6; static-check only) |

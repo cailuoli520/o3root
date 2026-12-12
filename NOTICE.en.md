@@ -27,7 +27,7 @@ licenses and redistribution terms.
 ## KernelSU (GPL-3.0)
 
 - Project: KernelSU — https://github.com/tiann/KernelSU
-- Version used: v3.3.1 (kernel API 32680)
+- Version used: v3.3.2 (kernel API 32767)
 - Files in this repository derived from KernelSU release artifacts:
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt LKM
     for GKI `android17-6.18` (release asset, aarch64).

@@ -18,7 +18,7 @@ bash build-payload.sh
 #                        均由 APK assets 单独打包，见下文）
 ```
 
-`mk_payload.py` 现在写 v2 容器：载荷 + 四种 LKM（KernelSU v3.3.1、
+`mk_payload.py` 现在写 v2 容器：载荷 + 四种 LKM（KernelSU v3.3.2、
 KernelSU-Next v3.4.2、旧 SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0）+ 每项
 24 字节的 tag 表 + `O3KSKM02`/count trailer。载荷从 `/proc/self/exe` 读
 trailer，识别已装管理器（或 `O3P_KSU_FORK` 覆盖），切出对应 LKM 再加载；
@@ -62,7 +62,7 @@ LKM（companion 与 wacom 的 o3w / fixcred.ko / fsfix.ko / ksu_relink 都不进
    安装时优先 Nova；SukiSU-Nova 管理器（UAPI 6）只与 Nova LKM 配对，旧 Ultra
    LKM（UAPI 5）只与旧管理器配对，两者互不兼容。随后经 `/proc/kallsyms` 解析该 LKM 的未定义符号
    （临时降低 `kptr_restrict`，结束前恢复）；`O3P_RELINK_ONLY=1` 时回退到
-   248 符号并集 + address+slide。v3 默认加载**未修改**的模块（不打 init 补丁）：`policycap` 干净，KernelSU
+   265 符号并集 + address+slide。v3 默认加载**未修改**的模块（不打 init 补丁）：`policycap` 干净，KernelSU
    自己的 `setenforce(1)` 无害（`O3P_CODEPATCH=1` 可回退旧补丁）。随后写
    `/data/local/tmp/o3p_ksu.ko`，从 fork 出的 `/system/bin/sh` 执行 `insmod`。
    v3.3.5 起 O1 profile 曾导出 `O3P_NOKSU=1`；v3.3.7.2 起在已分析的 O1 内核上
@@ -155,7 +155,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `O3P_SHADOW_KO` | 路径 | 影子表模块路径（默认 `/data/local/tmp/o3ksu_shadow.ko`；App 会从 assets 暂存）。 |
 | `O3P_O1_SHADOW_UID` | uid | KernelSU 管理器 uid（按已知管理器目录自动探测；App 也会传入）。 |
 | `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。旧 O1 回退路径会在宽松内核或影子垫片资产缺失时设置它；该模式下 root 只由 `@o3p_rootd` 提供。 |
-| `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 248 符号表 + slide 重链接。 |
+| `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 265 符号表 + slide 重链接。 |
 | `O3P_KSU_FORK` | `tiann`/`next`/`sukisu`/`sukisu-nova`（或 `nova`） | 强制使用某个内置 LKM，而非按管理器选择。`sukisu` 指旧 Ultra LKM，`sukisu-nova` / `nova` 指新 Nova LKM。O1 自适应模式与自定义 `.ko` 也经它/环境传递 fork 选择。 |
 | `O3P_COMPANION_KO` | 路径 | status companion 模块路径（v4.0.1 起；App 从 APK assets 暂存到 `/data/local/tmp/o3selhide.ko` 后设置）。 |
 | `O3P_COMPANION_PARAM` | 字符串 | companion 的 `finit_module` 参数，默认 `min_uid=10000`。 |
@@ -182,7 +182,7 @@ timer 树引用未拥有页面的任务，而是打印
 | 文件 | 作用 |
 |---|---|
 | `o3p.c` | 完整载荷（约 55 KB C；由 t32/t34 血统生成） |
-| `ksu/ksu_symtab.h` | 上游各 fork 的 248 个 KernelSU 符号并集 → vmlinux 地址（供 relink 回退） |
+| `ksu/ksu_symtab.h` | 上游各 fork 的 265 个 KernelSU 符号并集 → vmlinux 地址（供 relink 回退） |
 | `ksu/mksymtab.py` | 从 `vmlinux.elf` 重新生成 `ksu_symtab.h`（env `VMLINUX`） |
 | `ksu/relink_ksu.py` | 离线重链接器，运行时 `ksu_patch` 的参考实现 |
 | `mk_payload.py` | 打包载荷 + 四种 LKM + tag 表/trailer → `libo3p.so` |
@@ -197,7 +197,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `o3w/prebuilt/fixcred.ko` | 内核上下文修复 `cred`/`real_cred` 的模块（192,960 B，sha256 `f4f34e53…`），wacom 链经 memfd `finit_module` 加载。 |
 | `o3w/prebuilt/fsfix.ko` | 还原被临时改写的 `file_systems` 全局（189,280 B，sha256 `d4f618a1…`），wacom 链经 `ksu_relink` 加载并校验。 |
 | `o3w/prebuilt/ksu_relink` | ELF 重链接 + `finit_module` 工具（11,768 B，sha256 `5e1dffc0…`）；`fsfix.ko`、companion 与 KernelSU LKM 都经它加载。 |
-| `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
+| `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.2 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
 | `lkm/sukisu-aarch64-…ko` | `android17-6.18` 的官方 SukiSU-Ultra v4.2.1-r2 LKM（GPL-3.0，旧管理器专用、已冻结） |
 | `lkm/sukisu-nova-aarch64-android17-6.18.ko` | `android17-6.18` 的官方 SukiSU-Nova v3.0.0 LKM（GPL-3.0，619,984 B，sha256 `823a82a7…`，新管理器专用；v3.3.7.3 起内置、v4.1.0 仍保持，仅静态验证） |
@@ -217,7 +217,7 @@ timer 树引用未拥有页面的任务，而是打印
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 [`../docs/guides/SECURITY.md`](../docs/guides/SECURITY.md)。
 - **v4.4.1 参考构建**：`libo3p.so` `2,137,860 B`（sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`）、status companion `256,344 B`（`a3989ffc…`）、shadow shim `19,288 B`（`1acab527…`）、Wacom 预编译资产 `o3w` `34,056 B` / `fixcred.ko` `192,960 B` / `fsfix.ko` `189,280 B` / `ksu_relink` `11,768 B`。早期历史版本哈希见 [`../CHANGELOG.md`](../CHANGELOG.md)。
-  影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
+  影子模式下载荷先把内置 tiann v3.3.2 LKM 的 `tracepoint_probe_register_prio`
   调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe
   `invoke_syscall` 换表，最后才用

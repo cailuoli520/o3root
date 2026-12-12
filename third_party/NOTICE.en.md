@@ -13,7 +13,7 @@ please consult the upstream projects for the full texts.
 - Upstream: https://github.com/tiann/KernelSU (GPL-3.0)
 - Bundled files:
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` — official prebuilt
-    LKM from the KernelSU v3.3.1 release (unmodified binary, 375,328 bytes).
+    LKM from the KernelSU v3.3.2 release (unmodified binary, 437,176 bytes).
   - `payload/lkm/aarch64-next-android17-6.18_kernelsu.ko` — official
     KernelSU-Next v3.4.2 LKM (unmodified binary, 473,552 bytes); upstream
     https://github.com/KernelSU-Next/KernelSU-Next (GPL-3.0).
@@ -25,8 +25,8 @@ please consult the upstream projects for the full texts.
     v3.0.0 LKM (unmodified binary, 619,984 bytes, sha256 `823a82a7…`); upstream
     https://github.com/SukiSU-Nova/SukiSU-Nova (GPL-3.0). Bundled since v3.3.7.3
     for the `com.sukisu.nova` (UAPI 6) manager; incompatible with legacy Ultra.
-  - `app/assets/ksu-manager.apk` — the KernelSU manager APK (v3.3.1,
-    32680, 13,637,206 bytes), installed by the app when no manager is present.
+  - `app/assets/ksu-manager.apk` — the KernelSU manager APK (v3.3.2,
+    32767, 14,877,611 bytes), installed by the app when no manager is present.
 - Modifications are applied **at runtime by our payload**, not to the files in
   this repository: every undefined symbol is rewritten to an absolute address
   for the running kernel. v3.0 loads the module **unmodified** (no init patch):
