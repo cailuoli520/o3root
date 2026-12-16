@@ -48,6 +48,7 @@ jobs:
           export ANDROID_JAR="$PWD/tools/android/android.jar"
           export BUILD_TOOLS="$(ls -d "$PWD"/tools/android/android-* | head -1)"
           export SHIZUKU_JARS="$PWD/tools/shizuku"
+          chmod +x "$BUILD_TOOLS/aapt2" "$BUILD_TOOLS/zipalign"
           bash app/build.sh
           sha256sum app/o3root2.apk
           ls -l app/o3root2.apk
