@@ -185,7 +185,7 @@ s = open('payload/ksu/ksu_symtab.h', encoding='utf-8').read()
 print(len(re.findall(r'\{"[^"]+",\s*0x[0-9a-fA-F]+ULL\}', s)))
 PY
 )
-if [ "$cnt" = "265" ]; then ok "ksu_symtab.h has 265 entries"; else bad "ksu_symtab.h entries: ${cnt:-?} (expected 265)"; fi
+if [ "$cnt" = "266" ]; then ok "ksu_symtab.h has 266 entries"; else bad "ksu_symtab.h entries: ${cnt:-?} (expected 266)"; fi
 
 echo "== release checksums"
 "$PY" - <<'PY'

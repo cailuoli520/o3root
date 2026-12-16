@@ -1,5 +1,5 @@
 /* auto-generated: union of tiann/Next/SukiSU LKM undefined symbols -> vmlinux static addresses */
-#define KSU_SYM_COUNT 265
+#define KSU_SYM_COUNT 266
 struct ksu_sym_entry { const char *name; unsigned long long addr; };
 static const struct ksu_sym_entry ksu_syms[KSU_SYM_COUNT] = {
   {"___ratelimit", 0xffffffc0801d8680ULL},
@@ -18,6 +18,7 @@ static const struct ksu_sym_entry ksu_syms[KSU_SYM_COUNT] = {
   {"__hashtab_insert", 0xffffffc08093926cULL},
   {"__init_waitqueue_head", 0xffffffc0801adfdcULL},
   {"__kmalloc_cache_noprof", 0xffffffc0801ab770ULL},
+  {"__kmalloc_large_noprof", 0xffffffc0800601a0ULL},
   {"__kmalloc_noprof", 0xffffffc0801abfe0ULL},
   {"__kvmalloc_node_noprof", 0xffffffc0801ac4a8ULL},
   {"__list_add_valid_or_report", 0xffffffc08004e784ULL},
