@@ -1,0 +1,58 @@
+name: build-apk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install JDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y default-jdk
+
+      - name: Fetch Android toolchain
+        run: bash scripts/fetch-toolchain.sh
+
+      - name: Install Android NDK
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/ndk.zip" https://dl.google.com/android/repository/android-ndk-r28c-linux.zip
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+          echo "NDK_CC=$RUNNER_TEMP/android-ndk-r28c/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang" >> "$GITHUB_ENV"
+
+      - name: Build payload
+        run: bash payload/build-payload.sh
+
+      - name: Generate ephemeral signing key
+        run: |
+          PASS=$(openssl rand -hex 16)
+          echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
+          echo "KEY_PASS=$PASS" >> "$GITHUB_ENV"
+          echo "KEYSTORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/release.p12" -storetype PKCS12 \
+            -alias o3root -keyalg RSA -keysize 4096 -validity 3650 \
+            -storepass "$PASS" -keypass "$PASS" -dname "CN=O3 Root CI"
+
+      - name: Build APK
+        env:
+          KEY_ALIAS: o3root
+        run: |
+          export ANDROID_JAR="$PWD/tools/android/android.jar"
+          export BUILD_TOOLS="$(ls -d "$PWD"/tools/android/android-* | head -1)"
+          export SHIZUKU_JARS="$PWD/tools/shizuku"
+          bash app/build.sh
+          sha256sum app/o3root2.apk
+          ls -l app/o3root2.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: o3root2-apk
+          path: app/o3root2.apk
