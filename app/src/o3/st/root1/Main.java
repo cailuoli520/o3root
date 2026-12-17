@@ -1457,7 +1457,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 applyButton();
                 return;
             }
-            if (!wacomChain && !ksuOk && !rootOk) {
+            if (!wacomChain && !ksuOk) {
                 fwOk = false;
                 flog("固件门禁：beta 内核 gc3cd730ba182 仅允许 Wacom 实验链；默认链已禁用（CVE-2026-98260 已修复）");
                 if (!preserveRunStatus) {
@@ -1689,8 +1689,14 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (!fwOk) {
-            if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
-                styleButton("仅支持 Wacom 实验链", false, CHIP_BG, WARN, 0.85f);
+            String fpNow = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+            boolean o3Dev = fpNow.contains("/yingtian/") || fpNow.contains("/lhasa/");
+            if (KernelPolicy.isBetaO3(System.getProperty("os.version", "")) && o3Dev) {
+                if (assets == null || !assets.hasWacom()) {
+                    styleButton("Wacom 资产缺失", false, CHIP_BG, BAD, 0.85f);
+                } else {
+                    styleButton("仅支持 Wacom 实验链", false, CHIP_BG, WARN, 0.85f);
+                }
             } else {
                 styleButton("固件不受支持", false, CHIP_BG, MUTED, 0.85f);
             }
@@ -2790,7 +2796,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (wacomChain) {
             setWacomChain(false);
-            append("Wacom 链：已关闭（回到默认链）");
+            if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+                append("Wacom 链：已关闭（当前 beta 内核默认链已禁用）");
+            } else {
+                append("Wacom 链：已关闭（回到默认链）");
+            }
             return;
         }
         showWacomWarning();
@@ -2804,7 +2814,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
             boolean oldLog = firmwareLog;
             firmwareLog = false;
-            checkFirmware(coordinator.hasRunState() || running || rootOk || ksuOk);
+            checkFirmware(running || safeAbort || ksuOk);
             firmwareLog = oldLog;
         }
         renderStatus();

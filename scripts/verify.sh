@@ -45,6 +45,7 @@ for f in \
   app/AndroidManifest.xml app/build.sh app/src/o3/st/root1/Main.java \
   app/src/o3/st/root1/LongClearKo.java app/src/o3/st/root1/O1Warning.java \
   app/src/o3/st/root1/BuildInfo.java \
+  app/src/o3/st/root1/KernelPolicy.java \
   app/src/o3/st/root1/CompanionPolicy.java \
   app/src/o3/st/root1/ClickCopyLog.java app/src/o3/st/root1/ConsoleEntry.java \
   app/src/o3/st/root1/ConsoleGate.java app/src/o3/st/root1/ConsoleActivity.java \

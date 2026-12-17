@@ -154,7 +154,9 @@ public class PayloadRunner implements Runnable {
                     }
                     sink.onLine("wacom chain: 本次使用实验性 wacom 路径");
                 } else {
-                    sink.onLine("wacom chain: 资产推送失败，回退默认链");
+                    sink.onLine(wacomOnly
+                            ? "wacom chain: 资产推送失败（Wacom-only 模式不回退默认链）"
+                            : "wacom chain: 资产推送失败，回退默认链");
                     wacomBin = null;
                 }
             }
@@ -294,7 +296,9 @@ public class PayloadRunner implements Runnable {
             wacomRelink = assets.read(wacomRelinkAsset);
             if (wacomBin == null || wacomFixcred == null || wacomFsfix == null
                     || wacomRelink == null) {
-                sink.onLine("wacom chain: 资产读取失败，回退默认链");
+                sink.onLine(wacomOnly
+                        ? "wacom chain: 资产读取失败（Wacom-only 模式不回退默认链）"
+                        : "wacom chain: 资产读取失败，回退默认链");
                 wacomBin = null;
             }
         }
