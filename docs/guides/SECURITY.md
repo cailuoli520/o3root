@@ -6,7 +6,7 @@
 
 > **v4.3.3+ 交互与安全边界更新**：
 > - O1 影子模式**明确禁用实验性 Wacom 内核链**（忽略持久化的 `wacom_chain` 偏好，不再展示或允许触发）；
-> - Wacom 模式使用内置自适应模块，已选自定义 `.ko` 保留但不参与本轮加载；
+> - Wacom 链支持经校验的自定义 `.ko`（校验后加载，失败自动回退内置自适应 LKM）；
 > - 授予 Shizuku 权限后仅刷新状态，不会自动启动载荷，必须由用户再次点按主按钮确认；
 > - 诊断包经只读 `ContentProvider`（`o3.st.root1.logs`）导出合并日志，分享前仍请检查并脱敏个人或设备信息。
 
@@ -149,8 +149,7 @@ root 并加载 KernelSU。
 - status companion：`/data/local/tmp/o3selhide.ko`（v4.3.2 公开发布包 256,344 B；App 从
   APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - wacom 链（仅在开关打开时）：`/data/local/tmp/o3w/o3w`（0755）、`fixcred.ko`、
-  `fsfix.ko`、`ksu_relink`（App 从 APK `assets` 推出）、`ksu.ko`（从载荷内置
-  blob 切出的 KernelSU LKM，0755）、`o3w.log`（链日志）、`o3w_proof.txt`、
+  `fsfix.ko`、`ksu_relink`（App 从 APK `assets` 推出）、`ksu.ko`（所选 KernelSU LKM，0755；有自定义 `.ko` 时为经 `ko_validate()` 校验的自定义模块）、`ksu_builtin.ko`（有自定义 `.ko` 时的内置回退 LKM，0755）、`o3w.log`（链日志）、`o3w_proof.txt`、
   `o3w_child.txt`、`o3w_exec.txt`、`fsfix_re.ko`、`companion_re.ko`、`ksu_re.ko`
   （`ksu_relink` 重链接后的副本）；该目录不随默认链创建，重启后可手动删除，
 - O1 影子模式专用：`/data/local/tmp/o3ksu_shadow.ko`（垫片，19,288 B）与
@@ -213,7 +212,7 @@ verdict` 未再出现；Maple 现场观察 335/335。TEE 与 Dangerous Apps 属�
 
 只有在 App 里打开“实验性 Wacom 内核链”开关（默认关闭，开启前有警告确认）时，
 载荷才会在默认链之前转入这条链；O1 影子模式下该开关被**禁用**（点按弹窗说明原因）。它与默认链
-**互斥**：不会同时执行两条提权路径；且固定使用内置自适应 LKM，不加载自定义 `.ko`。
+**互斥**：不会同时执行两条提权路径。`O3P_CUSTOM_KO` 也适用于 Wacom 链：先经 `ko_validate()` 校验，校验通过后加载自定义 `.ko`，加载失败自动回退内置自适应 LKM。
 
 链内对内核的临时改写（全部是 per-boot 内存状态）：
 

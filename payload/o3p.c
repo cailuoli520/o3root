@@ -1087,6 +1087,36 @@ static unsigned char *ko_read_file(const char *path,size_t *plen){
   *plen=got;
   return b;
 }
+/* Shared by the default chain (ksu_load) and the Wacom chain (wacom_chain):
+ * validate O3P_CUSTOM_KO, log CUSTOM_KO_* and write the stage notes.  Returns
+ * the malloc'd module when accepted (warnings included), or NULL after a
+ * rejection, so the caller falls back to the built-in LKM. */
+static unsigned char *ko_custom_prepare(const char *path,size_t *plen,
+                                        char *nm,size_t nsz,char *vm,size_t vsz){
+  *plen=0;
+  unsigned char *cb=ko_read_file(path,plen);
+  if(!cb){
+    printf("CUSTOM_KO reject reason=unreadable path=%s",path); putchar(10); fflush(stdout);
+    stage_note("CUSTOM_KO_UNREADABLE");
+    return NULL;
+  }
+  const char *why="unknown";
+  int vr=ko_validate(cb,*plen,nm,nsz,vm,vsz,&why);
+  if(vr<0 && getenv("O3P_CUSTOM_KO_FORCE") && !strcmp(why,"kernel_series_mismatch")){
+    printf("CUSTOM_KO force reason=%s name=%s",why,nm); putchar(10); fflush(stdout);
+    stage_note("CUSTOM_KO_FORCE");
+    vr=1;
+  }
+  if(vr<0){
+    printf("CUSTOM_KO reject reason=%s name=%s",why,nm); putchar(10); fflush(stdout);
+    { char m[160]; snprintf(m,sizeof m,"CUSTOM_KO_REJECT %s",why); stage_note(m); }
+    free(cb);
+    return NULL;
+  }
+  printf("CUSTOM_KO ok name=%s vermagic=%s warn=%d",nm,vm,vr==1?1:0); putchar(10); fflush(stdout);
+  { char m[200]; snprintf(m,sizeof m,"CUSTOM_KO_OK name=%s warn=%d",nm,vr==1?1:0); stage_note(m); }
+  return cb;
+}
 
 
 /* ---- dynamic loader: resolve UNDEF via /proc/kallsyms (kptr_restrict cleared temporarily) ---- */
@@ -1251,7 +1281,7 @@ static int ksu_try_load(unsigned char *b,size_t len,unsigned long long slide,con
     if(r){ printf("KSU_PATCH_FAIL r=%d",r); putchar(10); fflush(stdout); free(b); return -1; }
   } else {
     printf("KSU_LOADER relink (kallsyms r=%d missing=%d)",kres,ksm); putchar(10); fflush(stdout);
-    int r=ksu_patch(b,len,slide,1);   /* rewrite UNDEF symbols from the 265-symbol union */
+    int r=ksu_patch(b,len,slide,1);   /* rewrite UNDEF symbols from the 266-symbol union */
     if(r){ printf("KSU_PATCH_FAIL r=%d",r); putchar(10); fflush(stdout); free(b); return -1; }
   }
   const char *out="/data/local/tmp/o3p_ksu.ko";
@@ -1284,31 +1314,14 @@ static int ksu_load(unsigned long long slide){
   wf("/proc/sys/kernel/panic_on_oops","0");
   const char *custom=getenv("O3P_CUSTOM_KO");
   if(custom && *custom){
-    size_t clen=0;
-    unsigned char *cb=ko_read_file(custom,&clen);
-    if(!cb){
-      printf("CUSTOM_KO reject reason=unreadable path=%s",custom); putchar(10); fflush(stdout);
-      stage_note("CUSTOM_KO_UNREADABLE");
-    } else {
-      char nm[64], vm[192]; const char *why="unknown";
-      int vr=ko_validate(cb,clen,nm,sizeof nm,vm,sizeof vm,&why);
-      if(vr<0 && getenv("O3P_CUSTOM_KO_FORCE") && !strcmp(why,"kernel_series_mismatch")){
-        printf("CUSTOM_KO force reason=%s name=%s",why,nm); putchar(10); fflush(stdout);
-        stage_note("CUSTOM_KO_FORCE");
-        vr=1;
-      }
-      if(vr<0){
-        printf("CUSTOM_KO reject reason=%s name=%s",why,nm); putchar(10); fflush(stdout);
-        { char m[160]; snprintf(m,sizeof m,"CUSTOM_KO_REJECT %s",why); stage_note(m); }
-        free(cb);
-      } else {
-        printf("CUSTOM_KO ok name=%s vermagic=%s warn=%d",nm,vm,vr==1?1:0); putchar(10); fflush(stdout);
-        { char m[200]; snprintf(m,sizeof m,"CUSTOM_KO_OK name=%s warn=%d",nm,vr==1?1:0); stage_note(m); }
-        int rr=ksu_try_load(cb,clen,slide,"custom");
-        if(rr==0){ stage_note("CUSTOM_KO_LIVE"); return 0; }
-        printf("CUSTOM_KO fallback reason=load_failed"); putchar(10); fflush(stdout);
-        stage_note("CUSTOM_KO_FALLBACK");
-      }
+    char nm[64], vm[192]; size_t clen=0;
+    unsigned char *cb=ko_custom_prepare(custom,&clen,nm,sizeof nm,vm,sizeof vm);
+    if(cb){
+      /* ksu_try_load() takes ownership of cb and frees it on every path. */
+      int rr=ksu_try_load(cb,clen,slide,"custom");
+      if(rr==0){ stage_note("CUSTOM_KO_LIVE"); return 0; }
+      printf("CUSTOM_KO fallback reason=load_failed"); putchar(10); fflush(stdout);
+      stage_note("CUSTOM_KO_FALLBACK");
     }
   }
   size_t len=0;
@@ -1731,22 +1744,48 @@ static int after_wacom_mode(void){
  return live?0:1;
 }
 
+static int wacom_write_ko(const char *path,const unsigned char *buf,size_t len){
+ int fd=open(path,O_WRONLY|O_CREAT|O_TRUNC,0755);
+ if(fd<0)return -1;
+ size_t done=0;
+ while(done<len){ssize_t w=write(fd,buf+done,len-done);if(w<=0)break;done+=(size_t)w;}
+ fsync(fd);close(fd);
+ return done==len?0:-1;
+}
+
 static int wacom_chain(void){
  const char*dir=getenv("O3P_WACOM_DIR"); if(!dir||!*dir)dir="/data/local/tmp/o3w";
- char bin[256],kpath[256],logp[256];
+ char bin[256],kpath[256],fbpath[256],logp[256];
  snprintf(bin,sizeof bin,"%s/o3w",dir);
  snprintf(kpath,sizeof kpath,"%s/ksu.ko",dir);
+ snprintf(fbpath,sizeof fbpath,"%s/ksu_builtin.ko",dir);
  snprintf(logp,sizeof logp,"%s/o3w.log",dir);
  mkdir(dir,0755);
  if(access(bin,F_OK)!=0){printf("WACOM bin missing %s\n",bin);fflush(stdout);return 1;}
  if(!g_ksu_tag)ksu_detect_fork();
- {size_t blen=0;unsigned char*blob=ksu_blob_load(&blen);
-  if(!blob||!blen){printf("WACOM ksu blob missing\n");fflush(stdout);return 1;}
-  int fd=open(kpath,O_WRONLY|O_CREAT|O_TRUNC,0755);
-  if(fd<0){printf("WACOM ksu write err=%d\n",errno);fflush(stdout);return 1;}
-  ssize_t w=write(fd,blob,blen);fsync(fd);close(fd);
-  if(w!=(ssize_t)blen){printf("WACOM ksu short write\n");fflush(stdout);return 1;}
-  printf("WACOM staging %s tag=%d len=%zu\n",bin,g_ksu_tag,blen);fflush(stdout);}
+ size_t blen=0;unsigned char*blob=ksu_blob_load(&blen);
+ if(!blob||!blen){printf("WACOM ksu blob missing\n");fflush(stdout);return 1;}
+ const char*custom=getenv("O3P_CUSTOM_KO");
+ unsigned char*cb=NULL;size_t clen=0;char nm[64],vm[192];int custom_ok=0;
+ if(custom&&*custom){
+  cb=ko_custom_prepare(custom,&clen,nm,sizeof nm,vm,sizeof vm);
+  custom_ok=(cb!=NULL);
+ }
+ if(custom_ok){
+  if(wacom_write_ko(kpath,cb,clen)!=0||wacom_write_ko(fbpath,blob,blen)!=0){
+   printf("WACOM ksu write err=%d\n",errno);fflush(stdout);
+   free(cb);free(blob);return 1;
+  }
+  printf("WACOM staging custom %s tag=%d len=%zu name=%s builtin=%s len=%zu\n",
+         kpath,g_ksu_tag,clen,nm,fbpath,blen);fflush(stdout);
+ }else{
+  if(wacom_write_ko(kpath,blob,blen)!=0){
+   printf("WACOM ksu write err=%d\n",errno);fflush(stdout);
+   free(cb);free(blob);return 1;
+  }
+  printf("WACOM staging %s tag=%d len=%zu\n",bin,g_ksu_tag,blen);fflush(stdout);
+ }
+ free(cb);free(blob);
  {pid_t p=fork();
   if(p==0){
    char p1[256],p2[256],p3[256];
@@ -1754,6 +1793,8 @@ static int wacom_chain(void){
    snprintf(p2,sizeof p2,"%s/fsfix.ko",dir);setenv("O3W_FSFIX",p2,1);
    snprintf(p3,sizeof p3,"%s/ksu_relink",dir);setenv("O3W_RELINK",p3,1);
    setenv("O3W_KSU",kpath,1);setenv("O3W_LOG",logp,1);
+   setenv("O3W_KSU_SOURCE",custom_ok?"custom":"builtin",1);
+   if(custom_ok)setenv("O3W_KSU_FALLBACK",fbpath,1);
    {const char*h=getenv("O3P_WACOM_HANDOFF");if(h&&*h)setenv("O3W_HANDOFF_PAYLOAD",h,1);}
    {const char*c=getenv("O3P_COMPANION_KO");if(c&&*c)setenv("O3W_COMPANION",c,1);}
    {const char*r=getenv("O3P_WACOM_ROOTD");if(r&&*r)setenv("O3W_ROOTD",r,1);}

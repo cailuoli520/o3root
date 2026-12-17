@@ -247,7 +247,7 @@ if [ -n "${NDK_CC:-}" ]; then
   log=$(mktemp)
   if bash payload/build-payload.sh >"$log" 2>&1; then
     got=$("$PY" -c "import hashlib;print(hashlib.sha256(open('payload/build/libo3p.so','rb').read()).hexdigest())")
-    want=515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97
+    want=412881628f7c54e4654203a19a73ba09d537593263769c8f31d759272b0c7939
     if [ "$got" = "$want" ]; then ok "libo3p.so sha256 matches reference"; else bad "libo3p.so sha256 $got != $want"; fi
   else
     bad "payload build failed"; tail -20 "$log" | sed 's/^/        /'
@@ -259,7 +259,7 @@ fi
 
 echo "== wacom chain assets"
 for spec in \
-  "payload/o3w/prebuilt/o3w:feca62b745524d00a7b6161c5e4303e23a6680355862325cf3062b0cdcf806a2" \
+  "payload/o3w/prebuilt/o3w:7758d58422e6b31e8f145f4c34ef8164ad65973063ebc5708c62c8151717c029" \
   "payload/o3w/prebuilt/ksu_relink:5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe" \
   "payload/companion/o3selhide.ko:a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40"; do
   f=${spec%%:*}; want=${spec##*:}

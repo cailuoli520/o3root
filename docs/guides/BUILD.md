@@ -61,11 +61,11 @@ PAYLOAD=.../payload/build/libo3p.so           # 默认即此
 ```bash
 bash payload/build-payload.sh
 # payload/build/o3p.bin      载荷裸 ELF
-# payload/build/libo3p.so    载荷 + 四个 LKM（blob v2 trailer，2,200,868 B，sha256 515159c8…）
+# payload/build/libo3p.so    载荷 + 四个 LKM（blob v2 trailer，当前源码 2,220,908 B，sha256 41288162…；v4.4.2 发布为 2,200,868 B）
 #                            （companion 与 wacom 链资产不在此容器内，见 §3.6 / §3.7）
 ```
 
-`build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（`2,200,868 B`，sha256 `515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`；v4.4.2 随 KernelSU v3.3.2 LKM 与 265 项符号表重编，`o3p.c` 提权逻辑未改）。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
+`build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（当前源码 `2,220,908 B`，sha256 `412881628f7c54e4654203a19a73ba09d537593263769c8f31d759272b0c7939`，使用 266 项符号表；v4.4.2 发布为 `2,200,868 B`，当时使用 265 项符号表）。当前源码相对 v4.4.2 增加 Wacom 链自定义 `.ko` 支持并纳入 kg5 Nova 符号，提权主链逻辑未改。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
 
 内置 LKM 集合（`payload/mk_payload.py` 的 `LKM_SET`）包含四种：tag 1 tiann KernelSU v3.3.2（437,176 B）、tag 2 KernelSU-Next v3.4.2（473,552 B）、tag 3 旧 SukiSU-Ultra v4.2.1-r2（569,752 B，冻结）、tag 4 **SukiSU-Nova v3.0.0**（619,984 B，sha256 `823a82a7…`，`payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`）。Nova 管理器（`com.sukisu.nova`）使用内核 UAPI 6，与旧 Ultra LKM（UAPI 5）互不兼容；Nova LKM 当前仅静态符号校验通过，**未真机加载验证**。
 
@@ -127,7 +127,7 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
 
 | 资产 | 大小 | sha256 | 来源 |
 |---|---|---|---|
-| `o3w` | 34,056 B | `feca62b7…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
+| `o3w` | 34,584 B | `7758d584…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
 | `fixcred.ko` | 192,960 B | `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9` | 自研内核模块：在内核上下文把当前进程的 `cred` / `real_cred` 修到一致 |
 | `fsfix.ko` | 189,280 B | `d4f618a1fec0a575e6768bbe57a3e54efcd88adb1ddffc7474c2f77ede25e6a8` | 自研内核模块：还原本链临时改写的 `file_systems` 全局 |
 | `ksu_relink` | 11,768 B | `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe` | 自研 ELF 重链接 + `finit_module` 工具 |
@@ -184,7 +184,7 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
 3. 打开 **Oxygen Root**：主界面展示 5 行状态卡（Shizuku、内核链、SELinux/伴生、KernelSU、阶段/门禁）并自动运行固件门禁。首次点击按钮授予 Shizuku 权限后仅刷新状态，**需再次点击按钮**才会启动载荷。
 4. 运行与分支行为：
    - **默认链（`yingtian` / `lhasa`）**：打印 `★ UIDNOW uid=0`、`COMPANION load rc=0`、`KSU_INSMOD_OUT:[rc=0]`、`★ KSU_MODULE LIVE`，打开管理器且 SELinux 回到 `Enforcing`。可能遇到 `BAD_OFFSET_REPAIR … -> pipe coverage` 或 `SAFE_ABORT … reboot_required=1`（见下节排错）。
-   - **可选 Wacom 链（默认关闭，仅 `yingtian` 实测）**：打开「实验性 Wacom 内核链」开关后走 Wacom 路径，使用内置自适应 LKM（不加载自定义 `.ko`）；成功标记 `FS_RESTORE OK`、`COMPANION_MODULE_LIVE=1`、`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`。
+   - **可选 Wacom 链（默认关闭，仅 `yingtian` 实测）**：打开「实验性 Wacom 内核链」开关后走 Wacom 路径，默认使用内置自适应 LKM；自选 `.ko` 校验后加载，失败自动回退内置；成功标记 `FS_RESTORE OK`、`COMPANION_MODULE_LIVE=1`、`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`。
    - **O1 实验模式（`dijun` / `jinghu` / `violin`）**：两代已分析内核自动启用影子模式（**v4.3.3 起在 O1 影子模式明确禁用 Wacom 开关**），支持传统（默认 tiann）/ 自适应模块模式及 `O1LkmValidator` 自定义 `.ko`；宽松内核或垫片失败（`O3SHADOW_ROLLBACK`）自动回退到 skip-KSU `@o3p_rootd`（Permissive，无管理器）。详见 [`TESTING_O1.md`](TESTING_O1.md)。
 5. 如果未安装 KernelSU 管理器，主按钮会显示 **安装 KernelSU 管理器**，点击后安装内置管理器 APK；同时安装 SukiSU-Nova 与旧 Ultra 时优先选择 Nova，确保管理器与 LKM UAPI 版本配对。
 

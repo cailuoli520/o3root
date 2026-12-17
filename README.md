@@ -22,7 +22,7 @@
 |---|---|
 | **最新发布** | **v4.4.2**（[`release/o3root2-v4.4.2.apk`](release/o3root2-v4.4.2.apk)，15,955,848 B，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402`，官方证书 `CN=Ennea O3V2 Patched`）。升级内置 KernelSU 至 `v3.3.2`（`32767`）并统一双链 UI 文案/角标，可直接覆盖 v4.4.1 及更早官方包。 |
 | **默认提权链** | Shizuku shell → CVE-2026-98260 → `o3selhide` companion → KernelSU LKM（tiann / Next / Ultra / Nova）→ `@o3p_rootd`。冷启动历史测量成功率 **8/10**（已冻结，触发 `SAFE_ABORT` 时需重启后重试）；详细历史版本演变见 [`CHANGELOG.md`](CHANGELOG.md)。 |
-| **可选 Wacom 链** | 默认**关闭**的实验性第二路径（基于 Wacom HID UAF 家族自研，无僵尸进程/无 POSIX timer）。仅适配并实机验证于 `yingtian`；开启后强制使用内置自适应 LKM（不加载自定义 `.ko`）；**O1 影子模式下禁用该开关**。 |
+| **可选 Wacom 链** | 默认**关闭**的实验性第二路径（基于 Wacom HID UAF 家族自研，无僵尸进程/无 POSIX timer）。仅适配并实机验证于 `yingtian`；默认使用内置自适应 LKM，也支持自定义 `.ko`（校验后加载，失败自动回退内置模块）；**O1 影子模式下禁用该开关**。 |
 | **伴生隐藏模块** | `assets/o3selhide.ko`（v4.3.2，256,344 B）在 KernelSU 之前加载，提供 SELinux status 伪造、`access` seqno 改写、自隐藏及受门控的 LSPosed / `execmem` / `apk_data` 处理（`enable_lsp=1` 仅对精确 `yingtian`/`lhasa` 内核生效）。 |
 | **目标与实测范围** | • **yingtian**（Pad 9 Pro Max，`OS4.0.16`–`OS4.0.21`）：默认链与 Wacom 链均已实机端到端验证；v4.4.2 覆盖升级及 KernelSU `v3.3.2` 双链冷启回归均通过。<br>• **lhasa**（18 Fold，`OS4.0.26.0`）：与 yingtian 内核镜像逐字节一致，默认链门禁通过，**未独立实机**；Wacom 链未适配。<br>• **O1**（`dijun` / `jinghu` / `violin`）：实验性。两代已分析内核支持影子系统调用表加载 tiann LKM（`jinghu` OS4.0.5.0 有社区一次成功记录，维护者未复验）；其余同系列内核回退 `@o3p_rootd`（Permissive、无 KSU）。 |
 | **持久性** | **无**（不写分区、`vbmeta` 与 Verified Boot 状态不变；重启恢复原状）。 |

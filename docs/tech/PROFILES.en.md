@@ -7,7 +7,7 @@ flows. This note records where they diverge, which one is verified, and when
 (not) to split them into separate build flavors or branches. Since v4.2.0 the O3
 flow also has a second, **optional, experimental, default-OFF** root chain (the
 wacom chain); since v4.3.3 O1 shadow mode explicitly disables the wacom chain
-and wacom ignores custom `.ko` modules.
+and the wacom chain validates custom `.ko` modules before loading (falling back to the built-in LKM on failure).
 
 ## Two profiles
 
@@ -16,7 +16,7 @@ and wacom ignores custom `.ko` modules.
 | Gate | exact model fingerprint **and** exact kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | O1 codename + one of the two analysed kernels, or the same series in relaxed mode |
 | Kernel profile | single `selinux_state` constant | two constants, selected from `uname().release` (legacy OS4.0.0.x / current OS4.0.5.0–4.0.6.0) |
 | KernelSU | stock tiann LKM loads directly; manager opens | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM. v4.1.0 adds **Traditional** (default, tiann) and **Adaptive** (experimental, fork picked from the installed manager) module modes |
-| Custom `.ko` | supported on default CVE-2026-98260 chain (`CustomKoStore` + `CustomKo`); ignored when wacom chain is enabled | supported in shadow mode since v4.1.0, after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced); the v4.1.2 picker fix routes the shadow flow to that validator again |
+| Custom `.ko` | supported on default CVE-2026-98260 chain (`CustomKoStore` + `CustomKo`); also supported on the wacom chain (validated first, falls back to the built-in LKM on failure) | supported in shadow mode since v4.1.0, after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced); the v4.1.2 picker fix routes the shadow flow to that validator again |
 | Expected end state | `uid=0`, `KSU_MODULE LIVE`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing, status companion loaded before KSU; fallback: rootd only, Permissive |
 | Hardware status | verified on `yingtian` (default reclaim-v2 payload: 8/10 cold boots on `OS4.0.21`, 2 `SAFE_ABORT`, 0 panic; default + wacom chains + v4.3.2 companion (`enable_lsp=1`) + KernelSU v3.3.2 verified E2E on `yingtian` through v4.4.2 including mid-run Activity recreation) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); the v4.1.0 Adaptive/custom-`.ko` paths are not O1-hardware-verified; legacy rootd: one community report (issue #2). The wacom chain is explicitly disabled in O1 shadow mode since v4.3.3 |
 | Code | default chain frozen since v3.3.7.4; v4.3.2 updates companion (`enable_lsp`); v4.3.3 tightens `RunStatus` and O1/wacom guards; v4.4.0–v4.4.2 extract `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, and `ClickSupportedDevices`, unify dual-chain UI labels, and bump bundled KernelSU to v3.3.2 | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
@@ -30,7 +30,7 @@ and wacom ignores custom `.ko` modules.
    reason=… zombie=1 reboot_required=1` (documented safety stop: the app
    demands a reboot and blocks runs until `boot_id` changes).
 2. **O3 wacom chain (v4.2.0+, optional)** — `yingtian` with the App toggle on:
-   the App stages `o3w` + `fixcred.ko`/`fsfix.ko`/`ksu_relink`, ignores custom `.ko`,
+   the App stages `o3w` + `fixcred.ko`/`fsfix.ko`/`ksu_relink`, validates and loads custom `.ko` (falling back to the built-in LKM on failure),
    and runs `WACOM_CHAIN rc=0` → `WACOM_KSU_LIVE=1` → manager; SELinux Enforcing and
    `/proc/filesystems` starts with `nodev sysfs` on success. Experimental,
    default OFF, and no O1/`lhasa` support (explicitly disabled on O1 shadow mode since v4.3.3).
@@ -47,8 +47,8 @@ and wacom ignores custom `.ko` modules.
 - **One stable APK** (`v4.4.2`, versionCode `40402`) carries all five paths; the
   gate decides automatically, so users never pick a profile. The optional wacom
   chain is the only operator-selected path (App toggle, default OFF, `yingtian`
-  only; explicitly disabled on O1 shadow mode since v4.3.3, and ignores custom
-  `.ko`). The reclaim stage / `SAFE_ABORT` configuration has remained frozen
+  only; explicitly disabled on O1 shadow mode since v4.3.3; validates custom
+  `.ko` before loading (falling back to the built-in LKM on failure)). The reclaim stage / `SAFE_ABORT` configuration has remained frozen
   since v3.3.7.4 (`8/10` on `yingtian`), while v4.3.2 updated the status
   companion (`enable_lsp`), and v4.3.3–v4.4.2 hardened status synchronization,
   service-free `PayloadCoordinator` execution across Activity recreation,

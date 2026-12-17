@@ -66,11 +66,11 @@ PAYLOAD=.../payload/build/libo3p.so           # default is this
 ```bash
 bash payload/build-payload.sh
 # payload/build/o3p.bin      native payload ELF
-# payload/build/libo3p.so    2,200,868 B (payload + four LKMs, blob v2 trailer; sha256 515159c8…)
+# payload/build/libo3p.so    2,220,908 B (current source; payload + four LKMs, blob v2 trailer; sha256 41288162…; v4.4.2 release 2,200,868 B)
 #                            (companion and Wacom assets are packaged separately, see §3.6 / §3.7)
 ```
 
-`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.2 437,176 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`, rebuilt in v4.4.2 with KernelSU v3.3.2 and the 265-symbol table; exploit logic unchanged). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
+`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.2 437,176 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (current source `2,220,908 B`, sha256 `412881628f7c54e4654203a19a73ba09d537593263769c8f31d759272b0c7939`, using the 266-symbol table; the v4.4.2 release was `2,200,868 B` and used 265 symbols). Current source adds Wacom custom `.ko` support over v4.4.2 and includes the kg5 Nova symbols; the main exploit chain is unchanged. Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
 
 ## 3.5 O1 shadow shim (`o3ksu_shadow.ko`)
 
@@ -97,7 +97,7 @@ make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
 
 ## 3.7 Optional Wacom chain assets
 
-`payload/o3w/prebuilt/` commits four prebuilt assets copied into `build/assets/` by `app/build.sh` (`WACOM_PRE=…` overrides): `o3w` (34,056 B, sha256 `feca62b7…`, built from `payload/o3w/o3w.c`), `fixcred.ko` (192,960 B, `f4f34e53…`), `fsfix.ko` (189,280 B, `d4f618a1…`), and `ksu_relink` (11,768 B, `5e1dffc0…`). See [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) and [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md) for porting and build notes.
+`payload/o3w/prebuilt/` commits four prebuilt assets copied into `build/assets/` by `app/build.sh` (`WACOM_PRE=…` overrides): `o3w` (34,584 B, sha256 `7758d584…`, built from `payload/o3w/o3w.c`), `fixcred.ko` (192,960 B, `f4f34e53…`), `fsfix.ko` (189,280 B, `d4f618a1…`), and `ksu_relink` (11,768 B, `5e1dffc0…`). See [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) and [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md) for porting and build notes.
 
 Direct on-device payload execution (root/shell):
 
@@ -139,7 +139,7 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
 3. Open **Oxygen Root**. The UI renders the 5-row status card and firmware gate; tapping the button to grant Shizuku permission refreshes state only — **tap the button again** to launch the payload.
 4. Press **Continue to UID 0** and wait (20–120 s typical).
    - **Default chain (`yingtian` / `lhasa`)**: logs `★ UIDNOW uid=0`, `COMPANION load rc=0`, `KSU_INSMOD_OUT:[rc=0]`, `★ KSU_MODULE LIVE`, then opens the manager with SELinux `Enforcing`. Reclaim v2 may log `BAD_OFFSET_REPAIR … -> pipe coverage` or `SAFE_ABORT … reboot_required=1` (reboot required before retry).
-   - **Optional Wacom chain (default OFF, verified on `yingtian` only)**: runs `o3w`, disables custom `.ko` selection, and logs `FS_RESTORE OK`, `COMPANION_MODULE_LIVE=1`, `WACOM_CHAIN rc=0`, and `WACOM_KSU_LIVE=1`.
+   - **Optional Wacom chain (default OFF, verified on `yingtian` only)**: runs `o3w`, validates and loads a custom `.ko` (falling back to the built-in LKM on failure), and logs `FS_RESTORE OK`, `COMPANION_MODULE_LIVE=1`, `WACOM_CHAIN rc=0`, and `WACOM_KSU_LIVE=1`.
    - **O1 profile (`dijun` / `jinghu` / `violin`)**: analysed kernels run shadow mode (**Wacom is disabled on O1 shadow mode since v4.3.3**); loose kernels or `O3SHADOW_ROLLBACK` fall back to `@o3p_rootd` (Permissive, no manager). See [`TESTING_O1.en.md`](TESTING_O1.en.md).
 5. If the built-in KernelSU manager is missing, the button becomes
    **Install KernelSU manager** and installs the bundled APK (you must accept

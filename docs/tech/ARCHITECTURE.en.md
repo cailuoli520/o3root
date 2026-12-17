@@ -11,8 +11,8 @@ constants and porting steps.
   `yingtian`); O1 dual-constant selection and shadow mode follow the same core
   design.
 - **Optional Wacom HID UAF chain (`v4.2.0+`)**: O3 `yingtian` only, default OFF;
-  ignores custom `.ko` when enabled; explicitly disabled in O1 shadow mode since
-  v4.3.3.
+  validates custom `.ko` before loading (falls back to the built-in LKM on failure);
+  explicitly disabled in O1 shadow mode since v4.3.3.
 - **Status companion (`o3selhide.ko`)**: updated in v4.3.2 (`256,344 B`, `enable_lsp`
   gate + `system_server/self` single-bit `execmem` clear); app-side parameter
   selection is centralized in `CompanionPolicy`.
@@ -738,7 +738,8 @@ alive for the rest of the boot:
     and loads asset bytes on the background worker rather than pinning large
     `byte[]` buffers in `Main`.
   - `CustomKoStore` centralizes custom `.ko` and sidecar metadata handling;
-    enabling the optional Wacom chain ignores any custom `.ko`.
+    the optional Wacom chain validates a custom `.ko` before loading and falls back
+    to the built-in LKM on failure.
   - `CompanionPolicy` emits `enable_lsp=1` only on exact `yingtian`/`lhasa`
     kernels and keeps `min_uid=10000` (`enable_lsp=0`) elsewhere (see
     [`COMPANION.en.md`](COMPANION.en.md)).

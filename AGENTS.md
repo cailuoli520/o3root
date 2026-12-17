@@ -15,7 +15,7 @@
 |---|---|
 | `payload/o3p.c` | C 提权载荷：CVE-2026-98260 UAF、reclaim v2（skb + pipe）、`SAFE_ABORT` 僵尸保持、RB 写原语、KASLR slide、KSU kallsyms/relink 加载器、O1 影子加载、`o3selhide` 加载、`O3P_ROOT_CHAIN=wacom` 分支、`@o3p_rootd` |
 | `payload/o3w/` | 可选 Wacom 链：`o3w.c` 与提交的 `prebuilt/{o3w,fixcred.ko,fsfix.ko,ksu_relink}` |
-| `payload/ksu/` | `ksu_symtab.h`（265 符号并集）、`mksymtab.py`、`relink_ksu.py` |
+| `payload/ksu/` | `ksu_symtab.h`（266 符号并集）、`mksymtab.py`、`relink_ksu.py` |
 | `payload/lkm/` | 四个未修改上游 LKM（GPL-3.0）：tiann v3.3.2、KernelSU-Next v3.4.2、legacy SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0（tag 4） |
 | `payload/shadow/` | O1 影子系统调用表垫片 `o3ksu_shadow.c`（GPL-2.0）与 `o3ksu_shadow.ko` |
 | `payload/companion/` | SELinux 伴生隐藏模块 `o3selhide.c`（GPL-2.0）与 `o3selhide.ko`（v4.3.2，256,344 B） |
@@ -55,7 +55,7 @@ BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh
 6. **`@o3p_rootd` 协议固定**：抽象 socket `@o3p_rootd`，`SO_PEERCRED` 仅放行 uid `0/2000`，以 `__EXIT=<n>` 结束；不恢复全局可写命令文件。
 7. **Shizuku 必须运行在 shell 模式**（`uid=2000 u:r:shell:s0`）：root 模式的 `u:r:ksu:s0` 域会拒绝 exec 载荷。
 8. **发布卫生与门禁**：release 包禁止 `android:debuggable`；`Main.checkFirmware()` 须与载荷目标内核严格匹配。
-9. **自定义 `.ko` 视为不可信输入**：保留 `CustomKo` / `O1LkmValidator` / `ko_validate()` 校验与自动回退内置模块，Wacom 链禁用自定义 `.ko` 选择（保留原选择文件但明确不参与）。
+9. **自定义 `.ko` 视为不可信输入**：保留 `CustomKo` / `O1LkmValidator` / `ko_validate()` 校验与自动回退内置模块；Wacom 链同样先校验后加载自定义 `.ko`，失败自动回退内置模块。
 10. **KSU 运行时解析与 companion 顺序**：默认走 `kallsyms_patch()`（临时 `kptr_restrict=0` 并必定恢复）；`o3selhide.ko` **必须**在 KSU 之前 `finit_module` 且保持独立于 KSU fork；`enable_lsp=1` 仅对精确 `yingtian`/`lhasa` 内核开启。
 11. **`SAFE_ABORT` 语义不可破坏**：无法确认页归属时必须持有僵尸进程并写 `/data/local/tmp/o3p_safe_abort`，禁止默认 `release_task()`；App 端 `boot_id` 门禁不可放宽；LogBox 过滤仅限展示，复制/导出/诊断包保持完整。
 12. **Wacom 链为独立可选分支**：仅 `O3P_ROOT_CHAIN=wacom` 进入 `wacom_chain()`；默认 OFF、需警告确认；**O1 影子模式禁用 Wacom 并保留配置说明原因**；必须由 `fsfix.ko` 还原 `file_systems` 并校验 `FS_RESTORE OK` 后才可继续。

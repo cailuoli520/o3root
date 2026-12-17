@@ -956,6 +956,37 @@ static int o3w_handoff_payload(void)
     return rc;
 }
 
+/* Run ksu_relink on one LKM and report whether "kernelsu" ended up live in
+ * /proc/modules.  The caller may retry with the built-in fallback LKM. */
+static int o3w_ksu_load_attempt(const char *relink, const char *src,
+                                const char *out, const char *label)
+{
+    int st = 0, rc = -1, live = 0;
+    pid_t c = fork();
+    if (c == 0) {
+        execl(relink, "ksu_relink", src, out, (char *)0);
+        _exit(127);
+    }
+    if (c > 0) {
+        waitpid(c, &st, 0);
+        rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    } else {
+        mlog("KSU_LOAD fork errno=%d\n", errno);
+    }
+    usleep(250000);
+    {
+        FILE *md = fopen("/proc/modules", "r");
+        char ln[256];
+        if (md) {
+            while (fgets(ln, sizeof(ln), md))
+                if (!strncmp(ln, "kernelsu ", 9)) { live = 1; break; }
+            fclose(md);
+        }
+    }
+    mlog("KSU_LOAD source=%s rc=%d live=%d\n", label, rc, live);
+    return live;
+}
+
 int main(int argc, char **argv)
 {
     if (o3w_select_profile() != 0)
@@ -1344,26 +1375,23 @@ int main(int argc, char **argv)
                         mlog("ROOT ACHIEVED via cred overwrite\n");
                         return hrc < 0 ? 1 : hrc;
                     }
-                    int kst = 0;
-                    pid_t kc = fork();
-                    if (kc == 0) {
-                        execl(o3w_env("O3W_RELINK", "/data/local/tmp/o3w/ksu_relink"),
-                              "ksu_relink",
-                              o3w_env("O3W_KSU", "/data/local/tmp/o3w/ksu.ko"),
-                              "/data/local/tmp/o3w/ksu_re.ko",
-                              (char *)0);
-                        _exit(127);
-                    }
-                    if (kc > 0) waitpid(kc, &kst, 0);
-                    usleep(250000);
                     {
-                        FILE *md = fopen("/proc/modules", "r");
-                        char ln[256];
-                        int live = 0;
-                        if (md) {
-                            while (fgets(ln, sizeof(ln), md))
-                                if (!strncmp(ln, "kernelsu ", 9)) { live = 1; break; }
-                            fclose(md);
+                        const char *relink = o3w_env("O3W_RELINK",
+                                                     "/data/local/tmp/o3w/ksu_relink");
+                        const char *ksu = o3w_env("O3W_KSU",
+                                                  "/data/local/tmp/o3w/ksu.ko");
+                        const char *ksu_src = o3w_env("O3W_KSU_SOURCE", "builtin");
+                        const char *ksu_fb = o3w_env("O3W_KSU_FALLBACK", "");
+                        int live = o3w_ksu_load_attempt(relink, ksu,
+                                                        "/data/local/tmp/o3w/ksu_re.ko",
+                                                        ksu_src);
+                        if (!live && ksu_fb[0] && strcmp(ksu_fb, ksu)) {
+                            mlog("KSU_FALLBACK from=%s to=builtin reason=load_failed\n",
+                                 ksu_src);
+                            live = o3w_ksu_load_attempt(
+                                relink, ksu_fb,
+                                "/data/local/tmp/o3w/ksu_re_fallback.ko",
+                                "builtin-fallback");
                         }
                         mlog("KSU_MODULE_LIVE=%d\n", live);
                     }

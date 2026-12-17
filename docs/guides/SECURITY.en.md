@@ -6,7 +6,7 @@
 
 > **v4.3.3+ UI & safety clarifications:**
 > - O1 shadow mode **explicitly disables the Wacom chain toggle** (ignores any saved `wacom_chain` preference without clearing it);
-> - Wacom mode uses the built-in adaptive LKM only (custom `.ko` selection is disabled while Wacom is on);
+> - Wacom mode also supports a validated custom `.ko` (checked before loading, falls back to the built-in adaptive LKM on failure);
 > - Granting Shizuku permission refreshes state only — the payload runs only after the user taps the button again;
 > - Diagnostics bundles share merged logs through the read-only `o3.st.root1.logs` `ContentProvider`; redact sensitive IDs before sharing.
 
@@ -250,7 +250,8 @@ Nothing is written to disk except:
   before KernelSU),
 - v4.2.0 with the wacom toggle on also creates `/data/local/tmp/o3w/`: the
   staged `o3w` binary, `fixcred.ko`, `fsfix.ko`, `ksu_relink`, the `ksu.ko`
-  written from the selected KernelSU blob, and `o3w.log`,
+  (selected KernelSU LKM, or the validated custom `.ko` when provided), the
+  optional `ksu_builtin.ko` (built-in fallback), and `o3w.log`,
 - `/data/local/tmp/o3p_rootd.log` (mode 0600) and the proof file
   `/data/local/tmp/o3p_proof.txt` (written through `sh` redirection, so mode
   0666 before umask), plus `/data/local/tmp/o3p_stage.txt` (mode 0644),
@@ -309,7 +310,7 @@ default CVE-2026-98260 chain: the self-developed **wacom chain**
 (`payload/o3w/o3w.c`), based on the public HID wacom use-after-free family /
 CVE-2026-99491 area — it is **not** a port of the public `exp.c`. It is off
 unless the operator enables the App's **"Experimental Wacom kernel chain"**
-toggle (a warning confirmation is required; **disabled on O1 shadow mode** since v4.3.3 with an explanation dialog, and custom `.ko` selection is disabled while enabled). The
+toggle (a warning confirmation is required; **disabled on O1 shadow mode** since v4.3.3 with an explanation dialog, and a validated custom `.ko` is supported, falling back to the built-in adaptive LKM on load failure). The
 default chain, its covered devices and its risk profile are unchanged.
 
 - **Mechanics:** wacom HID UAF → controlled 8-byte kernel write →

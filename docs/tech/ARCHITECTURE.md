@@ -5,7 +5,7 @@
 本文描述利用链以及 Android / KernelSU 的封装方式，当前代码基线为 **v4.4.2**（versionCode `40402`）。这里的一切都针对下面的目标配置档；常量与移植方法见[内核 profile](#内核-profile)。
 
 - **默认 CVE-2026-98260 链与页回收（reclaim v2）**：自 v3.3.7.4 起冻结，O1 影子模式与双常量门控逻辑沿用至今。
-- **可选 Wacom HID UAF 链（v4.2.0 起）**：仅 O3 `yingtian` 适配，默认关闭；启用后忽略自定义 `.ko`；v4.3.3 起在 O1 影子模式下显式强制禁用。
+- **可选 Wacom HID UAF 链（v4.2.0 起）**：仅 O3 `yingtian` 适配，默认关闭；支持经校验的自定义 `.ko`（失败自动回退内置）；v4.3.3 起在 O1 影子模式下显式强制禁用。
 - **Status companion（`o3selhide.ko`）**：v4.3.2 起含 `enable_lsp` 门控与 `system_server/self` 单 bit `execmem` 清零（256,344 B / `a3989ffc…`）；App 侧策略由 `CompanionPolicy` 控制（仅 `yingtian` / `lhasa` 精确内核传 `enable_lsp=1`）。
 - **App 架构收口（v4.3.3–v4.4.2）**：`RunStatus` 单一全量同步状态机、无前台服务的进程级单例 `PayloadCoordinator`（含 `binder`/`probe`/`manager` 日志去重与跨 `recreate()` `logFilter` 持久化）、`AssetStore` 按固定清单探测、`LogStore` + 按需唤醒的 `LogWriter`、`CustomKoStore` 统一管理自定义 `.ko`、`DiagnosticsTask` 异步导出诊断包、`ClickSupportedDevices` 适配详情弹窗、双链对称文案与右上角角标视觉区分，以及平板横屏 42/58 双栏与 `WindowInsets` / 竖屏 `640dp` 居中适配；详见下方 [App 封装](#app-封装)。
 - **早期公共版本注记**：v4.1.0–v4.3.2 历史细节见对应章节与 [`../../CHANGELOG.md`](../../CHANGELOG.md)，不再在文首堆叠跨版本说明。
@@ -413,9 +413,9 @@ v4.2.0 新增一条默认关闭、与默认链**互斥**的提权链：它不经
 POSIX timer / 僵尸回收路径，而是基于公开的 HID wacom use-after-free 家族
 （CVE-2026-99491 同域问题）针对 `yingtian` 的 6.18.21 内核自研实现。触发方式：
 App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告确认）→
-`PayloadRunner.setWacom()` 把 `o3w`、`fixcred.ko`、`fsfix.ko`、`ksu_relink`
+`PayloadRunner.setWacomAssets()` 把 `o3w`、`fixcred.ko`、`fsfix.ko`、`ksu_relink`
 暂存到 `/data/local/tmp/o3w/`，导出 `O3P_ROOT_CHAIN=wacom` 与
-`O3P_WACOM_DIR`；`o3p.c` 在打印 boot_id 之前转入 `wacom_chain()`。
+`O3P_WACOM_DIR`（有 `O3P_CUSTOM_KO` 时经 `ko_validate()` 校验后写 `ksu.ko` / `ksu_builtin.ko`，并导出 `O3W_KSU_SOURCE` / `O3W_KSU_FALLBACK`）；`o3p.c` 在打印 boot_id 之前转入 `wacom_chain()`。
 
 链路（`payload/o3w/o3w.c`，`o3w root` 默认 mode 7）：
 
@@ -428,7 +428,7 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
 | 5 | 从 `init_task` 的 tasks 链表找到当前 `task_struct` | 拿到 task 地址 |
 | 6 | 第二次 UAF 写 `task->cred = init_cred`，随即在同一进程上下文经 memfd `finit_module` 加载 `fixcred.ko` | `fixcred.ko` 把 `cred` / `real_cred` 修到一致；`verify cred=… real=… uid=0` |
 | 7 | 经 `ksu_relink` 加载 `fsfix.ko`，还原 `file_systems` 并读 `/proc/filesystems` 校验 | `FS_RESTORE OK`（失败则停止后续加载） |
-| 8 | 经 `ksu_relink` 依次加载 status companion 与内置 KernelSU LKM | `COMPANION_MODULE_LIVE=1`、`KSU_MODULE_LIVE=1`，随后 `ROOT ACHIEVED via cred overwrite` |
+| 8 | 经 `ksu_relink` 依次加载 status companion 与所选 KernelSU LKM（有 `O3W_KSU_SOURCE=custom` 时先试自定义，失败 `KSU_FALLBACK from=custom to=builtin reason=load_failed` 回退 `ksu_builtin.ko`） | `COMPANION_MODULE_LIVE=1`、`KSU_MODULE_LIVE=1`，随后 `ROOT ACHIEVED via cred overwrite` |
 
 载荷只看两个结论：`WACOM_CHAIN rc=…`（`o3w` 退出码）与 `WACOM_KSU_LIVE=…`
 （`/proc/modules` 是否有 `kernelsu`）；两者都成功才认为 root 就绪。
@@ -446,7 +446,7 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
   字节，所以 `fixcred.ko` 必须在同一进程上下文里紧接着加载修复；这也是先把
   `panic_on_oops=0`、SELinux 置 permissive 的原因。
 - **与默认链隔离**：`wacom_chain()` 在默认链的 stage 之前分流；未设置
-  `O3P_ROOT_CHAIN` 时不会执行任何 wacom 代码。v4.3.3 起 App 在 O1 影子模式下显式禁用 Wacom（`effectiveWacomChain = false`）并隐藏对应开关，启用 Wacom 时忽略自定义 `.ko`。
+  `O3P_ROOT_CHAIN` 时不会执行任何 wacom 代码。v4.3.3 起 App 在 O1 影子模式下显式禁用 Wacom（`effectiveWacomChain = false`）并隐藏对应开关；Wacom 链支持经校验的自定义 `.ko`，加载失败自动回退内置。
 
 限制：目前只对 `yingtian`（`6.18.21-android17-5-…-4k`）做了常量/符号适配和真机端到端验证；`lhasa` 与 O1 需要逐内核重新推导符号（见 [`../guides/BUILD.md`](../guides/BUILD.md) 与 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)），尚未适配。仍是 per-boot root；失败通常需要一次重启。
 
@@ -468,7 +468,7 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
 - **进程级生命周期与状态机（v4.3.3–v4.4.2）**：
   - `PayloadCoordinator` 作为进程级单例持有同步化的 `RunStatus`、`LogStore`、按需在 `gate.wait()` 上唤醒的 `LogWriter` 后台写入线程、日志去重状态、`logFilter` 持久化、资产校验状态及运行中标志（记录 `o1Profile`）。启动后即与当前 `Main` Activity 解耦，**Activity 重建或退出后台绝不取消已启动的载荷**，重绑时通过 `bindAndSnapshot()` 原子恢复终态/运行态并回放日志。
   - `AssetStore` 通过逐个 `open()` / `close()` 探测 6 个固定资产（不依赖增量安装下可能失效的 `AssetManager.list("")`），并由后台线程按需读取，避免 `Main` 常驻多个 `byte[]`。
-  - `CustomKoStore` 统一管理自定义 `.ko` 与 sidecar 元数据的读取、校验、持久化与长按删除；启用 Wacom 链时默认忽略自定义 `.ko`。
+  - `CustomKoStore` 统一管理自定义 `.ko` 与 sidecar 元数据的读取、校验、持久化与长按删除；Wacom 链支持经校验的自定义 `.ko`（失败自动回退内置）。
   - `CompanionPolicy` 收口 companion 加载参数：`enable_lsp=1` 仅授予 `yingtian` / `lhasa` 精确内核，其余与 O1 维持 `min_uid=10000`（`enable_lsp=0`）。
   - `DiagnosticsTask` 异步打包状态摘要与完整日志并经只读 `ContentProvider`（`o3.st.root1.logs`，`exported=false`）导出。
 - **双栏布局与安全区（v4.4.0–v4.4.2）**：`screenWidthDp >= 720 && screenWidthDp > screenHeightDp`（横屏平板）启用设备标题全宽 + 左 42% 控制卡 / 右 58% 全高日志框的双栏布局；平板竖屏（`screenWidthDp >= 600`）居中限制最大内容宽度 `640dp`；根视图通过命名类 `RootInsetsListener` 监听系统栏与刘海 `WindowInsets`，宽度桶变化时自动 `recreate()`，`dialogBuilder()` 显式跟随系统深浅色切换弹窗主题。

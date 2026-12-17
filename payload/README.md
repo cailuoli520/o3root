@@ -13,7 +13,7 @@ wacom UAF 链（默认关闭，见下文“可选的 wacom 链”）。
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
 # -> build/o3p.bin      （载荷可执行文件）
-# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；v4.4.2 基线 2,200,868 B，sha256 515159c8…）
+# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；当前源码 2,220,908 B，sha256 41288162…；v4.4.2 发布为 2,200,868 B）
 #                       （status companion o3selhide.ko 与 wacom 链资产不在容器内，
 #                        均由 APK assets 单独打包，见下文）
 ```
@@ -62,7 +62,7 @@ LKM（companion 与 wacom 的 o3w / fixcred.ko / fsfix.ko / ksu_relink 都不进
    安装时优先 Nova；SukiSU-Nova 管理器（UAPI 6）只与 Nova LKM 配对，旧 Ultra
    LKM（UAPI 5）只与旧管理器配对，两者互不兼容。随后经 `/proc/kallsyms` 解析该 LKM 的未定义符号
    （临时降低 `kptr_restrict`，结束前恢复）；`O3P_RELINK_ONLY=1` 时回退到
-   265 符号并集 + address+slide。v3 默认加载**未修改**的模块（不打 init 补丁）：`policycap` 干净，KernelSU
+   266 符号并集 + address+slide。v3 默认加载**未修改**的模块（不打 init 补丁）：`policycap` 干净，KernelSU
    自己的 `setenforce(1)` 无害（`O3P_CODEPATCH=1` 可回退旧补丁）。随后写
    `/data/local/tmp/o3p_ksu.ko`，从 fork 出的 `/system/bin/sh` 执行 `insmod`。
    v3.3.5 起 O1 profile 曾导出 `O3P_NOKSU=1`；v3.3.7.2 起在已分析的 O1 内核上
@@ -104,14 +104,19 @@ LKM（companion 与 wacom 的 o3w / fixcred.ko / fsfix.ko / ksu_relink 都不进
 `o3p.c` 的 `wacom_chain()` 做的事：
 
 1. 检查 `$O3P_WACOM_DIR/o3w` 存在；识别已装管理器（或 `O3P_KSU_FORK`），从内置
-   blob 切出对应 KernelSU LKM 写到 `$O3P_WACOM_DIR/ksu.ko`（日志
-   `WACOM staging … tag=… len=…`）。
+   blob 切出对应 KernelSU LKM。若设置了 `O3P_CUSTOM_KO`，先做与默认链相同的
+   `ko_validate()` 校验：通过则把自定义 `.ko` 写到 `$O3P_WACOM_DIR/ksu.ko`、内置
+   blob 写到 `$O3P_WACOM_DIR/ksu_builtin.ko`，并导出 `O3W_KSU_SOURCE=custom` 与
+   `O3W_KSU_FALLBACK=$O3P_WACOM_DIR/ksu_builtin.ko`（日志 `WACOM staging custom …`）；
+   不可读或被拒则只写内置 `$O3P_WACOM_DIR/ksu.ko`（日志 `WACOM staging … tag=… len=…`）。
 2. fork + `execl` 跑 `o3w root`，通过环境传 `O3W_FIXCRED` / `O3W_FSFIX` /
    `O3W_RELINK` / `O3W_KSU` / `O3W_LOG` / `O3W_COMPANION`（有 companion 时）/
-   `O3P_WACOM_ROOTD`。
+   `O3P_WACOM_ROOTD`，有自定义 `.ko` 时还传 `O3W_KSU_SOURCE` / `O3W_KSU_FALLBACK`。
 3. `waitpid` 后打印 `WACOM_CHAIN rc=%d`，并扫 `/proc/modules` 的前缀 `kernelsu `
    打印 `WACOM_KSU_LIVE=%d`；只有 **两者都成功**（`rc=0` 且 live）才返回 0，App
-   据此判定 root 成功。
+   据此判定 root 成功。`o3w` 先经 `ksu_relink` 尝试 `O3W_KSU`；若未 live 且
+   `O3W_KSU_FALLBACK` 存在，打印 `KSU_FALLBACK from=custom to=builtin reason=load_failed`
+   并改试内置 `ksu_builtin.ko`（日志 `KSU_LOAD source=… rc=… live=…`）。
 
 `o3w` 本身是一条独立的链：先通过 UHID wacom 设备的 `ToolSerialNumber` 越界读泄漏
 KASLR slide，然后依次（每次 UAF 写一个目标）：写 `panic_on_oops=0`、把 SELinux 置
@@ -155,14 +160,14 @@ timer 树引用未拥有页面的任务，而是打印
 | `O3P_SHADOW_KO` | 路径 | 影子表模块路径（默认 `/data/local/tmp/o3ksu_shadow.ko`；App 会从 assets 暂存）。 |
 | `O3P_O1_SHADOW_UID` | uid | KernelSU 管理器 uid（按已知管理器目录自动探测；App 也会传入）。 |
 | `O3P_NOKSU` | `1` | 跳过 KernelSU blob 加载。旧 O1 回退路径会在宽松内核或影子垫片资产缺失时设置它；该模式下 root 只由 `@o3p_rootd` 提供。 |
-| `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 265 符号表 + slide 重链接。 |
+| `O3P_RELINK_ONLY` | `1` | 绕过 `/proc/kallsyms`，用内置 266 符号表 + slide 重链接。 |
 | `O3P_KSU_FORK` | `tiann`/`next`/`sukisu`/`sukisu-nova`（或 `nova`） | 强制使用某个内置 LKM，而非按管理器选择。`sukisu` 指旧 Ultra LKM，`sukisu-nova` / `nova` 指新 Nova LKM。O1 自适应模式与自定义 `.ko` 也经它/环境传递 fork 选择。 |
 | `O3P_COMPANION_KO` | 路径 | status companion 模块路径（v4.0.1 起；App 从 APK assets 暂存到 `/data/local/tmp/o3selhide.ko` 后设置）。 |
 | `O3P_COMPANION_PARAM` | 字符串 | companion 的 `finit_module` 参数，默认 `min_uid=10000`。 |
 | `O3P_ROOT_CHAIN` | `wacom` | v4.2.0：改走实验性 wacom UAF 链。由 App 的“实验性 Wacom 内核链”开关设置；未设置时默认链行为不变。 |
-| `O3P_WACOM_DIR` | 路径 | wacom 链资产目录，默认 `/data/local/tmp/o3w`（o3w / fixcred.ko / fsfix.ko / ksu_relink / ksu.ko / o3w.log）。 |
+| `O3P_WACOM_DIR` | 路径 | wacom 链资产目录，默认 `/data/local/tmp/o3w`（o3w / fixcred.ko / fsfix.ko / ksu_relink / ksu.ko / ksu_builtin.ko / o3w.log）。 |
 | `O3P_WACOM_ROOTD` | `1` | wacom 链成功后是否 spawn `@o3p_rootd`（默认 0，调试用）。 |
-| `O3P_CUSTOM_KO` | 路径 | 加载用户自选的 `.ko`（v3.1），替代内置 blob。载荷先做基础校验（ELF64 AArch64 `ET_REL`、`.modinfo` 的 `name=kernelsu`、同一内核系列）；文件不可读、被拒绝或 `insmod` 失败时自动退回内置自适应 LKM。 |
+| `O3P_CUSTOM_KO` | 路径 | 加载用户自选的 `.ko`（v3.1），替代内置 blob。载荷先做基础校验（ELF64 AArch64 `ET_REL`、`.modinfo` 的 `name=kernelsu`、同一内核系列）；文件不可读、被拒绝或 `insmod` 失败时自动退回内置自适应 LKM。Wacom 链同样适用（先 `ko_validate()`，从 `O3P_CUSTOM_KO` 加载自定义 `.ko`，失败自动回退内置）。 |
 | `O3P_D3` | `1` | 三 timerqueue 单次回收实验（D）；不加载 KernelSU，仅 shell 域。 |
 | `O3P_D3V3` | `1` | **危险**：单次回收 cred+enforcing+空写实验（v3a–v3c），本内核会 panic。 |
 | `O3P_RECLAIM` | `1` | v3.3.7.4 起启用 pipe 引擎覆盖整 8 KiB 页（配合 `O3P_PIPES`）；默认仍走 socketpair skb spray。 |
@@ -182,7 +187,7 @@ timer 树引用未拥有页面的任务，而是打印
 | 文件 | 作用 |
 |---|---|
 | `o3p.c` | 完整载荷（约 55 KB C；由 t32/t34 血统生成） |
-| `ksu/ksu_symtab.h` | 上游各 fork 的 265 个 KernelSU 符号并集 → vmlinux 地址（供 relink 回退） |
+| `ksu/ksu_symtab.h` | 上游各 fork 的 266 个 KernelSU 符号并集 → vmlinux 地址（供 relink 回退） |
 | `ksu/mksymtab.py` | 从 `vmlinux.elf` 重新生成 `ksu_symtab.h`（env `VMLINUX`） |
 | `ksu/relink_ksu.py` | 离线重链接器，运行时 `ksu_patch` 的参考实现 |
 | `mk_payload.py` | 打包载荷 + 四种 LKM + tag 表/trailer → `libo3p.so` |
@@ -193,7 +198,7 @@ timer 树引用未拥有页面的任务，而是打印
 | `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.3.2 起沿用至 v4.4.2：`256,344 B`，`sha256 a3989ffc…`），随公开 APK（`release/o3root2-v4.4.2.apk`，`15,955,848 B` / versionCode `40402`）的 `assets` 分发，载荷在 KSU 之前加载。 |
 | `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `o3w/o3w.c` | 可选 wacom UAF 链实现（GPL-2.0，约 49.5 KB C）：UHID anchor 泄漏 slide、三次 UAF 写（`panic_on_oops` / SELinux permissive / `file_systems` 任意读）、cred 替换、`fixcred`/`fsfix`/companion/KSU 加载。 |
-| `o3w/prebuilt/o3w` | `android17-6.18`（yingtian 6.18.21）预编译链（34,056 B，sha256 `feca62b7…`），随 APK `assets` 分发。 |
+| `o3w/prebuilt/o3w` | `android17-6.18`（yingtian 6.18.21）预编译链（34,584 B，sha256 `7758d584…`），随 APK `assets` 分发。 |
 | `o3w/prebuilt/fixcred.ko` | 内核上下文修复 `cred`/`real_cred` 的模块（192,960 B，sha256 `f4f34e53…`），wacom 链经 memfd `finit_module` 加载。 |
 | `o3w/prebuilt/fsfix.ko` | 还原被临时改写的 `file_systems` 全局（189,280 B，sha256 `d4f618a1…`），wacom 链经 `ksu_relink` 加载并校验。 |
 | `o3w/prebuilt/ksu_relink` | ELF 重链接 + `finit_module` 工具（11,768 B，sha256 `5e1dffc0…`）；`fsfix.ko`、companion 与 KernelSU LKM 都经它加载。 |
@@ -205,7 +210,7 @@ timer 树引用未拥有页面的任务，而是打印
 
 ## 注意
 
-- 可选 wacom 链（v4.2.0+，v4.3.3 起 O1 影子模式强制禁用、Wacom 下忽略自定义 `.ko`）目前**只在 `yingtian` 的
+- 可选 wacom 链（v4.2.0+，v4.3.3 起 O1 影子模式强制禁用，Wacom 链支持经校验的自定义 `.ko`（失败自动回退内置））目前**只在 `yingtian` 的
   `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 上适配与验证**；`lhasa` 与 O1 机型需要逐内核重新推导符号/常量，未适配。它不使用僵尸进程与
   POSIX timer，因此没有默认链“僵尸被 init 收尸 → `rb_next` panic”的失效模式，但仍是
   per-boot root、失败可能需重启；默认链的适用面与行为不变。

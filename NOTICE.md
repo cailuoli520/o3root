@@ -104,7 +104,7 @@
   `filter_ksu` + `access` 响应 `seqno` 改写 + 受门控 `enable_lsp` 入口处理）；v4.0.1 起随 APK assets 分发（v4.0.1 为
   status-only 版 211,440 B，v4.1.0 为 222,256 B）。
 - `payload/o3w/prebuilt/`（v4.2.0 可选 wacom 链，均为本仓库自有、GPL-2.0）：
-  - `o3w`（34,056 B，sha256 `feca62b7…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
+  - `o3w`（34,584 B，sha256 `7758d584…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
   - `fixcred.ko`（192,960 B，sha256 `f4f34e53…`）—— 在内核上下文把当前进程的
     `cred` / `real_cred` 修到一致；
   - `fsfix.ko`（189,280 B，sha256 `d4f618a1…`）—— 还原被临时改写的 `file_systems` 全局；

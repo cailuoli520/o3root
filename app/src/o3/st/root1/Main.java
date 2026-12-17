@@ -1991,6 +1991,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                     || O1Profile.supportsWacom(System.getProperty("os.version", "")))) {
                 if (assets.hasWacom()) {
                     append("Wacom 链：本次运行使用实验性 Wacom 路径（默认链不参与）");
+                    if (customKoBytes != null) {
+                        append("Wacom 链：使用自定义 .ko " + customKoLabel
+                                + "（校验通过后加载，失败自动回退内置模块）");
+                    }
                     pr2.setWacomAssets(AssetStore.WACOM_BIN, AssetStore.WACOM_FIXCRED,
                             AssetStore.WACOM_FSFIX, AssetStore.WACOM_RELINK);
                 } else {
@@ -2305,11 +2309,6 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     // ---- custom .ko (user supplied LKM) ----
 
     void pickKo() {
-        if (wacomChain && !o1ShadowActive) {
-            append("Wacom 链使用内置自适应模块；已选自定义 .ko 会保留但不参与，关闭 Wacom 后可继续选择");
-            Toast.makeText(this, "Wacom 链不参与自定义 .ko；关闭 Wacom 后可选择", Toast.LENGTH_SHORT).show();
-            return;
-        }
         if (o1Profile && !o1ShadowActive) {
             append("O1 模式不支持自定义内核模块：sys_call_table 受 EL2 Stage-2 只读保护，"
                     + "KernelSU 系 LKM 的 hook 会让 pid1/zygote/adbd 的系统调用返回 -ENOSYS；"
@@ -2510,13 +2509,6 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (clearKoView != null) {
             clearKoView.setVisibility(customKoBytes != null ? View.VISIBLE : View.GONE);
         }
-        if (wacomChain && !o1Profile) {
-            koView.setText(customKoBytes == null
-                    ? "Wacom 链默认使用内置自适应模块"
-                    : "Wacom 链不参与自定义模块（" + customKoLabel + " 已保留）");
-            koView.setTextColor(WARN);
-            return;
-        }
         if (o1ShadowActive) {
             String fork = (o1Adaptive && mgrFork != null)
                     ? DeviceNames.friendlyFork(mgrFork) : "KernelSU";
@@ -2546,11 +2538,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (customKoBytes == null || customKoCheck == null) {
-            koView.setText("自适应（KSU / Next / SukiSU Ultra·Nova）");
+            koView.setText(wacomChain && !o1Profile
+                    ? "Wacom 链 · 自适应（内置模块）"
+                    : "自适应（KSU / Next / SukiSU Ultra·Nova）");
             koView.setTextColor(MUTED);
             return;
         }
-        String s = "自定义：" + customKoLabel;
+        String s = (wacomChain && !o1Profile ? "Wacom 链 · " : "") + "自定义：" + customKoLabel;
         if (customKoForced) {
             s = s + " ⚠ 未通过验证（强制）";
             koView.setTextColor(WARN);
@@ -2571,16 +2565,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (koPickView == null) {
             return;
         }
-        boolean blocked = (o1Profile && !o1ShadowActive)
-                || (wacomChain && !o1ShadowActive);
-        String label;
-        if (blocked && wacomChain) {
-            label = "Wacom 已接管";
-        } else if (blocked) {
-            label = "O1 不支持";
-        } else {
-            label = "选择 .ko";
-        }
+        boolean blocked = o1Profile && !o1ShadowActive;
+        String label = blocked ? "O1 不支持" : "选择 .ko";
         koPickView.setText(label);
         koPickView.setTextColor(blocked ? MUTED : ACCENT);
         koPickView.setBackground(roundStroked(CHIP_BG, 8, CHIP_EDGE));
@@ -2709,7 +2695,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 .setMessage("开启后将切换为 CVE-2026-99491 · Wacom 实验链，替代 CVE-2026-98260 默认链：\n\n"
                         + "• 无僵尸进程与 POSIX timer，避免 reap 触发的 rb_next 内核崩溃；\n"
                         + "• 提权瞬间会短暂接管内核 file_systems 并在加载模块前自动还原校验；\n"
-                        + "• 每次冷启动仅可尝试一次，失败可能需要重启设备，且本次忽略自定义 .ko。\n\n"
+                        + "• 自定义 .ko 仍会校验后加载，失败自动回退内置自适应模块；"
+                        + "每次冷启动仅可尝试一次，失败可能需要重启设备。\n\n"
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
                 .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
