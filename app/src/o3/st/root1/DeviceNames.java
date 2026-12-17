@@ -77,7 +77,9 @@ final class DeviceNames {
                 + "O1 实验性机型（dijun / jinghu / violin）：\n"
                 + "• Xiaomi Pad 7 Ultra（jinghu）— 社区实测通过（影子表 / skip-KSU）\n"
                 + "• Xiaomi 15S Pro（dijun）/ Xiaomi Pad 7S Pro（violin）— 同系列门禁放行（未真机验证）\n\n"
-                + "O3 目标内核：\n" + Main.EXPECT_KERNEL;
+                + "O3 目标内核：\n" + Main.EXPECT_KERNEL
+                + "\n\nO3 beta 候选内核（仅 Wacom 实验链；静态候选，未真机验证）：\n"
+                + KernelPolicy.BETA_O3_KERNEL;
     }
 
     static String friendlyFork(String fork) {

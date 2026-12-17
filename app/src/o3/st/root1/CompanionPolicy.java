@@ -14,8 +14,7 @@ package o3.st.root1;
  * The value is matched exactly; a different OEM build keeps the gate off.</p>
  */
 final class CompanionPolicy {
-    static final String VERIFIED_KERNEL =
-            "6.18.21-android17-5-g805aa6adea19-abogki565292102-4k";
+    static final String VERIFIED_KERNEL = KernelPolicy.LEGACY_O3_KERNEL;
     static final String BASE_PARAMS = "min_uid=10000";
 
     private CompanionPolicy() {

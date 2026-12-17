@@ -31,6 +31,8 @@ public class PayloadRunner implements Runnable {
     private String wacomFixcredAsset;
     private String wacomFsfixAsset;
     private String wacomRelinkAsset;
+    private boolean wacomOnly;
+    private boolean wacomAllowUnverified;
 
     public PayloadRunner(String payloadPath, PayloadSink sink) {
         this(payloadPath, sink, null, null, null, null, false);
@@ -69,6 +71,12 @@ public class PayloadRunner implements Runnable {
         this.shadowKo = shadowKo;
         this.o1Shadow = o1Shadow;
         this.shadowUid = shadowUid;
+    }
+
+    /** Beta O3 kernels: never fall back to the default chain if Wacom staging fails. */
+    void setWacomOnly(boolean only, boolean allowUnverified) {
+        this.wacomOnly = only;
+        this.wacomAllowUnverified = allowUnverified;
     }
 
     public void run() {
@@ -141,11 +149,19 @@ public class PayloadRunner implements Runnable {
                     env = env + "export O3P_ROOT_CHAIN='wacom'; "
                             + "export O3P_WACOM_DIR='" + wd + "'; "
                             + "export O3P_WACOM_HANDOFF='" + payloadPath + "'; ";
+                    if (wacomAllowUnverified) {
+                        env = env + "export O3W_ALLOW_UNVERIFIED=1; ";
+                    }
                     sink.onLine("wacom chain: 本次使用实验性 wacom 路径");
                 } else {
                     sink.onLine("wacom chain: 资产推送失败，回退默认链");
                     wacomBin = null;
                 }
+            }
+            if (wacomOnly && wacomBin == null) {
+                sink.onLine("Wacom-only: Wacom 资产未就绪或推送失败，已阻止回退默认链");
+                sink.onExit(-1);
+                return;
             }
             String bin = "/data/local/tmp/o3p_" + System.currentTimeMillis() + ".bin";
             String cmd = env + "cp '" + payloadPath + "' " + bin

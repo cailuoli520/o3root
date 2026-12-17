@@ -132,8 +132,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
 
     static final String EXPECT_FP =
             "Xiaomi/yingtian/yingtian:17/CP2A.260605.016/OS4.0.16.0.XBMCNXM:user/release-keys";
-    static final String EXPECT_KERNEL =
-            "6.18.21-android17-5-g805aa6adea19-abogki565292102-4k";
+    static final String EXPECT_KERNEL = KernelPolicy.LEGACY_O3_KERNEL;
     /* O1 (XRING) device/kernel matching lives in O1Profile. */
     static final String WARN_DEFAULT = RunStatus.DEFAULT_WARNING;
 
@@ -502,6 +501,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             status.setChain("O1 rootd（不加载 LKM）", RunStatus.ACCENT);
         } else if (wacomChain) {
             status.setChain("CVE-2026-99491 · Wacom 实验链", RunStatus.WARN);
+        } else if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+            status.setChain("CVE-2026-98260 · 此内核已禁用", RunStatus.WARN);
         } else {
             status.setChain("CVE-2026-98260 · 默认链", RunStatus.MUTED);
         }
@@ -527,6 +528,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             chain = "O1 rootd";
         } else if (wacomChain) {
             chain = "99491 实验";
+            warnPill = true;
+        } else if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+            chain = "仅 Wacom 候选";
             warnPill = true;
         } else {
             chain = "98260 默认";
@@ -1295,11 +1299,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         flog("fingerprint=" + fp);
         flog("kernel=" + kv);
         flog("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv));
+        fwOk = false;
         if (!preserveRunStatus) {
             status.clearWarning("firmware");
             status.clearGate();
         }
-        boolean kernelOk = EXPECT_KERNEL.equals(kv);
+        boolean kernelOk = KernelPolicy.allowsDefault(kv);
+        boolean betaWacomOnly = KernelPolicy.isBetaO3(kv);
         boolean o1Kernel = O1Profile.isAnalysedKernel(kv);
         /* OS4.0.0.x on O1 may carry other builds of the same 6.18.21
            android17 4K series; accept the series and warn instead of
@@ -1312,7 +1318,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
            yingtian/lhasa kernel is itself 6.18.21-android17...-4k, so a
            series match alone must not shadow the normal gate. */
         boolean o1Gate = o1Dev != null && (o1Kernel || o1Series);
-        if (!kernelOk && !o1Gate) {
+        if (!kernelOk && !o1Gate && !betaWacomOnly) {
             fwOk = false;
             flog("固件门禁未通过：内核不是已验证的 yingtian/lhasa 构建，"
                     + "也不属于受支持的 O1 系列");
@@ -1429,6 +1435,73 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             }
             updateCompanionGate();
             renderStatus();
+            return;
+        }
+        if (betaWacomOnly) {
+            /* The beta kernel fixes CVE-2026-98260's timer lifetime, so the
+               default chain must stay closed.  Its Wacom/HID code is still
+               static-identical to the legacy kernel; only an explicit Wacom
+               opt-in may run, and it remains unverified until a real run. */
+            if (!yt && !lh) {
+                fwOk = false;
+                flog("固件门禁未通过：beta 内核仅支持 yingtian / lhasa");
+                if (!preserveRunStatus) {
+                    status.setGate("未识别的设备", RunStatus.BAD);
+                    status.setWarning("firmware", 80,
+                            "未识别的设备：" + fp + "；beta 内核仅支持 yingtian / lhasa",
+                            RunStatus.BAD);
+                    status.setPhase("就绪", RunStatus.MUTED);
+                }
+                updateCompanionGate();
+                renderStatus();
+                applyButton();
+                return;
+            }
+            if (!wacomChain && !ksuOk && !rootOk) {
+                fwOk = false;
+                flog("固件门禁：beta 内核 gc3cd730ba182 仅允许 Wacom 实验链；默认链已禁用（CVE-2026-98260 已修复）");
+                if (!preserveRunStatus) {
+                    status.setGate("仅允许 Wacom 实验链", RunStatus.WARN);
+                    status.setWarning("firmware", 80,
+                            "检测到 beta 内核（gc3cd730ba182）：默认链不可用，已禁用；请开启「实验性 Wacom 内核链」后再执行（仅静态候选，未真机验证）",
+                            RunStatus.WARN);
+                    status.setPhase("就绪", RunStatus.MUTED);
+                }
+                updateCompanionGate();
+                renderStatus();
+                applyButton();
+                return;
+            }
+            if (assets == null || !assets.hasWacom()) {
+                fwOk = false;
+                flog("固件门禁：beta 内核的 Wacom 资产缺失，已阻止回退默认链");
+                if (!preserveRunStatus) {
+                    status.setGate("Wacom 资产缺失", RunStatus.BAD);
+                    status.setWarning("firmware", 80,
+                            "beta 内核仅允许 Wacom 链，但 Wacom 资产缺失；已阻止回退默认链",
+                            RunStatus.BAD);
+                    status.setPhase("就绪", RunStatus.MUTED);
+                }
+                updateCompanionGate();
+                renderStatus();
+                applyButton();
+                return;
+            }
+            fwOk = true;
+            flog("固件门禁通过（" + (lh ? "lhasa" : "yingtian")
+                    + " / beta gc3cd730ba182；仅 Wacom 实验链）");
+            flog("⚠ beta Wacom-only 静态候选：未在 beta 真机验证；默认链已禁用，伴生隐藏保持关闭");
+            if (!preserveRunStatus) {
+                status.clearGate();
+                status.clearWarning("firmware");
+                status.setWarning("firmware", 80,
+                        "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链与伴生隐藏已关闭",
+                        RunStatus.WARN);
+                status.setPhase("就绪", RunStatus.MUTED);
+            }
+            updateCompanionGate();
+            renderStatus();
+            applyButton();
             return;
         }
         if (yt && fp.contains("OS4.0.16.0.XBMCNXM")) {
@@ -1616,7 +1689,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (!fwOk) {
-            styleButton("固件不受支持", false, CHIP_BG, MUTED, 0.85f);
+            if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+                styleButton("仅支持 Wacom 实验链", false, CHIP_BG, WARN, 0.85f);
+            } else {
+                styleButton("固件不受支持", false, CHIP_BG, MUTED, 0.85f);
+            }
         } else if (!mgrOk && (!o1Profile || o1ShadowActive)) {
             styleButton("安装 KernelSU 管理器", true, ACCENT, BTN_TEXT, 1f);
         } else if (!binderAlive) {
@@ -1939,6 +2016,14 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             append("⚠ 需要先重启设备：上次尝试已安全中止，继续运行可能触发内核崩溃");
             return;
         }
+        String kvNow = System.getProperty("os.version", "");
+        boolean betaWacomOnly = KernelPolicy.isBetaO3(kvNow);
+        if (betaWacomOnly && (o1Profile || o1ShadowActive || !wacomChain
+                || assets == null || !assets.hasWacom())) {
+            append("Wacom-only：beta 内核只允许 Wacom 实验链，当前条件不满足，已阻止启动（不回退默认链）");
+            checkFirmware(false);
+            return;
+        }
         running = true;
         rootOk = false;
         status.clearGate();
@@ -1983,6 +2068,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             PayloadRunner pr2 = new PayloadRunner(payloadPath, coordinator, mgrFork, customKoBytes, customKoLabel,
                     customKoExtPath, customKoForced, o1Profile ? "o1" : null);
             pr2.setAssets(assets);
+            if (betaWacomOnly) {
+                pr2.setWacomOnly(true, true);
+            }
             if (assets.has(AssetStore.COMPANION_KO)) {
                 pr2.setCompanionAsset(AssetStore.COMPANION_KO);
                 pr2.setCompanion(null, companionParam);
@@ -1996,6 +2084,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 } else {
                     append("Wacom 链：组件缺失，本次回退默认链");
                 }
+            }
+            if (betaWacomOnly && !wacomChain) {
+                append("Wacom-only：beta 内核禁止默认链，已阻止启动");
+                running = false;
+                applyButton();
+                return;
             }
             coordinator.start(pr2, false, o1Profile);
         }
@@ -2652,6 +2746,17 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             }
             return;
         }
+        if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+            wacomModeView.setText(wacomChain
+                    ? "已开启（beta Wacom-only 静态候选，未真机验证）"
+                    : "已关闭（此 beta 内核禁用默认链，请开启 Wacom）");
+            wacomModeView.setTextColor(WARN);
+            if (wacomSwitch != null) {
+                wacomSwitch.setChecked(wacomChain);
+                wacomSwitch.setAlpha(1f);
+            }
+            return;
+        }
         wacomModeView.setText(wacomChain
                 ? "已开启（当前使用 CVE-2026-99491 实验链）"
                 : "已关闭（当前使用 CVE-2026-98260 默认链）");
@@ -2696,6 +2801,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         getSharedPreferences(PREFS, 0).edit().putBoolean("wacom_chain", on).apply();
         updateWacomModeView();
         updateKoView();
+        if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+            boolean oldLog = firmwareLog;
+            firmwareLog = false;
+            checkFirmware(coordinator.hasRunState() || running || rootOk || ksuOk);
+            firmwareLog = oldLog;
+        }
         renderStatus();
     }
 
@@ -2704,12 +2815,17 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             showWacomO1Warning();
             return;
         }
+        boolean beta = KernelPolicy.isBetaO3(System.getProperty("os.version", ""));
         dialogBuilder()
                 .setTitle("开启 Wacom 实验链（CVE-2026-99491）")
                 .setMessage("开启后将切换为 CVE-2026-99491 · Wacom 实验链，替代 CVE-2026-98260 默认链：\n\n"
                         + "• 无僵尸进程与 POSIX timer，避免 reap 触发的 rb_next 内核崩溃；\n"
                         + "• 提权瞬间会短暂接管内核 file_systems 并在加载模块前自动还原校验；\n"
                         + "• 每次冷启动仅可尝试一次，失败可能需要重启设备，且本次忽略自定义 .ko。\n\n"
+                        + (beta ? "⚠ 当前是新的 beta 内核（gc3cd730ba182）：\n"
+                                + "• 仅静态确认 Wacom/HID 代码与旧 O3 内核一致，尚未在 beta 真机验证；\n"
+                                + "• 默认链（CVE-2026-98260）在该内核已修复，本版已禁用，失败不会回退默认链；\n"
+                                + "• 伴生 SELinux/LSPosed 隐藏暂不启用；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
                 .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
