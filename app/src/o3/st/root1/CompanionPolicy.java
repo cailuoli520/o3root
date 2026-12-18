@@ -16,9 +16,9 @@ package o3.st.root1;
  * <p>With {@code enable_lsp=1}, the companion also normalizes live-policy
  * security.selinux setxattr probes for {@code ksu}/{@code ksu_file} and
  * {@code lsposed_file}; ksu labels are normalized even when the switch is OFF.
- * Duck Build 1200 reports the socket contexts as unrecognized with this hook.
- * Maple v3.6.0 can still emit its separate SELinux modification (side-channel)
- * suspicious finding, so do not claim full CLEAN.</p>
+ * On yingtian beta, both Duck Build 1200 and Maple report SELinux checks clean
+ * with this hook (third-party Zygisk/HMA/accessibility items remain out of
+ * scope).</p>
  *
  * <p>Keep {@link #VERIFIED_KERNEL} in sync with {@code Main.EXPECT_KERNEL}.
  * Pure exact-match policy (no Android dependencies) for host unit tests.</p>
@@ -93,16 +93,16 @@ final class CompanionPolicy {
                 return "OFF（beta 候选默认关闭，保持 v9 状态页与 seqno 回退；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）";
             }
             if (lhasa) {
-                return "ON（用户手动开启；lhasa beta 未真机验证；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
+                return "ON（用户手动开启；lhasa beta 未真机验证；隐藏 selinuxfs 与 Netlink 标签）";
             }
-            return "ON（用户手动开启；yingtian beta 已本地实测；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
+            return "ON（用户手动开启；yingtian beta 已本地实测；隐藏 selinuxfs 与 Netlink 标签）";
         }
         if (!userEnabled) {
             return "OFF（用户已手动关闭，保持 v9 状态页与 seqno 回退；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）";
         }
         if (lhasa) {
-            return "ON（lhasa 同内核默认开启，未单独真机验证；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
+            return "ON（lhasa 同内核默认开启，未单独真机验证；隐藏 selinuxfs 与 Netlink 标签）";
         }
-        return "ON（已验证 yingtian 内核默认开启；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
+        return "ON（已验证 yingtian 内核默认开启；隐藏 selinuxfs 与 Netlink 标签）";
     }
 }

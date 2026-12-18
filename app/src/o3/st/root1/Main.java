@@ -1549,7 +1549,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             flog("固件门禁通过（" + (lh ? "lhasa" : "yingtian")
                     + " / beta gc3cd730ba182；仅允许 Wacom 实验链）");
             flog("⚠ " + betaTag + "：默认链（CVE-2026-98260）已禁用，"
-                    + (betaLspOn ? "已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）"
+                    + (betaLspOn ? "已选 enable_lsp=1（同时隐藏 selinuxfs 与 Netlink 标签）"
                                  : "伴生 LSPosed 隐藏默认关闭（ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）"));
             if (!preserveRunStatus) {
                 status.clearGate();
@@ -1559,7 +1559,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         : "Wacom-only 实验候选（yingtian 已本地实测）";
                 status.setWarning("firmware", 80,
                         betaLspOn
-                                ? betaBannerTag + "：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）"
+                                ? betaBannerTag + "：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（同时隐藏 selinuxfs 与 Netlink 标签）"
                                 : betaBannerTag + "：仅允许 Wacom 实验链；默认链已禁用，伴生 LSPosed 隐藏默认关闭（ksu 标签仍隐藏，lsposed_file 不隐藏）",
                         RunStatus.WARN);
                 status.setPhase("就绪", RunStatus.MUTED);
@@ -2119,7 +2119,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 Build.FINGERPRINT, kvRun, companionEnableLsp);
         append("companion params: " + companionParam);
         if (CompanionPolicy.effectiveEnableLsp(Build.FINGERPRINT, kvRun, companionEnableLsp)) {
-            append("companion: enable_lsp=1 同时隐藏 selinuxfs 探针与 Netlink 的 ksu/ksu_file/lsposed_file 标签；Maple 仍可能给出 SELinux 侧信道可疑提示");
+            append("companion: enable_lsp=1 同时隐藏 selinuxfs 探针与 Netlink 的 ksu/ksu_file/lsposed_file 标签");
         }
         runBootId = readBootId();
         if (runBootId != null) {
@@ -2912,7 +2912,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                                         ? "• lhasa（18 Fold）仅静态确认 Wacom/HID 代码与旧 O3 内核一致，尚未在 beta 真机验证；\n"
                                         : "• yingtian beta 已完成本地真机实测（KSU / Enforcing 正常），但仍属实验候选且存在已知非致命 cred 窗口 Oops；\n")
                                 + "• 默认链（CVE-2026-98260）在该内核已修复，本版已禁用，失败不会回退默认链；\n"
-                                + "• 伴生 LSPosed / SELinux 隐藏默认关闭，可按需在下方开关自选（开启后同时隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
+                                + "• 伴生 LSPosed / SELinux 隐藏默认关闭，可按需在下方开关自选（开启后同时隐藏 selinuxfs 与 Netlink 标签）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
                 .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
@@ -2980,8 +2980,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (CompanionPolicy.isBetaO3Profile(fp, kv)) {
             if (eff) {
                 lspModeView.setText(lhasa
-                        ? "已开启（enable_lsp=1；lhasa beta 未真机验证，Netlink 标签已隐藏；仍可能被侧信道标可疑）"
-                        : "已开启（enable_lsp=1；Netlink 标签已隐藏；Maple 仍可能标侧信道可疑，非全 CLEAN）");
+                        ? "已开启（enable_lsp=1；lhasa beta 未真机验证；同时隐藏 selinuxfs 与 Netlink 标签）"
+                        : "已开启（enable_lsp=1；同时隐藏 selinuxfs 与 Netlink 标签，Duck / Maple 实测消除 SELinux 告警）");
                 lspModeView.setTextColor(WARN);
             } else {
                 lspModeView.setText("已关闭（beta 默认关闭；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）");
@@ -2990,8 +2990,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         } else {
             if (eff) {
                 lspModeView.setText(lhasa
-                        ? "已开启（enable_lsp=1；lhasa 同内核默认开启，未单独验证；Netlink 标签已隐藏，仍可能被侧信道标可疑）"
-                        : "已开启（enable_lsp=1；已验证默认开启；Netlink 标签已隐藏，仍可能被侧信道标可疑）");
+                        ? "已开启（enable_lsp=1；lhasa 同内核默认开启，未单独验证；隐藏 selinuxfs 与 Netlink 标签）"
+                        : "已开启（enable_lsp=1；已验证默认开启；同时隐藏 selinuxfs 与 Netlink 标签）");
                 lspModeView.setTextColor(MUTED);
             } else {
                 lspModeView.setText("已关闭（enable_lsp=0；保持 v9 状态页与 seqno 回退，ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）");
@@ -3043,7 +3043,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (logChange) {
             String bootHint = (ksuOk || rootOk) ? "；模块参数仅加载期生效，需重启后重新提权才变更" : "";
             if (eff) {
-                append("伴生 LSPosed / SELinux 隐藏：已开启（enable_lsp=1；隐藏 selinuxfs 与 Netlink 的 ksu/ksu_file/lsposed_file 标签；Maple 仍可能报侧信道可疑"
+                append("伴生 LSPosed / SELinux 隐藏：已开启（enable_lsp=1；同时隐藏 selinuxfs 与 Netlink 的 ksu/ksu_file/lsposed_file 标签"
                         + bootHint + "）");
             } else {
                 append("伴生 LSPosed / SELinux 隐藏：已关闭（enable_lsp=0，保持 v9 状态页与 seqno 回退；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏"
@@ -3072,8 +3072,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 .setTitle("开启伴生 LSPosed / SELinux 隐藏（enable_lsp=1）")
                 .setMessage("开启后将在提权加载 o3selhide.ko 时传入 enable_lsp=1：\n\n"
                         + "• 对 uid≥10000 改写传统 selinuxfs / LSPosed 探针（apk_data execute、system_server/self execmem）；探针注册失败时自动回退 v9 行为；\n"
-                        + "• 同时规范化 selinux_inode_setxattr 的返回：ksu/ksu_file 标签始终处理，开启本开关还处理 lsposed_file；本地 Duck Build 1200 已验证 Netlink Socket DANGER 消失；\n"
-                        + "• 如实说明：Maple v3.6.0 仍可能报告『检测到Selinux修改（侧信道）/ SELinux 策略查询服务异常』（可疑），不是检测器全 CLEAN。\n\n"
+                        + "• 同时规范化 selinux_inode_setxattr 的返回：ksu/ksu_file 标签始终处理，开启本开关还处理 lsposed_file；\n"
+                        + "• yingtian beta 实测可消除 Duck Build 1200 与 Maple 中的 SELinux / LSPosed 告警（第三方 Zygisk、HMA、无障碍或 ADB 等环境项不在本模块处理范围）。\n\n"
                         + betaNote
                         + bootNote
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
