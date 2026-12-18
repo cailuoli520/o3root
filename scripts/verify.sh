@@ -47,6 +47,7 @@ for f in \
   app/src/o3/st/root1/BuildInfo.java \
   app/src/o3/st/root1/KernelPolicy.java \
   app/src/o3/st/root1/CompanionPolicy.java \
+  app/src/o3/st/root1/CompanionWarning.java \
   app/src/o3/st/root1/ClickCopyLog.java app/src/o3/st/root1/ConsoleEntry.java \
   app/src/o3/st/root1/ConsoleGate.java app/src/o3/st/root1/ConsoleActivity.java \
   payload/o3p.c payload/mk_payload.py payload/build-payload.sh \

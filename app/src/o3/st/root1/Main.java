@@ -125,6 +125,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     private TextView wacomTitleView;
     private TextView wacomModeView;
     private Switch wacomSwitch;
+    private boolean companionEnableLsp;
+    private LinearLayout lspRow;
+    private View lspDivider;
+    private TextView lspTitleView;
+    private TextView lspModeView;
+    private Switch lspSwitch;
     private O1LkmValidator o1KoCheck;
     private boolean firmwareLog = true;
     private final ArrayList<View> dividers = new ArrayList<>();
@@ -192,6 +198,12 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (firstStart && assets.hasWacom()) {
             append("组件就绪：CVE-2026-99491 · Wacom 实验链（o3w）");
         }
+        String initKv = System.getProperty("os.version", "");
+        String lspKey = CompanionPolicy.prefKey(initKv);
+        boolean lspDef = CompanionPolicy.defaultEnableLsp(Build.FINGERPRINT, initKv);
+        companionEnableLsp = lspKey != null
+                && CompanionPolicy.supportsLspToggle(Build.FINGERPRINT, initKv)
+                && getSharedPreferences(PREFS, 0).getBoolean(lspKey, lspDef);
         o1Adaptive = getSharedPreferences(PREFS, 0).getBoolean("o1_adaptive", false);
         restoreCustomKo();
         boolean preserveRunStatus = coordinator.hasRunState();
@@ -199,6 +211,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         checkFirmware(preserveRunStatus);
         firmwareLog = true;
         updateWacomModeView();
+        updateLspModeView();
         updateKoView();
         bindListener = new BindListener(this);
         permListener = new PermListener(this);
@@ -376,6 +389,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (wacomTitleView != null) {
             wacomTitleView.setTextColor(TEXT);
         }
+        if (lspTitleView != null) {
+            lspTitleView.setTextColor(TEXT);
+        }
         if (logView != null && !coordinator.logs().isEmpty()) {
             rebuildLogView();
         }
@@ -389,6 +405,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         updateO1ModeView();
         updateWacomModeView();
+        updateLspModeView();
         renderStatus();
         applyButton();
         applyWindowTheme();
@@ -509,9 +526,18 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
     }
 
     private void updateCompanionGate() {
-        boolean on = CompanionPolicy.isVerifiedProfile(
-                Build.FINGERPRINT, System.getProperty("os.version", ""));
-        status.setCompanion(on ? "伴生门控开" : "伴生门控关", RunStatus.MUTED);
+        String fp = Build.FINGERPRINT;
+        String kv = System.getProperty("os.version", "");
+        boolean eff = CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp);
+        String label;
+        if (!CompanionPolicy.supportsLspToggle(fp, kv)) {
+            label = "伴生门控关";
+        } else if (CompanionPolicy.isBetaO3Profile(fp, kv)) {
+            label = eff ? "伴生隐藏开（用户选）" : "伴生隐藏关（默认）";
+        } else {
+            label = eff ? "伴生门控开" : "伴生隐藏关（手动）";
+        }
+        status.setCompanion(label, RunStatus.MUTED);
     }
 
     /** Keep the subtitle pill concise and honest about the active chain. */
@@ -864,6 +890,31 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         wacomSwitch.setFocusable(false);
         wacomRow.addView(wacomSwitch);
         optCard.addView(wacomRow);
+
+        lspDivider = divider();
+        optCard.addView(lspDivider, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        lspRow = new LinearLayout(this);
+        lspRow.setOrientation(LinearLayout.HORIZONTAL);
+        lspRow.setGravity(Gravity.CENTER_VERTICAL);
+        lspRow.setPadding(0, dp(8), 0, dp(8));
+        lspRow.setMinimumHeight(dp(48));
+        lspRow.setOnClickListener(new ClickLspMode(this));
+        LinearLayout lspTextCol = new LinearLayout(this);
+        lspTextCol.setOrientation(LinearLayout.VERTICAL);
+        lspTitleView = text("伴生 LSPosed / SELinux 隐藏", 13, TEXT, false);
+        lspModeView = text("默认关闭（仅影响伴生参数 enable_lsp）", 11, MUTED, false);
+        lspModeView.setPadding(0, dp(2), dp(8), 0);
+        lspTextCol.addView(lspTitleView);
+        lspTextCol.addView(lspModeView);
+        lspRow.addView(lspTextCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        lspSwitch = new Switch(this);
+        lspSwitch.setClickable(false);
+        lspSwitch.setFocusable(false);
+        lspRow.addView(lspSwitch);
+        optCard.addView(lspRow);
 
         TextView lt = text("运行日志", 13, TEXT, true);
         logTitleView = lt;
@@ -1298,7 +1349,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         String kv = System.getProperty("os.version", "");
         flog("fingerprint=" + fp);
         flog("kernel=" + kv);
-        flog("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv));
+        flog("LSPosed companion gate: " + CompanionPolicy.describe(fp, kv, companionEnableLsp));
         fwOk = false;
         if (!preserveRunStatus) {
             status.clearWarning("firmware");
@@ -1488,14 +1539,19 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 return;
             }
             fwOk = true;
+            boolean betaLspOn = CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp);
             flog("固件门禁通过（" + (lh ? "lhasa" : "yingtian")
                     + " / beta gc3cd730ba182；仅 Wacom 实验链）");
-            flog("⚠ beta Wacom-only 静态候选：未在 beta 真机验证；默认链已禁用，伴生隐藏保持关闭");
+            flog("⚠ beta Wacom-only 静态候选：未在 beta 真机验证；默认链已禁用，"
+                    + (betaLspOn ? "已选 enable_lsp=1（仅隐藏 selinuxfs，不隐藏 Netlink 探针）"
+                                 : "伴生 LSPosed 隐藏默认关闭"));
             if (!preserveRunStatus) {
                 status.clearGate();
                 status.clearWarning("firmware");
                 status.setWarning("firmware", 80,
-                        "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链与伴生隐藏已关闭",
+                        betaLspOn
+                                ? "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（不隐藏 Netlink socket 探针）"
+                                : "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，伴生 LSPosed 隐藏默认关闭",
                         RunStatus.WARN);
                 status.setPhase("就绪", RunStatus.MUTED);
             }
@@ -2049,9 +2105,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         renderStatus();
         append("=== running payload as Shizuku shell ===");
-        final String companionParam = CompanionPolicy.params(Build.FINGERPRINT,
-                System.getProperty("os.version", ""));
+        final String kvRun = System.getProperty("os.version", "");
+        final String companionParam = CompanionPolicy.params(
+                Build.FINGERPRINT, kvRun, companionEnableLsp);
         append("companion params: " + companionParam);
+        if (CompanionPolicy.effectiveEnableLsp(Build.FINGERPRINT, kvRun, companionEnableLsp)) {
+            append("companion: enable_lsp=1 仅改写 selinuxfs 探针；Duck Build 1200 / Maple 3.6.0 的 Netlink socket 策略标签探针仍可见 ksu/ksu_file/lsposed_file");
+        }
         runBootId = readBootId();
         if (runBootId != null) {
             append("boot_id=" + runBootId);
@@ -2835,7 +2895,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         + (beta ? "⚠ 当前是新的 beta 内核（gc3cd730ba182）：\n"
                                 + "• 仅静态确认 Wacom/HID 代码与旧 O3 内核一致，尚未在 beta 真机验证；\n"
                                 + "• 默认链（CVE-2026-98260）在该内核已修复，本版已禁用，失败不会回退默认链；\n"
-                                + "• 伴生 SELinux/LSPosed 隐藏暂不启用；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
+                                + "• 伴生 LSPosed/SELinux 隐藏默认关闭，可按需在下方开关自选（仅隐藏 selinuxfs，不隐藏 Netlink socket 探针）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
                 .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
@@ -2871,6 +2931,137 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         Button pos = d.getButton(AlertDialog.BUTTON_POSITIVE);
         pos.setEnabled(false);
         cb.setOnCheckedChangeListener(new WacomO1Check(pos));
+    }
+
+    void updateLspModeView() {
+        if (lspModeView == null) {
+            return;
+        }
+        String fp = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+        String kv = System.getProperty("os.version", "");
+        boolean hasComp = assets != null && assets.has(AssetStore.COMPANION_KO);
+        if (!hasComp) {
+            lspModeView.setText("伴生模块（o3selhide.ko）缺失，当前不可用");
+            lspModeView.setTextColor(WARN);
+            if (lspSwitch != null) {
+                lspSwitch.setChecked(false);
+                lspSwitch.setAlpha(0.45f);
+            }
+            return;
+        }
+        if (!CompanionPolicy.supportsLspToggle(fp, kv)) {
+            lspModeView.setText("当前机型/内核不支持（固定 enable_lsp=0，仅 v9 状态页与 seqno）");
+            lspModeView.setTextColor(MUTED);
+            if (lspSwitch != null) {
+                lspSwitch.setChecked(false);
+                lspSwitch.setAlpha(0.45f);
+            }
+            return;
+        }
+        boolean eff = CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp);
+        boolean lhasa = fp.contains("/lhasa/");
+        if (CompanionPolicy.isBetaO3Profile(fp, kv)) {
+            if (eff) {
+                lspModeView.setText(lhasa
+                        ? "已开启（enable_lsp=1；lhasa beta 未真机验证，Netlink socket 探针仍可见，非全 CLEAN）"
+                        : "已开启（enable_lsp=1；仅隐藏 selinuxfs，Netlink socket 探针仍可见，非全 CLEAN）");
+                lspModeView.setTextColor(WARN);
+            } else {
+                lspModeView.setText("已关闭（beta 默认关闭；开启仅隐藏 selinuxfs，不隐藏 Netlink socket 探针）");
+                lspModeView.setTextColor(MUTED);
+            }
+        } else {
+            if (eff) {
+                lspModeView.setText(lhasa
+                        ? "已开启（enable_lsp=1；lhasa 同内核默认开启，未单独验证；不隐藏 Netlink 探针）"
+                        : "已开启（enable_lsp=1；已验证默认开启；仅隐藏 selinuxfs，不隐藏 Netlink 探针）");
+                lspModeView.setTextColor(MUTED);
+            } else {
+                lspModeView.setText("已关闭（enable_lsp=0；已手动关闭，保持 v9 状态页与 seqno 回退）");
+                lspModeView.setTextColor(WARN);
+            }
+        }
+        if (lspSwitch != null) {
+            lspSwitch.setChecked(eff);
+            lspSwitch.setAlpha(1f);
+        }
+    }
+
+    void onLspModeClicked() {
+        String fp = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+        String kv = System.getProperty("os.version", "");
+        if (assets == null || !assets.has(AssetStore.COMPANION_KO)) {
+            append("伴生模块（o3selhide.ko）缺失，无法切换 enable_lsp");
+            return;
+        }
+        if (!CompanionPolicy.supportsLspToggle(fp, kv)) {
+            append("伴生 LSPosed/SELinux 隐藏：当前机型/内核不支持开启，保持 enable_lsp=0");
+            return;
+        }
+        if (CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp)) {
+            setCompanionEnableLsp(false, true);
+            return;
+        }
+        showLspEnableWarning();
+    }
+
+    void setCompanionEnableLsp(boolean on, boolean logChange) {
+        String fp = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+        String kv = System.getProperty("os.version", "");
+        String key = CompanionPolicy.prefKey(kv);
+        boolean eff = CompanionPolicy.effectiveEnableLsp(fp, kv, on);
+        companionEnableLsp = eff;
+        if (key != null && CompanionPolicy.supportsLspToggle(fp, kv)) {
+            getSharedPreferences(PREFS, 0).edit().putBoolean(key, eff).apply();
+        }
+        updateLspModeView();
+        updateCompanionGate();
+        if (KernelPolicy.isBetaO3(kv)) {
+            boolean oldLog = firmwareLog;
+            firmwareLog = false;
+            checkFirmware(running || safeAbort || ksuOk);
+            firmwareLog = oldLog;
+        }
+        renderStatus();
+        if (logChange) {
+            String bootHint = (ksuOk || rootOk) ? "；模块参数仅加载期生效，需重启后重新提权才变更" : "";
+            if (eff) {
+                append("伴生 LSPosed/SELinux 隐藏：已开启（enable_lsp=1；仅隐藏 selinuxfs，Netlink socket 探针仍可见 ksu/ksu_file/lsposed_file"
+                        + bootHint + "）");
+            } else {
+                append("伴生 LSPosed/SELinux 隐藏：已关闭（enable_lsp=0，保持 v9 状态页与 seqno 回退"
+                        + bootHint + "）");
+            }
+        }
+    }
+
+    void showLspEnableWarning() {
+        String fp = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+        String kv = System.getProperty("os.version", "");
+        boolean beta = CompanionPolicy.isBetaO3Profile(fp, kv);
+        boolean lhasa = fp.contains("/lhasa/");
+        String betaNote = "";
+        if (beta) {
+            betaNote = "⚠ 当前为 beta 候选内核（gc3cd730ba182）：\n"
+                    + "• 本开关仅控制伴生参数 enable_lsp，不会绕过 beta Wacom-only 门禁（默认链仍禁用）；\n"
+                    + (lhasa
+                            ? "• lhasa（18 Fold）beta 尚未进行真机验证，请确认可恢复后再决定是否开启。\n\n"
+                            : "• yingtian beta 仅完成本地试验验证，默认关闭，开启由使用者自行决定。\n\n");
+        }
+        String bootNote = (ksuOk || rootOk)
+                ? "提示：enable_lsp 为内核模块加载期只读参数，当前开机已加载的模块不会热切换，需重启后重新提权才生效。\n\n"
+                : "";
+        dialogBuilder()
+                .setTitle("开启伴生 LSPosed / SELinux 隐藏（enable_lsp=1）")
+                .setMessage("开启后将在提权加载 o3selhide.ko 时传入 enable_lsp=1：\n\n"
+                        + "• 对 uid≥10000 改写传统 selinuxfs / LSPosed 探针（apk_data execute、system_server/self execmem）；探针注册失败时自动回退 v9 行为；\n"
+                        + "• 如实说明：Duck Build 1200 / Maple v3.6.0 新增的 Netlink socket 策略标签探针直接查询实时策略、不经过 selinuxfs，开启本开关后仍可见 u:r:ksu:s0 / ksu_file / lsposed_file，不是检测器全 CLEAN。\n\n"
+                        + betaNote
+                        + bootNote
+                        + "确定要开启吗？开启后将保持生效，直到手动关闭。")
+                .setPositiveButton("确认开启", new LspEnable(this))
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     void onO1ModeClicked() {
