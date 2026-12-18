@@ -70,7 +70,7 @@ final class KernelPolicy {
             return "legacy O3: default+Wacom";
         }
         if (k == KERNEL_BETA_O3) {
-            return "beta O3: Wacom-only static candidate";
+            return "beta O3: Wacom-only candidate";
         }
         return "unknown O3 kernel";
     }

@@ -90,15 +90,15 @@ final class CompanionPolicy {
         boolean lhasa = fingerprint != null && fingerprint.contains("/lhasa/");
         if (isBetaO3Profile(fingerprint, kernel)) {
             if (!userEnabled) {
-                return "OFF（beta 候选默认关闭，保持 v9 状态页与 seqno 回退；lsposed_file 等标签不隐藏）";
+                return "OFF（beta 候选默认关闭，保持 v9 状态页与 seqno 回退；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）";
             }
             if (lhasa) {
                 return "ON（用户手动开启；lhasa beta 未真机验证；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
             }
-            return "ON（用户手动开启；yingtian beta 仅本地试验；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
+            return "ON（用户手动开启；yingtian beta 已本地实测；Netlink 标签已隐藏，仍可能被侧信道标可疑）";
         }
         if (!userEnabled) {
-            return "OFF（用户已手动关闭，保持 v9 状态页与 seqno 回退；lsposed_file 等标签不隐藏）";
+            return "OFF（用户已手动关闭，保持 v9 状态页与 seqno 回退；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）";
         }
         if (lhasa) {
             return "ON（lhasa 同内核默认开启，未单独真机验证；Netlink 标签已隐藏，仍可能被侧信道标可疑）";

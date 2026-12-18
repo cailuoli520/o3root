@@ -531,11 +531,11 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         boolean eff = CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp);
         String label;
         if (!CompanionPolicy.supportsLspToggle(fp, kv)) {
-            label = "伴生门控关";
+            label = "伴生隐藏关（受限）";
         } else if (CompanionPolicy.isBetaO3Profile(fp, kv)) {
-            label = eff ? "伴生隐藏开（用户选）" : "伴生隐藏关（默认）";
+            label = eff ? "伴生隐藏开（手动）" : "伴生隐藏关（默认）";
         } else {
-            label = eff ? "伴生门控开" : "伴生隐藏关（手动）";
+            label = eff ? "伴生隐藏开（默认）" : "伴生隐藏关（手动）";
         }
         status.setCompanion(label, RunStatus.MUTED);
     }
@@ -556,7 +556,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             chain = "99491 实验";
             warnPill = true;
         } else if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
-            chain = "仅 Wacom 候选";
+            chain = "仅 99491 链";
             warnPill = true;
         } else {
             chain = "98260 默认";
@@ -1490,9 +1490,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         }
         if (betaWacomOnly) {
             /* The beta kernel fixes CVE-2026-98260's timer lifetime, so the
-               default chain must stay closed.  Its Wacom/HID code is still
-               static-identical to the legacy kernel; only an explicit Wacom
-               opt-in may run, and it remains unverified until a real run. */
+               default chain must stay closed.  Its Wacom/HID code matches the
+               legacy kernel: yingtian beta passed local E2E runs (with the
+               known non-fatal cred-window Oops, verified=0), while lhasa beta
+               remains an unverified static candidate. */
             if (!yt && !lh) {
                 fwOk = false;
                 flog("固件门禁未通过：beta 内核仅支持 yingtian / lhasa");
@@ -1514,7 +1515,9 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 if (!preserveRunStatus) {
                     status.setGate("仅允许 Wacom 实验链", RunStatus.WARN);
                     status.setWarning("firmware", 80,
-                            "检测到 beta 内核（gc3cd730ba182）：默认链不可用，已禁用；请开启「实验性 Wacom 内核链」后再执行（仅静态候选，未真机验证）",
+                            "检测到 beta 内核（gc3cd730ba182）：CVE-2026-98260 默认链不可用，已禁用；请开启「Wacom 实验链（CVE-2026-99491）」后再执行（"
+                                    + (lh ? "lhasa beta 静态候选，未真机验证" : "yingtian beta 已本地实测，仍为实验候选")
+                                    + "）",
                             RunStatus.WARN);
                     status.setPhase("就绪", RunStatus.MUTED);
                 }
@@ -1540,18 +1543,24 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             }
             fwOk = true;
             boolean betaLspOn = CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp);
+            String betaTag = lh
+                    ? "lhasa beta 静态候选（未真机验证）"
+                    : "yingtian beta 实验候选（已本地实测，含已知非致命 cred 窗口 Oops）";
             flog("固件门禁通过（" + (lh ? "lhasa" : "yingtian")
-                    + " / beta gc3cd730ba182；仅 Wacom 实验链）");
-            flog("⚠ beta Wacom-only 静态候选：未在 beta 真机验证；默认链已禁用，"
+                    + " / beta gc3cd730ba182；仅允许 Wacom 实验链）");
+            flog("⚠ " + betaTag + "：默认链（CVE-2026-98260）已禁用，"
                     + (betaLspOn ? "已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）"
-                                 : "伴生 LSPosed 隐藏默认关闭（lsposed_file 等标签不隐藏）"));
+                                 : "伴生 LSPosed 隐藏默认关闭（ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）"));
             if (!preserveRunStatus) {
                 status.clearGate();
                 status.clearWarning("firmware");
+                String betaBannerTag = lh
+                        ? "Wacom-only 静态候选（lhasa 未真机验证）"
+                        : "Wacom-only 实验候选（yingtian 已本地实测）";
                 status.setWarning("firmware", 80,
                         betaLspOn
-                                ? "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；仍可能被侧信道标可疑）"
-                                : "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，伴生 LSPosed 隐藏默认关闭（lsposed_file 等标签不隐藏）",
+                                ? betaBannerTag + "：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）"
+                                : betaBannerTag + "：仅允许 Wacom 实验链；默认链已禁用，伴生 LSPosed 隐藏默认关闭（ksu 标签仍隐藏，lsposed_file 不隐藏）",
                         RunStatus.WARN);
                 status.setPhase("就绪", RunStatus.MUTED);
             }
@@ -2144,7 +2153,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             if (wacomChain && (!o1Profile
                     || O1Profile.supportsWacom(System.getProperty("os.version", "")))) {
                 if (assets.hasWacom()) {
-                    append("Wacom 链：本次运行使用实验性 Wacom 路径（默认链不参与）");
+                    append("Wacom 链：本次运行使用 CVE-2026-99491 Wacom 实验链（默认链不参与）");
                     pr2.setWacomAssets(AssetStore.WACOM_BIN, AssetStore.WACOM_FIXCRED,
                             AssetStore.WACOM_FSFIX, AssetStore.WACOM_RELINK);
                 } else {
@@ -2813,9 +2822,13 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
+            String fpBeta = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+            boolean lhasaBeta = fpBeta.contains("/lhasa/");
             wacomModeView.setText(wacomChain
-                    ? "已开启（beta Wacom-only 静态候选，未真机验证）"
-                    : "已关闭（此 beta 内核禁用默认链，请开启 Wacom）");
+                    ? (lhasaBeta
+                            ? "已开启（lhasa beta 静态候选，未真机验证）"
+                            : "已开启（yingtian beta 实验候选，已本地实测）")
+                    : "已关闭（此 beta 内核禁用 CVE-2026-98260 默认链，请开启本链）");
             wacomModeView.setTextColor(WARN);
             if (wacomSwitch != null) {
                 wacomSwitch.setChecked(wacomChain);
@@ -2857,7 +2870,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (wacomChain) {
             setWacomChain(false);
             if (KernelPolicy.isBetaO3(System.getProperty("os.version", ""))) {
-                append("Wacom 链：已关闭（当前 beta 内核默认链已禁用）");
+                append("Wacom 链：已关闭（当前 beta 内核已禁用 CVE-2026-98260 默认链）");
             } else {
                 append("Wacom 链：已关闭（回到默认链）");
             }
@@ -2886,16 +2899,20 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         boolean beta = KernelPolicy.isBetaO3(System.getProperty("os.version", ""));
+        String fpW = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
+        boolean lhasa = fpW.contains("/lhasa/");
         dialogBuilder()
                 .setTitle("开启 Wacom 实验链（CVE-2026-99491）")
                 .setMessage("开启后将切换为 CVE-2026-99491 · Wacom 实验链，替代 CVE-2026-98260 默认链：\n\n"
                         + "• 无僵尸进程与 POSIX timer，避免 reap 触发的 rb_next 内核崩溃；\n"
                         + "• 提权瞬间会短暂接管内核 file_systems 并在加载模块前自动还原校验；\n"
                         + "• 每次冷启动仅可尝试一次，失败可能需要重启设备，且本次忽略自定义 .ko。\n\n"
-                        + (beta ? "⚠ 当前是新的 beta 内核（gc3cd730ba182）：\n"
-                                + "• 仅静态确认 Wacom/HID 代码与旧 O3 内核一致，尚未在 beta 真机验证；\n"
+                        + (beta ? "⚠ 当前为 beta 候选内核（gc3cd730ba182）：\n"
+                                + (lhasa
+                                        ? "• lhasa（18 Fold）仅静态确认 Wacom/HID 代码与旧 O3 内核一致，尚未在 beta 真机验证；\n"
+                                        : "• yingtian beta 已完成本地真机实测（KSU / Enforcing 正常），但仍属实验候选且存在已知非致命 cred 窗口 Oops；\n")
                                 + "• 默认链（CVE-2026-98260）在该内核已修复，本版已禁用，失败不会回退默认链；\n"
-                                + "• 伴生 LSPosed/SELinux 隐藏默认关闭，可按需在下方开关自选（开启后同时隐藏 selinuxfs 与 Netlink 标签；仍可能被侧信道标可疑）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
+                                + "• 伴生 LSPosed / SELinux 隐藏默认关闭，可按需在下方开关自选（开启后同时隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
                 .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
@@ -2967,7 +2984,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         : "已开启（enable_lsp=1；Netlink 标签已隐藏；Maple 仍可能标侧信道可疑，非全 CLEAN）");
                 lspModeView.setTextColor(WARN);
             } else {
-                lspModeView.setText("已关闭（beta 默认关闭；lsposed_file 等 Netlink 标签不隐藏）");
+                lspModeView.setText("已关闭（beta 默认关闭；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）");
                 lspModeView.setTextColor(MUTED);
             }
         } else {
@@ -2977,7 +2994,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         : "已开启（enable_lsp=1；已验证默认开启；Netlink 标签已隐藏，仍可能被侧信道标可疑）");
                 lspModeView.setTextColor(MUTED);
             } else {
-                lspModeView.setText("已关闭（enable_lsp=0；保持 v9 状态页与 seqno 回退，lsposed_file 标签不隐藏）");
+                lspModeView.setText("已关闭（enable_lsp=0；保持 v9 状态页与 seqno 回退，ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏）");
                 lspModeView.setTextColor(WARN);
             }
         }
@@ -2995,7 +3012,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             return;
         }
         if (!CompanionPolicy.supportsLspToggle(fp, kv)) {
-            append("伴生 LSPosed/SELinux 隐藏：当前机型/内核不支持开启，保持 enable_lsp=0");
+            append("伴生 LSPosed / SELinux 隐藏：当前机型/内核不支持开启，保持 enable_lsp=0");
             return;
         }
         if (CompanionPolicy.effectiveEnableLsp(fp, kv, companionEnableLsp)) {
@@ -3026,10 +3043,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (logChange) {
             String bootHint = (ksuOk || rootOk) ? "；模块参数仅加载期生效，需重启后重新提权才变更" : "";
             if (eff) {
-                append("伴生 LSPosed/SELinux 隐藏：已开启（enable_lsp=1；隐藏 selinuxfs 与 Netlink 的 ksu/ksu_file/lsposed_file 标签；Maple 仍可能报侧信道可疑"
+                append("伴生 LSPosed / SELinux 隐藏：已开启（enable_lsp=1；隐藏 selinuxfs 与 Netlink 的 ksu/ksu_file/lsposed_file 标签；Maple 仍可能报侧信道可疑"
                         + bootHint + "）");
             } else {
-                append("伴生 LSPosed/SELinux 隐藏：已关闭（enable_lsp=0，保持 v9 状态页与 seqno 回退；lsposed_file 等标签不隐藏"
+                append("伴生 LSPosed / SELinux 隐藏：已关闭（enable_lsp=0，保持 v9 状态页与 seqno 回退；ksu 标签仍隐藏，lsposed_file 与 LSPosed 探针不隐藏"
                         + bootHint + "）");
             }
         }
@@ -3046,7 +3063,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                     + "• 本开关仅控制伴生参数 enable_lsp，不会绕过 beta Wacom-only 门禁（默认链仍禁用）；\n"
                     + (lhasa
                             ? "• lhasa（18 Fold）beta 尚未进行真机验证，请确认可恢复后再决定是否开启。\n\n"
-                            : "• yingtian beta 仅完成本地试验验证，默认关闭，开启由使用者自行决定。\n\n");
+                            : "• yingtian beta 已完成本地真机实测，仍保持默认关闭，是否开启由使用者自行决定。\n\n");
         }
         String bootNote = (ksuOk || rootOk)
                 ? "提示：enable_lsp 为内核模块加载期只读参数，当前开机已加载的模块不会热切换，需重启后重新提权才生效。\n\n"
