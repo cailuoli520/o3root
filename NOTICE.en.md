@@ -6,7 +6,7 @@ This repository is security research tooling. Run it only on hardware you own.
 Several bundled or build-time components are third-party software with their own
 licenses and redistribution terms.
 
-> **Status baseline (v4.4.2, 2026-12-12; current tree reverted bundled tiann to v3.3.1):** v4.4.2 previously shipped `tiann/KernelSU v3.3.2` (`32767`), but due to upstream `tiann/KernelSU#4093` (`selinux_hide` regression on Xring), the current branch reverts bundled `tiann/KernelSU` LKM (`375,328 B`) and manager APK (`v3.3.1` / `32680`, `13,637,206 B`) back to `v3.3.1`. Other third-party LKMs, O1 shim, and license scopes are unchanged.
+> **Status baseline (v4.4.3, 2026-12-18):** v4.4.3 adds HyperOS `OS4.0.100.1` beta Wacom-only candidate support (`o3w` `34,720 B`, `12066516…`), upgrades the status companion (`o3selhide.ko` `262,304 B`, `7a98a707…`, adding `selinux_inode_setxattr` label normalization and a user-visible toggle), and reverts bundled `tiann/KernelSU` LKM (`375,328 B`) and manager APK (`v3.3.1` / `32680`, `13,637,206 B`) back to stable `v3.3.1` due to upstream `tiann/KernelSU#4093`. Other third-party LKMs, O1 shim, and license scopes are unchanged.
 
 ## Prior-art credits (research; no code bundled)
 

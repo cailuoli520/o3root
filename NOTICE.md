@@ -5,7 +5,7 @@
 本仓库是安全研究工具。请只在你本人拥有的硬件上运行。仓库内置或构建时依赖的若干
 组件属于第三方软件，各有自己的许可证与再分发条件。
 
-> **状态基线（v4.4.2，2026-12-12；当前工作树已将内置 tiann 回退至 v3.3.1）**：v4.4.2 曾将随包 `tiann/KernelSU` 升级至 `v3.3.2`（`32767`）；因上游 `tiann/KernelSU#4093` 在玄戒平台的 `selinux_hide` 崩溃回归，当前开发分支已将随包 `tiann/KernelSU` LKM（`375,328 B`）与管理器 APK（`v3.3.1` / `32680`，`13,637,206 B`）回退至 `v3.3.1`，其余第三方 LKM、O1 垫片与许可证范围不变。
+> **状态基线（v4.4.3，2026-12-18）**：v4.4.3 新增 HyperOS `OS4.0.100.1` Beta 内核 Wacom-only 候选支持（`o3w` `34,720 B`，`12066516…`）、升级 companion（`o3selhide.ko` `262,304 B`，`7a98a707…`，新增 `selinux_inode_setxattr` 实时标签规范化与前端可见开关），并因上游 `tiann/KernelSU#4093` 将随包 `tiann/KernelSU` LKM（`375,328 B`）与管理器 APK（`v3.3.1` / `32680`，`13,637,206 B`）回退至稳定版 `v3.3.1`；其余第三方 LKM、O1 垫片与许可证范围均无变化。
 > v4.2.0（2026-11-25）新增可选、实验性的 wacom UAF 提权链：随 APK assets 多分发
 > `o3w`（本仓库 GPL-2.0 源码构建，源码 `payload/o3w/o3w.c`）、`fixcred.ko` / `fsfix.ko`
 > （本仓库自有 GPL-2.0 内核模块）与 `ksu_relink`（本仓库自有重链接工具）；后三者的源码由
@@ -99,12 +99,12 @@
 
 - `payload/shadow/o3ksu_shadow.ko`（GPL-2.0，19,288 B，`payload/shadow/` 源码构建）——
   O1 影子 syscall 表垫片；v3.3.7.2 起随 APK assets 分发。
-- `payload/companion/o3selhide.ko`（GPL-2.0，v4.3.2 起：256,344 B，`a3989ffc…`；v4.1.1–v4.2.0 为 224,496 B，
+- `payload/companion/o3selhide.ko`（GPL-2.0，v4.4.3：262,304 B，`7a98a707…`；v4.3.2–v4.4.2 为 256,344 B，`a3989ffc…`；v4.1.1–v4.2.0 为 224,496 B，
   `payload/companion/` 源码构建）—— status companion（status 页伪造 + `hide_self` +
-  `filter_ksu` + `access` 响应 `seqno` 改写 + 受门控 `enable_lsp` 入口处理）；v4.0.1 起随 APK assets 分发（v4.0.1 为
+  `filter_ksu` + `access` 响应 `seqno` 改写 + `selinux_inode_setxattr` 标签规范化 + 受门控/可切换 `enable_lsp` 入口处理）；v4.0.1 起随 APK assets 分发（v4.0.1 为
   status-only 版 211,440 B，v4.1.0 为 222,256 B）。
 - `payload/o3w/prebuilt/`（v4.2.0 可选 wacom 链，均为本仓库自有、GPL-2.0）：
-  - `o3w`（34,056 B，sha256 `feca62b7…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
+  - `o3w`（v4.4.3：34,720 B，sha256 `12066516…`，含 `O3B_PROFILE`；v4.3.1–v4.4.2 为 34,056 B，`feca62b7…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
   - `fixcred.ko`（192,960 B，sha256 `f4f34e53…`）—— 在内核上下文把当前进程的
     `cred` / `real_cred` 修到一致；
   - `fsfix.ko`（189,280 B，sha256 `d4f618a1…`）—— 还原被临时改写的 `file_systems` 全局；

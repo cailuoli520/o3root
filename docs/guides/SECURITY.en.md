@@ -2,9 +2,11 @@
 
 > Chinese primary: [`SECURITY.md`](SECURITY.md). If the two versions differ, the Chinese primary document is authoritative.
 
-**Scope:** current public release **v4.4.2** (2026-12-12, `release/o3root2-v4.4.2.apk`, 15,955,848 B, sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`, versionCode `40402`, official signer `CN=Ennea O3V2 Patched`). v4.4.2 updates bundled KernelSU to official `v3.3.2` (`32767`) and unifies dual-chain UI labels/header pill; the underlying root-chain logic, `o3w`, and the v4.3.2 companion (`256,344 B`, `a3989ffc…`, see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)) are unchanged. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
+**Scope:** current public release **v4.4.3** (2026-12-18, `release/o3root2-v4.4.3.apk`, 14,698,376 B, sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`, versionCode `40403`, official signer `CN=Ennea O3V2 Patched`). v4.4.3 adds HyperOS `OS4.0.100.1` Beta (`gc3cd730ba182`) Wacom-only candidate support, updates `o3selhide.ko` (`262,304 B`, `7a98a707…`, adding `selinux_inode_setxattr` label normalization) and exposes `enable_lsp` as a user-visible switch (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)), and reverts bundled `tiann/KernelSU` to official `v3.3.1` (`32680`) due to upstream `tiann/KernelSU#4093`. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
 
-> **v4.3.3+ UI & safety clarifications:**
+> **v4.3.3–v4.4.3 UI & safety clarifications:**
+> - On HyperOS Beta kernel `gc3cd730ba182` (default `CVE-2026-98260` patched upstream), the app disables the default chain with zero silent fallback and runs only via the user-enabled Wacom chain (`O3B_PROFILE`, `verified=0`, explicit `O3W_ALLOW_UNVERIFIED=1`);
+> - A user-visible companion hiding switch + confirmation dialog is now exposed per kernel generation (legacy O3 default ON, Beta default OFF, O1 locked OFF);
 > - O1 shadow mode **explicitly disables the Wacom chain toggle** (ignores any saved `wacom_chain` preference without clearing it);
 > - Wacom mode uses the built-in adaptive LKM only (custom `.ko` selection is disabled while Wacom is on);
 > - Granting Shizuku permission refreshes state only — the payload runs only after the user taps the button again;
@@ -118,12 +120,10 @@ the kernel**, so treat it as code, not data:
   run as a potential panic/boot-loop and only test devices you own and can
   recover; see [`TESTING_O1.en.md`](TESTING_O1.en.md).
 
-### Status companion (v4.0.1; companion v4 in v4.1.0; access-seqno rewrite in v4.1.1; v4.3.0 `enable_lsp` gate, public with v4.3.2; v4.3.2 self execmem fix)
+### Status companion (v4.0.1 → v4.3.2 → v4.4.3 `selinux_inode_setxattr` + user toggle)
 
 The APK embeds a second, optional module: `assets/o3selhide.ko`
-(`payload/companion/o3selhide.c`, GPL-2.0, project code; the v4.1.x module was
-called companion v4, v4.2.1 shipped v9, and v4.3.2 ships the v31-audit-based
-build). The app stages it and
+(`payload/companion/o3selhide.c`, GPL-2.0, project code; v4.4.3 ships `262,304 B`, sha256 `7a98a707…`; v4.3.2–v4.4.2 shipped `256,344 B`, `a3989ffc…`; v4.2.1 shipped v9). The app stages it and
 the payload loads it with `finit_module` **before** KernelSU
 (`O3P_COMPANION_KO`, parameters via `O3P_COMPANION_PARAM`, default
 `min_uid=10000 enable_lsp=0`). It is **not** a KernelSU fork and loads independently of the
@@ -142,22 +142,15 @@ Traditional/Adaptive choice.
   ≥ `min_uid` whose first three fields contain "ksu" are scrubbed in place to
   `"zzz"` (same length, so the response shape is preserved); all other writes
   go to the original function.
-- **v4.3.0 `enable_lsp` gate (internal first, public with v4.3.2):**
-  `enable_lsp` defaults to 0 and is read at module
-  load. The app sets it to 1 only when the fingerprint contains
-  `/yingtian/` or `/lhasa/` **and** the kernel release is exactly
-  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`. With the gate on, the
+- **v4.3.0–v4.4.3 `enable_lsp` switch & `selinux_inode_setxattr` normalization:**
+  `enable_lsp` defaults to 0 at module load. v4.4.3 adds a `selinux_inode_setxattr` kretprobe that normalizes `ksu`/`ksu_file` label probes unconditionally and `lsposed_file` when `enable_lsp=1`, while exposing a user-visible switch (`CompanionPolicy` + `CompanionWarning`) with per-generation persistence: default ON on legacy O3 (`g805aa6adea19`, manually disableable), default OFF on HyperOS Beta (`gc3cd730ba182`, user opt-in), and locked OFF on O1 and unknown devices/kernels. With `enable_lsp=1`, the
   module also rewrites the LSPosed entry queries, clears only the
   `FILE__EXECUTE` bit (0x4000) in apk_data av_decision responses, and clears only
   `PROCESS__EXECMEM` (0x02000000) in system_server/self process responses while
   preserving the other self bits. The access and
   context kprobes register as one unit; tx-filter unavailability or either
   registration failure rolls back to the v9 status/seqno behavior
-  (`lsp_state=-1`), never a half-applied rewrite. v4.3.1 fixed the wacom chain
-  dropping the companion parameter (so `enable_lsp` stayed 0); v4.3.2 replaced
-  v4.3.1's `system_server/self` target substitution — which had also zeroed
-  legitimate self bits — with a single-bit `PROCESS__EXECMEM` clear plus
-  same-width hex writeback. See [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md).
+  (`lsp_state=-1`), never a half-applied rewrite. See [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md).
 - Limits: the KSU filter only covers the first three fields of app-uid
   `context`/`access` writes, the LSPosed rewrite is gated and itself still
   leaves timing/side-channel evidence, and the fake status page plus the
@@ -172,8 +165,7 @@ Traditional/Adaptive choice.
   KernelSU — and the "检测 SELinux Policy" card is gone (7 before the fix). The
   remaining items are unrelated. Treat these as one device's measurements, not
   a guarantee.
-- **v4.3.2 measured (2026-12-04, one `yingtian`, one cold boot → manual
-  Shizuku → wacom → LSPosed soft reboot):** `o3w.log` shows
+- **v4.4.3 measured (`yingtian` beta, `OS4.0.100.1`, `gc3cd730ba182`, Wacom + `enable_lsp=1` + reverted `v3.3.1` LKM):** `COMPANION_MODULE_LIVE=1` with `o3selhide.ko` at `262,304 B / 7a98a707…`, clearing SELinux/LSPosed alerts in Duck Build 1200 and Maple (third-party Zygisk, HMA, accessibility, and ADB alerts remain out of scope); `/proc/sys/kernel/tainted=4224 (0x1080)` confirms an early non-fatal Oops occurred without panic (`boot_id` unchanged), though the original stack was overwritten in the `dmesg` ring by `KernelSU: tp_marker: unmark process` before capture. Earlier **v4.3.2 measured (2026-12-04, one legacy O3 `yingtian`, one cold boot → manual Shizuku → wacom → LSPosed soft reboot):** `o3w.log` shows
   `COMPANION_PARAM=min_uid=10000 enable_lsp=1` and
   `COMPANION_MODULE_LIVE=1`, with the companion `.ko` on disk at `a3989ffc…`. Duck Build
   1159 reports **2 DANGER (Dangerous Apps, TEE) / 2 WARNING / 20 READY**;
@@ -181,10 +173,7 @@ Traditional/Adaptive choice.
   execute` are both DENIED/DENIED, DirtySepolicy `compatibility=OK` /
   `Invalid=0`. 春秋 Native check-Eros 4.6.4 leaves only the USB-debugging
   warning; the earlier `dsp_bypass system_server/self scrubbed verdict` did
-  not reappear. Maple was observed at 335/335. **Boundary:** one device, one
-  cold boot + soft reboot; TEE and Dangerous Apps are third-party/device
-  findings, not caused by the companion — do not claim the detectors are CLEAN
-  overall.
+  not reappear. Maple was observed at 335/335. **Boundary:** single-device observations; TEE and Dangerous Apps are third-party/device findings, not caused by the companion — do not claim detectors are CLEAN overall.
 
 
 ## Threat model

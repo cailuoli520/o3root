@@ -2,9 +2,11 @@
 
 > English version: [`SECURITY.en.md`](SECURITY.en.md). 若中英文存在差异，以中文主版为准。
 
-**适用范围：** 当前正式版 **v4.4.2**（2026-12-12，`release/o3root2-v4.4.2.apk`，15,955,848 B，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402`，官方证书 `CN=Ennea O3V2 Patched`）。v4.4.2 升级内置 KernelSU 至官方 `v3.3.2`（`32767`）并统一双链 UI 文案与角标，**未修改**底层利用链逻辑、`o3w` 或 companion（v4.3.2 起稳定为 `256,344 B` / `a3989ffc…`，见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
+**适用范围：** 当前正式版 **v4.4.3**（2026-12-18，`release/o3root2-v4.4.3.apk`，14,698,376 B，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403`，官方证书 `CN=Ennea O3V2 Patched`）。v4.4.3 新增 HyperOS `OS4.0.100.1` Beta 内核（`gc3cd730ba182`）Wacom-only 候选支持、升级伴生模块 `o3selhide.ko`（`262,304 B` / `7a98a707…`，新增 `selinux_inode_setxattr` 标签规范化）并将 `enable_lsp` 开放为用户可见开关（见 [`../tech/COMPANION.md`](../tech/COMPANION.md)），同时因上游 `tiann/KernelSU#4093` 将内置 `tiann/KernelSU` 回退至官方 `v3.3.1`（`32680`）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
 
-> **v4.3.3+ 交互与安全边界更新**：
+> **v4.3.3–v4.4.3 交互与安全边界更新**：
+> - HyperOS Beta 内核（`gc3cd730ba182`）已合入默认 `CVE-2026-98260` 修复，App 自动禁用默认链且绝不静默回退，仅在用户主动开启「Wacom 实验链（`CVE-2026-99491`）」后经 `O3B_PROFILE`（`verified=0`，由 App 显式传入 `O3W_ALLOW_UNVERIFIED=1`）执行；
+> - 选项卡新增用户可见「伴生 LSPosed / SELinux 隐藏」开关与边界确认弹窗（旧 O3 默认开、Beta 默认关、O1 固定关）；
 > - O1 影子模式**明确禁用实验性 Wacom 内核链**（忽略持久化的 `wacom_chain` 偏好，不再展示或允许触发）；
 > - Wacom 模式使用内置自适应模块，已选自定义 `.ko` 保留但不参与本轮加载；
 > - 授予 Shizuku 权限后仅刷新状态，不会自动启动载荷，必须由用户再次点按主按钮确认；
@@ -120,12 +122,11 @@ root 并加载 KernelSU。
    自动 `delete_module("kernelsu")`）；回退路径（宽松内核 / 垫片缺失或失败 /
    非 tiann 管理器）则完全跳过 LKM（`O3P_NOKSU=1`），root 只经 rootd 提供。
    v3.3.5 / v3.3.6 没有影子模式，在 O1 上始终跳过 LKM。
-4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.3.2 公开
-   发布包为 256,344 B / `a3989ffc…`；此前公开基线 v4.2.1 为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
+4. 加载一个小型 GPL-2.0 **status companion** 模块（`o3selhide.ko`，v4.4.3 公开发布包为 262,304 B / `7a98a707…`；v4.3.2–v4.4.2 为 256,344 B / `a3989ffc…`；更早公开基线 v4.2.1 为 v9 237,752 B）：App 先把它从 APK `assets` 经 stdin 推到
    `/data/local/tmp/o3selhide.ko`，载荷在取得 root 之后、加载 KernelSU **之前**
-   用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000 enable_lsp=0`）。
-   它不参与提权，只做 status 层隐藏、SELinux 写入过滤与 `access` 响应 `seqno`
-   改写（见下文）。
+   用 `finit_module` 加载（参数默认 `hide_self=1 filter_ksu=1 min_uid=10000 enable_lsp=0`，由 App 的 `CompanionPolicy` 与用户开关决定 `enable_lsp` 值）。
+   它不参与提权，只做 status 层隐藏、SELinux 写入过滤、`access` 响应 `seqno`
+   改写与 `selinux_inode_setxattr` 标签规范化（见下文）。
 5. **只在打开 wacom 链开关时**：wacom 链会临时改写内核全局状态——第 1 次 UAF
    写 `panic_on_oops=0`，随后写 `selinux_state+1` 置 permissive，再把全局
    `file_systems` 头指向链内的伪造结构（用于 `/proc/filesystems` 任意读）；
@@ -146,7 +147,7 @@ root 并加载 KernelSU。
 - 按需诊断文件：`/data/local/tmp/o3p_insmod.out`、`/data/local/tmp/canary_t34`
   （模式 0666，stage-0 探针），可选的 `o3p_sd.log`、`o3p_post.sh` /
   `o3p_post.out`，
-- status companion：`/data/local/tmp/o3selhide.ko`（v4.3.2 公开发布包 256,344 B；App 从
+- status companion：`/data/local/tmp/o3selhide.ko`（v4.4.3 公开发布包 262,304 B / `7a98a707…`；App 从
   APK `assets` 推出，模式 0644，随后由 payload 在 KSU 之前 `finit_module` 加载），
 - wacom 链（仅在开关打开时）：`/data/local/tmp/o3w/o3w`（0755）、`fixcred.ko`、
   `fsfix.ko`、`ksu_relink`（App 从 APK `assets` 推出）、`ksu.ko`（从载荷内置
@@ -178,25 +179,16 @@ v4.0.1 首次把 `o3selhide.ko`（GPL-2.0，随 APK assets 分发）打包进发
   App uid ≥ 10000 把 av_decision ASCII 响应的 `seqno` 字段改写为干净启动值 1
   （KernelSU 注入规则后真实值为 2）。只改这一个 token，不改变策略判定结果、
   `allowed` / `auditallow` / `auditdeny` / `flags` 字段与响应长度。
-- **`enable_lsp` 加载期门控（v4.3.0 起；v4.3.2 公开发布）**：默认 0；只有 App 在 fingerprint
-  含 `/yingtian/` 或 `/lhasa/` 且内核精确等于
-  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 时传 1。门控打开后
-  才增加 LSPosed 入口改写、apk_data `FILE__EXECUTE`（0x4000）清零，以及
-  `system_server/self` process 的 `PROCESS__EXECMEM`（0x02000000）单 bit 清零
-  （保留 fork/getsched 等 self 位）；两个入口 kprobe 整体注册，任一失败或 tx filter
-  不可用都会回滚到 v9 行为（`lsp_state=-1`），不留半套改写。lhasa 只有同内核静态
-  证据、无独立真机运行。详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)。
+- **`enable_lsp` 用户可见开关与 `selinux_inode_setxattr` 规范化（v4.3.0 起门控；v4.4.3 升级与开放开关）**：内核模块默认 `enable_lsp=0`；v4.4.3 新增 `selinux_inode_setxattr` kretprobe 规范化标签探测（`ksu`/`ksu_file` 始终处理，`enable_lsp=1` 时同时处理 `lsposed_file`），App 侧通过「伴生 LSPosed / SELinux 隐藏」开关与确认弹窗按内核代际独立持久化偏好——旧 O3 内核（`g805aa6adea19`）默认开且支持手动关，HyperOS Beta 内核（`gc3cd730ba182`）默认安全关由用户自选，O1 与未知机型/内核固定 `enable_lsp=0`。开启后增加 LSPosed 入口改写、apk_data `FILE__EXECUTE`（0x4000）清零与 `system_server/self` `PROCESS__EXECMEM`（0x02000000）单 bit 清零；任一入口 kprobe 失败均整体回退到 v9 行为（`lsp_state=-1`）。`lhasa` 仅有同内核静态匹配，无独立真机运行。详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)。
 
-v4.3.2 的真机回归（2026-12-04，单台 `yingtian`：冷启动 → 手动 Shizuku → wacom →
-LSPosed 软重启）：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与
+v4.4.3 在 `yingtian` beta（`OS4.0.100.1`，`gc3cd730ba182`，Wacom + `enable_lsp=1` + 回退后的 `v3.3.1` LKM）实测通过（`o3selhide.ko` `262,304 B / 7a98a707…`，Duck Build 1200 与 Maple 的 SELinux / LSPosed 告警消除，第三方 Zygisk/HMA/无障碍/ADB 项不在处理范围；同时注意 `/proc/sys/kernel/tainted=4224 (0x1080)` 表明曾发生非致命早期 Oops，但本次运行因 `dmesg` ring 被 `KernelSU: tp_marker: unmark process` 冲刷未捕获原始栈，系统无 panic、终态 Enforcing）。更早的 v4.3.2 真机回归（2026-12-04，单台旧 O3 `yingtian`）记录保留如下：`o3w.log` 出现 `COMPANION_PARAM=min_uid=10000 enable_lsp=1` 与
 `COMPANION_MODULE_LIVE=1`，设备上的 companion KO 为 `a3989ffc…`；Duck Build 1159 为
 **2 DANGER（Dangerous Apps、TEE）/ 2 WARNING / 20 READY**，SELinux 与 LSPosed
 CLEAR，`system_server/self execmem` 与 `apk_data execute` 均 DENIED/DENIED，
 DirtySepolicy `compatibility=OK` / `Invalid=0`；春秋 Native check-Eros 4.6.4
 只剩“USB 调试已开启”warning，原 `dsp_bypass system_server/self scrubbed
 verdict` 未再出现；Maple 现场观察 335/335。TEE 与 Dangerous Apps 属第三方/设备
-判定，**不能宣称检测器整体 CLEAN**；以上是单机单次冷启动 + 软重启证据，不是
-成功率或独立复现。
+判定，**不能宣称检测器整体 CLEAN**；以上均属单机实测证据，不是通用保证。
 
 **边界（不要夸大）：**
 

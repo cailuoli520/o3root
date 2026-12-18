@@ -2,24 +2,27 @@
 
 > Chinese primary: [`PROFILES.md`](PROFILES.md). If the two versions differ, the Chinese primary document is authoritative.
 
-Oxygen Root (`v4.4.2` / versionCode `40402`) ships one APK for two very different
+Oxygen Root (`v4.4.3` / versionCode `40403`) ships one APK for two very different
 flows. This note records where they diverge, which one is verified, and when
 (not) to split them into separate build flavors or branches. Since v4.2.0 the O3
-flow also has a second, **optional, experimental, default-OFF** root chain (the
-wacom chain); since v4.3.3 O1 shadow mode explicitly disables the wacom chain
-and wacom ignores custom `.ko` modules.
+flow has carried a second, **optional, experimental** Wacom root chain (default
+OFF on legacy O3; since v4.4.3, the **sole feasible path** on HyperOS Beta
+`OS4.0.100.1` kernel `gc3cd730ba182` via `KernelPolicy`); since v4.3.3 O1 shadow
+mode explicitly disables Wacom and Wacom ignores custom `.ko` modules. v4.4.3
+also upgrades `o3selhide.ko` (`262,304 B / 7a98a707…`) with a user-visible
+companion switch and reverts bundled `tiann/KernelSU` to `v3.3.1 (32680)`.
 
 ## Two profiles
 
 | | O3 (`yingtian` / `lhasa`) | O1 (`dijun` / `jinghu` / `violin`) |
 |---|---|---|
-| Gate | exact model fingerprint **and** exact kernel `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` | O1 codename + one of the two analysed kernels, or the same series in relaxed mode |
-| Kernel profile | single `selinux_state` constant | two constants, selected from `uname().release` (legacy OS4.0.0.x / current OS4.0.5.0–4.0.6.0) |
-| KernelSU | stock tiann LKM loads directly; manager opens | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM. v4.1.0 adds **Traditional** (default, tiann) and **Adaptive** (experimental, fork picked from the installed manager) module modes |
-| Custom `.ko` | supported on default CVE-2026-98260 chain (`CustomKoStore` + `CustomKo`); ignored when wacom chain is enabled | supported in shadow mode since v4.1.0, after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced); the v4.1.2 picker fix routes the shadow flow to that validator again |
-| Expected end state | `uid=0`, `KSU_MODULE LIVE`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing, status companion loaded before KSU; fallback: rootd only, Permissive |
-| Hardware status | verified on `yingtian` (default reclaim-v2 payload: 8/10 cold boots on `OS4.0.21`, 2 `SAFE_ABORT`, 0 panic; default + wacom chains + v4.3.2 companion (`enable_lsp=1`) + KernelSU v3.3.2 verified E2E on `yingtian` through v4.4.2 including mid-run Activity recreation) | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); the v4.1.0 Adaptive/custom-`.ko` paths are not O1-hardware-verified; legacy rootd: one community report (issue #2). The wacom chain is explicitly disabled in O1 shadow mode since v4.3.3 |
-| Code | default chain frozen since v3.3.7.4; v4.3.2 updates companion (`enable_lsp`); v4.3.3 tightens `RunStatus` and O1/wacom guards; v4.4.0–v4.4.2 extract `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, and `ClickSupportedDevices`, unify dual-chain UI labels, and bump bundled KernelSU to v3.3.2 | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
+| Gate | `KernelPolicy`: legacy O3 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` allows default + optional Wacom; HyperOS Beta `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k` allows Wacom-only (default chain blocked, no silent fallback) | O1 codename + one of the two analysed kernels, or the same series in relaxed mode |
+| Kernel profile | legacy O3 single `selinux_state`; Beta skips default chain and uses `o3w` `O3B_PROFILE` (`verified=0`, `O3W_ALLOW_UNVERIFIED=1`) | two constants, selected from `uname().release` (legacy OS4.0.0.x / current OS4.0.5.0–4.0.6.0) |
+| KernelSU | four bundled LKMs (tiann v3.3.1 / KernelSU-Next v3.4.2 / legacy SukiSU-Ultra / SukiSU-Nova); loads directly and opens manager | shadow syscall table: NOP the LKM's `sys_enter` registration, load shim, register the handler last; rollback unloads the LKM. **Traditional** (default, tiann v3.3.1) and **Adaptive** (experimental, fork picked from installed manager) |
+| Custom `.ko` | supported on default CVE-2026-98260 chain (`CustomKoStore` + `CustomKo`); ignored when wacom chain is enabled (including Beta Wacom-only) | supported in shadow mode since v4.1.0, after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced); the v4.1.2 picker fix routes the shadow flow to that validator again |
+| Expected end state | `uid=0`, `KSU_MODULE LIVE` / `WACOM_KSU_LIVE=1`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing, status companion loaded before KSU; fallback: rootd only, Permissive |
+| Hardware status | legacy O3 verified on `yingtian` (default reclaim-v2 8/10 + Wacom/companion regressions); `yingtian` beta (`OS4.0.100.1`) locally tested in v4.4.3 with official APK overwrite, Wacom + `enable_lsp=1` + reverted `v3.3.1` LKM (mixed `v3.3.2` manager shows red banner & no tabs, pure `v3.3.1` restores tabs; `tainted=0x1080`); `lhasa` beta stays static-only | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); the v4.1.0 Adaptive/custom-`.ko` paths are not O1-hardware-verified; legacy rootd: one community report (issue #2). The wacom chain is explicitly disabled in O1 shadow mode since v4.3.3 |
+| Code | default chain frozen since v3.3.7.4; v4.4.3 adds `KernelPolicy`, `CompanionWarning` user toggle, `o3selhide.ko` (`262,304 B`), `o3w` `O3B_PROFILE` (`34,720 B`), and reverts bundled KernelSU to `v3.3.1`; keeps `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, `ClickSupportedDevices` | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
 
 ## Paths and their markers
 
@@ -44,16 +47,11 @@ and wacom ignores custom `.ko` modules.
 
 ## Version and channel policy
 
-- **One stable APK** (`v4.4.2`, versionCode `40402`) carries all five paths; the
-  gate decides automatically, so users never pick a profile. The optional wacom
-  chain is the only operator-selected path (App toggle, default OFF, `yingtian`
-  only; explicitly disabled on O1 shadow mode since v4.3.3, and ignores custom
+- **One stable APK** (`v4.4.3`, versionCode `40403`) carries all five paths; the
+  gate (`KernelPolicy` / `O1Profile`) decides automatically, so users never pick a profile. The optional wacom
+  chain is operator-selected (App toggle: default OFF on legacy O3, sole feasible path on HyperOS Beta `gc3cd730ba182`; explicitly disabled on O1 shadow mode since v4.3.3, and ignores custom
   `.ko`). The reclaim stage / `SAFE_ABORT` configuration has remained frozen
-  since v3.3.7.4 (`8/10` on `yingtian`), while v4.3.2 updated the status
-  companion (`enable_lsp`), and v4.3.3–v4.4.2 hardened status synchronization,
-  service-free `PayloadCoordinator` execution across Activity recreation,
-  tablet two-column / `WindowInsets` / dialog UI, unified dual-chain labels, and
-  bundled KernelSU v3.3.2.
+  since v3.3.7.4 (`8/10` on `yingtian`), while v4.4.3 updates `o3selhide.ko` (`262,304 B`) with a user-visible switch, adds Beta Wacom-only support (`o3w` `34,720 B`), and reverts bundled `tiann/KernelSU` to `v3.3.1 (32680)`.
 - O1 status is stated per path in [`../../README.en.md`](../../README.en.md),
   [`../guides/TESTING_O1.en.md`](../guides/TESTING_O1.en.md), and the release
   notes. One community run exists for O1 shadow (`jinghu` / OS4.0.5.0,
@@ -82,12 +80,12 @@ and wacom ignores custom `.ko` modules.
 
 ## Files
 
-- App policy: [`app/src/o3/st/root1/O1Profile.java`](../../app/src/o3/st/root1/O1Profile.java) (codename, analysed kernels,
+- App policy: [`app/src/o3/st/root1/KernelPolicy.java`](../../app/src/o3/st/root1/KernelPolicy.java) (legacy O3 & Beta O3 combined gate), [`app/src/o3/st/root1/O1Profile.java`](../../app/src/o3/st/root1/O1Profile.java) (codename, analysed kernels,
   series rule) + [`Main.java`](../../app/src/o3/st/root1/Main.java) / [`PayloadCoordinator.java`](../../app/src/o3/st/root1/PayloadCoordinator.java) state machine.
 - Payload policy: [`payload/o3p.c`](../../payload/o3p.c) `selinux_state_static()`, `o3_shadow_*()`.
 - Shim: [`payload/shadow/o3ksu_shadow.c`](../../payload/shadow/o3ksu_shadow.c), [`O1_KERNELSU_SHADOW.en.md`](O1_KERNELSU_SHADOW.en.md).
 - Companion: [`payload/companion/o3selhide.c`](../../payload/companion/o3selhide.c) (status page fake, `hide_self`,
-  `filter_ksu`, `enable_lsp`); policy helper in [`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java).
+  `filter_ksu`, `selinux_inode_setxattr`, `enable_lsp`, `262,304 B`); policy & dialog in [`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java) and [`CompanionWarning.java`](../../app/src/o3/st/root1/CompanionWarning.java).
 - O1 custom-`.ko` validation: [`app/src/o3/st/root1/O1LkmValidator.java`](../../app/src/o3/st/root1/O1LkmValidator.java).
 - Optional wacom chain (v4.2.0+, O3 only, custom `.ko` ignored): [`payload/o3w/o3w.c`](../../payload/o3w/o3w.c) + committed
   `payload/o3w/prebuilt/` (`o3w`, `fixcred.ko`, `fsfix.ko`, `ksu_relink`),

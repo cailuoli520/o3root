@@ -65,7 +65,7 @@ bash payload/build-payload.sh
 #                            （companion 与 wacom 链资产不在此容器内，见 §3.6 / §3.7）
 ```
 
-`build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（`2,137,860 B`，sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`；当前分支随 KernelSU v3.3.1 LKM 与 248 项符号表回退，NDK r28c API 28 与 v4.4.1 逐字节一致，`o3p.c` 提权逻辑未改）。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
+`build-payload.sh` 仅依赖 `NDK_CC`。默认构建出的 `libo3p.so` 应与 `scripts/verify.sh` 参考值一致（`2,137,860 B`，sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`；v4.4.3 随 KernelSU v3.3.1 LKM 与 248 项符号表回退，NDK r28c API 28 与 v4.4.1 逐字节一致，`o3p.c` 提权逻辑未改）。载荷在运行时暂存 companion（`O3P_COMPANION_KO` / `O3P_COMPANION_PARAM`），支持 O1 影子模式（`O3P_O1_SHADOW`）与可选 Wacom 链（`O3P_ROOT_CHAIN=wacom`），但**不包含** companion 或 Wacom 辅助模块（见 §3.6 / §3.7）。成功率配置冻结在 reclaim v2（见 [`../research/SUCCESS_RATE.md`](../research/SUCCESS_RATE.md)）。
 
 内置 LKM 集合（`payload/mk_payload.py` 的 `LKM_SET`）包含四种：tag 1 tiann KernelSU v3.3.1（375,328 B）、tag 2 KernelSU-Next v3.4.2（473,552 B）、tag 3 旧 SukiSU-Ultra v4.2.1-r2（569,752 B，冻结）、tag 4 **SukiSU-Nova v3.0.0**（619,984 B，sha256 `823a82a7…`，`payload/lkm/sukisu-nova-aarch64-android17-6.18.ko`）。Nova 管理器（`com.sukisu.nova`）使用内核 UAPI 6，与旧 Ultra LKM（UAPI 5）互不兼容；Nova LKM 当前仅静态符号校验通过，**未真机加载验证**。
 
@@ -85,12 +85,12 @@ make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/shadow" \\
 
 ## 3.6 status companion（`o3selhide.ko`）
 
-`payload/companion/o3selhide.ko`（v4.3.2 起稳定为 **256,344 B**，sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`，v4.3.3–v4.4.2 逐字节沿用）负责 SELinux status 伪造、`hide_self`、`filter_ksu`、`access` seqno 改写与受门控的 `enable_lsp`（详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。可以用同一个 DDK 内核树重建：
+`payload/companion/o3selhide.ko`（v4.4.3 升级为 **262,304 B**，sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`；v4.3.2–v4.4.2 为 256,344 B，`a3989ffc…`）负责 SELinux status 伪造、`hide_self`、`filter_ksu`、`access` seqno 改写、`selinux_inode_setxattr` 标签规范化与受门控/可切换的 `enable_lsp`（详见 [`../tech/COMPANION.md`](../tech/COMPANION.md)）。可以用同一个 DDK 内核树重建：
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
      ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang
-# -> payload/companion/o3selhide.ko（v4.3.2 公开发布 256,344 B，sha256 a3989ffc…）
+# -> payload/companion/o3selhide.ko（v4.4.3 公开发布 262,304 B，sha256 7a98a707…）
 # 注意：直接在本目录跑 make 即可；本 Makefile 只有 all 目标，显式 `make modules` 会报无规则。
 ```
 
@@ -127,15 +127,14 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
 
 | 资产 | 大小 | sha256 | 来源 |
 |---|---|---|---|
-| `o3w` | 34,056 B | `feca62b7…` | `payload/o3w/o3w.c`（GPL-2.0），用 payload 的 NDK 交叉编译器构建 |
+| `o3w` | 34,720 B | `12066516…` | `payload/o3w/o3w.c`（GPL-2.0），含 `O3B_PROFILE`（`verified=0`），用 payload 的 NDK 交叉编译器构建 |
 | `fixcred.ko` | 192,960 B | `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9` | 自研内核模块：在内核上下文把当前进程的 `cred` / `real_cred` 修到一致 |
 | `fsfix.ko` | 189,280 B | `d4f618a1fec0a575e6768bbe57a3e54efcd88adb1ddffc7474c2f77ede25e6a8` | 自研内核模块：还原本链临时改写的 `file_systems` 全局 |
 | `ksu_relink` | 11,768 B | `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe` | 自研 ELF 重链接 + `finit_module` 工具 |
 
 构建与更新时：
 
-- `o3w.c` 的符号与偏移按 `yingtian` 的
-  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 写死；换内核必须重新推导，步骤见 [`../tech/ARCHITECTURE.md`](../tech/ARCHITECTURE.md) 与 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)。
+- `o3w.c` 已内置两条 O3 `6.18.21` 配置档：旧 O3 内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`（`verified=1`）与 HyperOS `OS4.0.100.1` Beta 内核 `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`（`O3B_PROFILE`，`verified=0`，由 App 显式传入 `O3W_ALLOW_UNVERIFIED=1`）；换其他内核必须重新推导，步骤见 [`../tech/ARCHITECTURE.md`](../tech/ARCHITECTURE.md) 与 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)。
 - `fixcred.ko` / `fsfix.ko` 是内核模块，必须用与目标内核一致的 DDK/clang 与
   vermagic 构建；`ksu_relink` 的调用形式是
   `ksu_relink <ko-in> <ko-out> [module-args...]`，在设备上按运行时 kallsyms 重链接
@@ -145,7 +144,7 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
   资产的哈希见“可复现性”。
 - 删除 `payload/o3w/prebuilt/` 可以构建不带 wacom 资产的 APK（App 会显示
   “资产缺失，不可用”并禁用开关）；发布 APK 应带齐全四个资产。
-- 该链仍属实验特性：只在 `yingtian` 上做过一次 App E2E 验证；`lhasa`/O1 未适配。
+- 该链仍属实验特性：已在 `yingtian` 旧 O3 与 `yingtian` beta（`OS4.0.100.1`）完成本地实测（后者仍按实验候选定位并注明已知非致命 cred 窗口 Oops）；`lhasa` beta 仅为静态候选，O1 未适配。
 
 ## 4. App
 
@@ -183,10 +182,10 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
    若 MIUI 返回 `INSTALL_FAILED_USER_RESTRICTED`，请在开发者选项允许“USB 安装”，或在已 root 设备执行 `pm install -r -d /data/local/tmp/o3root2.apk`。
 3. 打开 **Oxygen Root**：主界面展示 5 行状态卡（Shizuku、内核链、SELinux/伴生、KernelSU、阶段/门禁）并自动运行固件门禁。首次点击按钮授予 Shizuku 权限后仅刷新状态，**需再次点击按钮**才会启动载荷。
 4. 运行与分支行为：
-   - **默认链（`yingtian` / `lhasa`）**：打印 `★ UIDNOW uid=0`、`COMPANION load rc=0`、`KSU_INSMOD_OUT:[rc=0]`、`★ KSU_MODULE LIVE`，打开管理器且 SELinux 回到 `Enforcing`。可能遇到 `BAD_OFFSET_REPAIR … -> pipe coverage` 或 `SAFE_ABORT … reboot_required=1`（见下节排错）。
-   - **可选 Wacom 链（默认关闭，仅 `yingtian` 实测）**：打开「实验性 Wacom 内核链」开关后走 Wacom 路径，使用内置自适应 LKM（不加载自定义 `.ko`）；成功标记 `FS_RESTORE OK`、`COMPANION_MODULE_LIVE=1`、`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`。
-   - **O1 实验模式（`dijun` / `jinghu` / `violin`）**：两代已分析内核自动启用影子模式（**v4.3.3 起在 O1 影子模式明确禁用 Wacom 开关**），支持传统（默认 tiann）/ 自适应模块模式及 `O1LkmValidator` 自定义 `.ko`；宽松内核或垫片失败（`O3SHADOW_ROLLBACK`）自动回退到 skip-KSU `@o3p_rootd`（Permissive，无管理器）。详见 [`TESTING_O1.md`](TESTING_O1.md)。
-5. 如果未安装 KernelSU 管理器，主按钮会显示 **安装 KernelSU 管理器**，点击后安装内置管理器 APK；同时安装 SukiSU-Nova 与旧 Ultra 时优先选择 Nova，确保管理器与 LKM UAPI 版本配对。
+   - **默认链（旧 O3 `g805aa6adea19` 的 `yingtian` / `lhasa`）**：打印 `★ UIDNOW uid=0`、`COMPANION load rc=0`、`KSU_INSMOD_OUT:[rc=0]`、`★ KSU_MODULE LIVE`，打开管理器且 SELinux 回到 `Enforcing`。可能遇到 `BAD_OFFSET_REPAIR … -> pipe coverage` 或 `SAFE_ABORT … reboot_required=1`（见下节排错）。在 HyperOS Beta 内核（`gc3cd730ba182`）上默认链自动禁用且不会静默回退。
+   - **可选 Wacom 链（旧 O3 默认关闭；Beta 内核 `gc3cd730ba182` 为唯一可行链路）**：打开「Wacom 实验链（`CVE-2026-99491`）」开关后走 Wacom 路径，使用内置自适应 LKM（不加载自定义 `.ko`）；成功标记 `FS_RESTORE OK`、`COMPANION_MODULE_LIVE=1`、`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`。选项卡亦提供用户可见的「伴生 LSPosed / SELinux 隐藏」开关（旧 O3 默认开、Beta 默认关、O1 固定关）。
+   - **O1 实验模式（`dijun` / `jinghu` / `violin`）**：两代已分析内核自动启用影子模式（**v4.3.3 起在 O1 影子模式明确禁用 Wacom 开关**），支持传统（默认 tiann v3.3.1）/ 自适应模块模式及 `O1LkmValidator` 自定义 `.ko`；宽松内核或垫片失败（`O3SHADOW_ROLLBACK`）自动回退到 skip-KSU `@o3p_rootd`（Permissive，无管理器）。详见 [`TESTING_O1.md`](TESTING_O1.md)。
+5. 如果未安装 KernelSU 管理器，主按钮会显示 **安装 KernelSU 管理器**，点击后安装内置管理器 APK（`v3.3.1 / 32680`）；若设备保留了 v4.4.2 的 `v3.3.2（32767）` 管理器，需先手动卸载再装内置 `v3.3.1` 管理器，否则混配态管理器顶部会出现红色「需要更新内核」且无标签页。同时安装 SukiSU-Nova 与旧 Ultra 时优先选择 Nova，确保管理器与 LKM UAPI 版本配对。
 
 ## 验证
 
@@ -231,11 +230,11 @@ App 的运行日志区支持三档展示过滤（全部 / 重要 / 关键）；*
 
 ## 可复现性与测试变体
 
-当前参考发布（**v4.4.2**，[`release/o3root2-v4.4.2.apk`](../../release/o3root2-v4.4.2.apk)）：
+当前参考发布（**v4.4.3**，[`release/o3root2-v4.4.3.apk`](../../release/o3root2-v4.4.3.apk)）：
 
-- APK：`15,955,848` 字节，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402` / versionName `4.4.2`，官方发布证书 `CN=Ennea O3V2 Patched`（SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`）。
-- 载荷与不变组件：`libo3p.so`（`2,200,868 B`，`515159c8…`，v4.4.2 随 KSU v3.3.2 重编）；v4.3.2 起沿用的原生资产：`assets/o3selhide.ko`（`256,344 B`，`a3989ffc…`）、`assets/o3ksu_shadow.ko`（`19,288 B`，`1acab527…`）、`assets/o3w`（`34,056 B`，`feca62b7…`）、`fixcred.ko`（`192,960 B`）、`fsfix.ko`（`189,280 B`）、`ksu_relink`（`11,768 B`）。历史各版本指纹见 [`../../CHANGELOG.md`](../../CHANGELOG.md) 与 [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt)。
+- APK：`14,698,376` 字节，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403` / versionName `4.4.3`，官方发布证书 `CN=Ennea O3V2 Patched`（SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`）。
+- 载荷与原生资产：`libo3p.so`（`2,137,860 B`，`f164cca6…`，v4.4.3 回退 KSU v3.3.1，NDK r28c API 28 重建与 v4.4.1 逐字节一致）；v4.4.3 更新资产：`assets/o3selhide.ko`（`262,304 B`，`7a98a707…`）、`assets/o3w`（`34,720 B`，`12066516…`）、`assets/ksu-manager.apk`（`13,637,206 B`，`b4a059ac…`，v3.3.1 / `32680`）；沿用资产：`assets/o3ksu_shadow.ko`（`19,288 B`，`1acab527…`）、`fixcred.ko`（`192,960 B`）、`fsfix.ko`（`189,280 B`）、`ksu_relink`（`11,768 B`）。历史各版本指纹见 [`../../CHANGELOG.md`](../../CHANGELOG.md) 与 [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt)。
 - 测试变体构建（带隐藏控制台，不对外发布）：
-  `BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.3-o1-test BETA_CODE=40404 bash app/build.sh`
   同时校验正式版与测试版：`VERIFY_BETA=1 bash scripts/verify.sh`（Windows Git Bash 下加 `PY=python`）。
 - `app/build.sh` 每次重打包并签名会产生不同的整包 APK 哈希；离线复现请直接比对包内 `classes*.dex`、`lib/arm64-v8a/libo3p.so` 与 `assets/` 字节哈希。

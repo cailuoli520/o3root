@@ -3,28 +3,33 @@
 > Chinese primary: [`ARCHITECTURE.md`](ARCHITECTURE.md). If the two versions differ, the Chinese primary document is authoritative.
 
 This document describes the exploit chains and the Android/KernelSU packaging
-baseline as of **v4.4.2** (versionCode `40402`). Everything here is specific to
+baseline as of **v4.4.3** (versionCode `40403`). Everything here is specific to
 the target profiles below; see [Kernel profile](#kernel-profile) for the
 constants and porting steps.
 
 - **Default CVE-2026-98260 chain & reclaim v2**: frozen since v3.3.7.4 (`8/10` on
   `yingtian`); O1 dual-constant selection and shadow mode follow the same core
-  design.
-- **Optional Wacom HID UAF chain (`v4.2.0+`)**: O3 `yingtian` only, default OFF;
-  ignores custom `.ko` when enabled; explicitly disabled in O1 shadow mode since
-  v4.3.3.
-- **Status companion (`o3selhide.ko`)**: updated in v4.3.2 (`256,344 B`, `enable_lsp`
-  gate + `system_server/self` single-bit `execmem` clear); app-side parameter
-  selection is centralized in `CompanionPolicy`.
-- **App architecture (`v4.3.3–v4.4.2`)**: synchronized single-source `RunStatus`, process-wide `PayloadCoordinator` preserving execution/logs/`logFilter` across Activity recreation and deduplicating status lines, probe-based `AssetStore`, lock-guarded `LogStore` / on-demand `LogWriter`, `CustomKoStore`, async `DiagnosticsTask`, `ClickSupportedDevices` popup, symmetric dual-chain labels/header pill, and tablet landscape 42/58 two-column UI + portrait `640dp` max-width centering with `WindowInsets` (see [App packaging](#app-packaging)).
+  design. Automatically disabled with no silent fallback on HyperOS Beta kernel
+  `gc3cd730ba182` (upstream fix applied).
+- **Optional Wacom HID UAF chain (`v4.2.0+`; Beta extended in `v4.4.3`)**:
+  supports legacy O3 `yingtian` (default OFF) and HyperOS `OS4.0.100.1` Beta
+  kernel `gc3cd730ba182` (sole feasible path via `o3w` `34,720 B` `O3B_PROFILE`
+  with `O3W_ALLOW_UNVERIFIED=1`; locally hardware-tested on `yingtian` beta,
+  static-only on `lhasa` beta); ignores custom `.ko` when enabled; explicitly
+  disabled in O1 shadow mode since v4.3.3.
+- **Status companion (`o3selhide.ko`)**: updated in v4.4.3 (`262,304 B / 7a98a707…`,
+  adding `selinux_inode_setxattr` label normalization kretprobe on top of v4.3.2
+  `enable_lsp` + `system_server/self` single-bit `execmem` clear); app-side
+  user-visible toggle and boundary dialog live in `CompanionPolicy` + `CompanionWarning`.
+- **App architecture (`v4.3.3–v4.4.3`)**: `KernelPolicy` joint kernel/chain gate, synchronized single-source `RunStatus`, process-wide `PayloadCoordinator` preserving execution/logs/`logFilter` across Activity recreation and deduplicating status lines, probe-based `AssetStore`, lock-guarded `LogStore` / on-demand `LogWriter`, `CustomKoStore`, `CompanionPolicy` / `CompanionWarning`, async `DiagnosticsTask`, `ClickSupportedDevices` popup, symmetric dual-chain & Beta header badges, tablet landscape 42/58 two-column UI + portrait `640dp` max-width centering with `WindowInsets`, and bundled `tiann/KernelSU` reverted to `v3.3.1 (32680)` (see [App packaging](#app-packaging)).
 
 ## Target profile
 
 | item | value |
 |---|---|
 | device | Xiaomi `yingtian` (Pad 9 Pro Max, M367FC); `lhasa` (Xiaomi 18 Fold) shares the same kernel |
-| firmware | HyperOS `OS4.0.16.0.XBMCNXM` (yingtian) / `OS4.0.26.0.XPNCNXM` (lhasa), Android 17 |
-| kernel | `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`, arm64, 4 KB pages |
+| firmware | Legacy O3: HyperOS `OS4.0.16.0`–`4.0.21.0.XBMCNXM` (yingtian) / `OS4.0.26.0.XPNCNXM` (lhasa); Beta: HyperOS `OS4.0.100.1` (Android 17) |
+| kernel | Legacy O3: `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`; Beta: `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k` (arm64, 4 KB pages) |
 | bootloader | locked, verified boot green |
 | entry point | Shizuku server in **shell mode** (`uid=2000`, `u:r:shell:s0`), driven by the app |
 
@@ -721,12 +726,16 @@ alive for the rest of the boot:
 
 ## App packaging
 
-- **Core packaging (`v4.4.2` / versionCode `40402`)**: The app (`o3root2.apk`,
+- **Core packaging (`v4.4.3` / versionCode `40403`)**: The app (`o3root2.apk`,
   package `o3.st.root1`, display name `Oxygen Root`) talks to Shizuku via
   `dev.rikka.shizuku:api/provider/aidl/shared`. The payload ships as
   `lib/arm64-v8a/libo3p.so` (`extractNativeLibs=true` keeps it executable) and is
-  copied to `/data/local/tmp/o3p_<millis>.bin` on launch.
-- **Process-level coordination & Activity rebinding (`v4.3.3–v4.4.2`)**:
+  copied to `/data/local/tmp/o3p_<millis>.bin` on launch; bundled `tiann/KernelSU`
+  is reverted to `v3.3.1 (32680)` in v4.4.3 due to upstream `#4093`.
+- **Process-level coordination & Activity rebinding (`v4.3.3–v4.4.3`)**:
+  - `KernelPolicy` decides legacy O3 (default + optional Wacom) vs. HyperOS Beta
+    `gc3cd730ba182` (Wacom-only, default chain blocked with no silent fallback),
+    driving badges, gate hints, and explicit `O3W_ALLOW_UNVERIFIED=1`.
   - `PayloadCoordinator` is a process-wide singleton holding synchronized `RunStatus`,
     `LogStore`, an on-demand `LogWriter` (`gate.wait()` / `notifyAll()`), status log
     dedup, persistent `logFilter`, asset readiness state, `o1Profile`, and running state. Once launched, a payload run is **never
@@ -739,13 +748,15 @@ alive for the rest of the boot:
     `byte[]` buffers in `Main`.
   - `CustomKoStore` centralizes custom `.ko` and sidecar metadata handling;
     enabling the optional Wacom chain ignores any custom `.ko`.
-  - `CompanionPolicy` emits `enable_lsp=1` only on exact `yingtian`/`lhasa`
-    kernels and keeps `min_uid=10000` (`enable_lsp=0`) elsewhere (see
+  - `CompanionPolicy` + `CompanionWarning` manage the user-visible companion
+    hiding toggle and per-generation persistence (`enable_lsp=1` default ON on
+    legacy O3 and toggleable OFF; default OFF on Beta and user opt-in; locked
+    OFF on O1 and unknown builds; `o3selhide.ko` `262,304 B / 7a98a707…`, see
     [`COMPANION.en.md`](COMPANION.en.md)).
   - `DiagnosticsTask` builds the diagnostic archive off the UI thread and shares
     it through the read-only `ContentProvider` (`o3.st.root1.logs`,
     `exported=false`).
-- **Two-column tablet UI & `WindowInsets` (`v4.4.0–v4.4.2`)**:
+- **Two-column tablet UI & `WindowInsets` (`v4.4.0–v4.4.3`)**:
   `screenWidthDp >= 720 && screenWidthDp > screenHeightDp` switches to a full-width
   header + left-42% control panel + right-58% full-height log panel; portrait
   tablets (`>= 600dp`) center within a `640dp` max width and narrow phones stay
@@ -756,10 +767,12 @@ alive for the rest of the boot:
   (routing missing-permission refreshes back to the UI thread via `probeNoPerm()`)
   and reflects Wacom's `selinux enforce=0` state during execution.
   `SAFE_ABORT reason=…` persists a lock keyed by `boot_id` until reboot.
-- **Firmware gate**: Exact `yingtian` / `lhasa` kernel
-  `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` takes the O3 path.
+- **Firmware gate**: `KernelPolicy` + `O1Profile` accept legacy O3
+  (`6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` on `/yingtian/` or
+  `/lhasa/`, default + optional Wacom) and Beta O3
+  (`6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`, Wacom-only);
   `/dijun/`, `/jinghu/`, `/violin/` with the two analysed O1 kernels
-  (`O1Profile.O1_KERNELS`) enable O1 shadow mode (Traditional default /
+  (`O1Profile.O1_KERNELS`) enable O1 shadow mode (Traditional default tiann v3.3.1 /
   Adaptive / `O1LkmValidator` custom `.ko`; Wacom explicitly disabled since
   v4.3.3); relaxed `6.18.21-android17…-4k` builds fall back to skip-KSU rootd.
   Evidence: [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md).

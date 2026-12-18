@@ -3,11 +3,11 @@
 > 本文件为 Agent 与贡献者的精简权威入口（单语中文，≤ 220 行）。
 > 运行状态、失败实验与待办见 [`docs/ops/AGENT_HANDOFF.md`](docs/ops/AGENT_HANDOFF.md)；版本历史只写 [`CHANGELOG.md`](CHANGELOG.md)。
 
-## 当前状态（v4.4.2）
+## 当前状态（v4.4.3）
 
-- **最新公开发布**：**v4.4.2**（2026-12-12，`release/o3root2-v4.4.2.apk`，15,955,848 B，sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`，versionCode `40402`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）。
-- **定位**：Android App 驱动 [Shizuku](https://github.com/RikkaApps/Shizuku)（**shell 模式** `uid=2000`），针对小米 `yingtian` / `lhasa`（HyperOS 4 / Android 17 / 内核 `6.18.21`）执行 `CVE-2026-98260` 提权（及可选 Wacom HID UAF 链），加载 KernelSU 系 LKM 并提供 `@o3p_rootd`；实验性支持 O1（`dijun` / `jinghu` / `violin`）影子表与 skip-KSU 模式。**仅当前 boot 生效，重启即清除。**
-- **二进制基线**：当前分支 `libo3p.so` 随内置 tiann KSU 回退至 v3.3.1 与 248 符号表恢复为 `2,137,860 B`（`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`，规避上游 `tiann/KernelSU#4093`；公开 v4.4.2 历史产物为 `2,200,868 B` / `515159c8…`）；`payload/companion/o3selhide.ko`（v4.3.2 公开版 256,344 B，`a3989ffc…`；当前开发分支为 262,304 B，`7a98a707…`）、`payload/o3w/prebuilt/o3w`、`ksu_relink`（11,768 B，`5e1dffc0…`）、`payload/shadow/o3ksu_shadow.ko`（19,288 B，`1acab527…`）。
+- **最新公开发布**：**v4.4.3**（2026-12-18，`release/o3root2-v4.4.3.apk`，14,698,376 B，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403`，官方证书 `CN=Ennea O3V2 Patched` / `454260ca…09953`）。
+- **定位**：Android App 驱动 [Shizuku](https://github.com/RikkaApps/Shizuku)（**shell 模式** `uid=2000`），针对小米 `yingtian` / `lhasa`（HyperOS 4 / Android 17 / 内核 `6.18.21`）执行 `CVE-2026-98260` 提权（旧 O3 内核）或可选 Wacom HID UAF 链（旧 O3 与 Beta `gc3cd730ba182` 内核），加载 KernelSU 系 LKM 并提供 `@o3p_rootd`；实验性支持 O1（`dijun` / `jinghu` / `violin`）影子表与 skip-KSU 模式。**仅当前 boot 生效，重启即清除。**
+- **二进制基线**：`libo3p.so`（随内置 tiann KSU 回退至 v3.3.1 与 248 符号表，NDK r28c API 28 重编为 `2,137,860 B`，`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`，与 v4.4.1 逐字节一致）；`payload/companion/o3selhide.ko`（v4.4.3，262,304 B，`7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`）、`payload/o3w/prebuilt/o3w`（34,720 B，`12066516…`）、`ksu_relink`（11,768 B，`5e1dffc0…`）、`payload/shadow/o3ksu_shadow.ko`（19,288 B，`1acab527…`）。
 
 ## 目录地图
 
@@ -18,8 +18,8 @@
 | `payload/ksu/` | `ksu_symtab.h`（248 符号并集）、`mksymtab.py`、`relink_ksu.py` |
 | `payload/lkm/` | 四个未修改上游 LKM（GPL-3.0）：tiann v3.3.1、KernelSU-Next v3.4.2、legacy SukiSU-Ultra v4.2.1-r2、SukiSU-Nova v3.0.0（tag 4） |
 | `payload/shadow/` | O1 影子系统调用表垫片 `o3ksu_shadow.c`（GPL-2.0）与 `o3ksu_shadow.ko` |
-| `payload/companion/` | SELinux 伴生隐藏模块 `o3selhide.c`（GPL-2.0）与 `o3selhide.ko`（v4.3.2，256,344 B） |
-| `app/src/o3/st/root1/` | Java App（无 Gradle）：`Main`、`RunStatus`（5 行状态模型）、`PayloadCoordinator`（进程级运行态/无头 `SAFE_ABORT`/重绑回放）、`PayloadRunner`、`AssetStore`（6 资产直接 `open()` 探测）、`LogStore`、`LogWriter`、`CustomKoStore`、`CompanionPolicy`、`CustomKo`、`O1LkmValidator`、`O1Profile`、`StateProbe`、`ManagerInstaller`、`LogShareProvider`、`RootInsetsListener`、`RefreshTask`、`DiagnosticsTask`、`DeviceNames`、`WacomWarning`、`O1Warning`、`BuildInfo`、测试版 `Console*` |
+| `payload/companion/` | SELinux 伴生隐藏模块 `o3selhide.c`（GPL-2.0）与 `o3selhide.ko`（v4.4.3，262,304 B，`7a98a707…`） |
+| `app/src/o3/st/root1/` | Java App（无 Gradle）：`Main`、`RunStatus`（5 行状态模型）、`PayloadCoordinator`（进程级运行态/无头 `SAFE_ABORT`/重绑回放）、`PayloadRunner`、`AssetStore`（6 资产直接 `open()` 探测）、`LogStore`、`LogWriter`、`CustomKoStore`、`KernelPolicy`、`CompanionPolicy`、`CompanionWarning`、`CustomKo`、`O1LkmValidator`、`O1Profile`、`StateProbe`、`ManagerInstaller`、`LogShareProvider`、`RootInsetsListener`、`RefreshTask`、`DiagnosticsTask`、`DeviceNames`、`WacomWarning`、`O1Warning`、`BuildInfo`、测试版 `Console*` |
 | `docs/guides/` | 用户/测试构建指南（双语）：`BUILD`、`SECURITY`、`TESTING_O1`、`MIRRORS` |
 | `docs/tech/` | 现行架构与专题（双语）：`ARCHITECTURE`、`PROFILES`、`O1_KERNELSU_SHADOW`、`COMPANION`、`PRIOR_ART` |
 | `docs/research/` | 技术研究（双语）：`README`、`CVE-2026-99491`、`SELINUX_HIDE`、`SUCCESS_RATE` |
@@ -42,7 +42,7 @@ make -C /path/to/ddk/kdir/android17-6.18 M="$PWD/payload/companion" ARCH=arm64 L
 
 # App 正式版 & 测试版（传给 java/aapt2/zipalign 的 Windows 路径需用盘符正斜杠 <drive>:/...）
 ANDROID_JAR=... BUILD_TOOLS=... SHIZUKU_JARS=... KEYSTORE=... KS_PASS=... KEY_ALIAS=... KEY_PASS=... bash app/build.sh
-BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh
+BETA=1 BETA_VERSION=4.4.3-o1-test BETA_CODE=40404 bash app/build.sh
 ```
 
 ## 核心不变量（不要“清理”或弱化）

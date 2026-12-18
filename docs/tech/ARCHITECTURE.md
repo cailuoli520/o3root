@@ -2,24 +2,24 @@
 
 > English version: [`ARCHITECTURE.en.md`](ARCHITECTURE.en.md). 若中英文存在差异，以中文主版为准。
 
-本文描述利用链以及 Android / KernelSU 的封装方式，当前代码基线为 **v4.4.2**（versionCode `40402`）。这里的一切都针对下面的目标配置档；常量与移植方法见[内核 profile](#内核-profile)。
+本文描述利用链以及 Android / KernelSU 的封装方式，当前代码基线为 **v4.4.3**（versionCode `40403`）。这里的一切都针对下面的目标配置档；常量与移植方法见[内核 profile](#内核-profile)。
 
-- **默认 CVE-2026-98260 链与页回收（reclaim v2）**：自 v3.3.7.4 起冻结，O1 影子模式与双常量门控逻辑沿用至今。
-- **可选 Wacom HID UAF 链（v4.2.0 起）**：仅 O3 `yingtian` 适配，默认关闭；启用后忽略自定义 `.ko`；v4.3.3 起在 O1 影子模式下显式强制禁用。
-- **Status companion（`o3selhide.ko`）**：v4.3.2 起含 `enable_lsp` 门控与 `system_server/self` 单 bit `execmem` 清零（256,344 B / `a3989ffc…`）；App 侧策略由 `CompanionPolicy` 控制（仅 `yingtian` / `lhasa` 精确内核传 `enable_lsp=1`）。
-- **App 架构收口（v4.3.3–v4.4.2）**：`RunStatus` 单一全量同步状态机、无前台服务的进程级单例 `PayloadCoordinator`（含 `binder`/`probe`/`manager` 日志去重与跨 `recreate()` `logFilter` 持久化）、`AssetStore` 按固定清单探测、`LogStore` + 按需唤醒的 `LogWriter`、`CustomKoStore` 统一管理自定义 `.ko`、`DiagnosticsTask` 异步导出诊断包、`ClickSupportedDevices` 适配详情弹窗、双链对称文案与右上角角标视觉区分，以及平板横屏 42/58 双栏与 `WindowInsets` / 竖屏 `640dp` 居中适配；详见下方 [App 封装](#app-封装)。
-- **早期公共版本注记**：v4.1.0–v4.3.2 历史细节见对应章节与 [`../../CHANGELOG.md`](../../CHANGELOG.md)，不再在文首堆叠跨版本说明。
+- **默认 CVE-2026-98260 链与页回收（reclaim v2）**：自 v3.3.7.4 起冻结，O1 影子模式与双常量门控逻辑沿用至今；在 HyperOS Beta 内核（`gc3cd730ba182`）上因上游已合入修复而自动禁用且不静默回退。
+- **可选 Wacom HID UAF 链（v4.2.0 起；v4.4.3 扩展 Beta）**：支持旧 O3 `yingtian`（默认关闭）及 HyperOS `OS4.0.100.1` Beta 内核 `gc3cd730ba182`（唯一可行链路，通过 `o3w` `34,720 B` 的 `O3B_PROFILE` 与 `O3W_ALLOW_UNVERIFIED=1` 执行；`yingtian` beta 已本地实测，`lhasa` beta 仅静态候选）；启用后忽略自定义 `.ko`；v4.3.3 起在 O1 影子模式下显式强制禁用。
+- **Status companion（`o3selhide.ko`）**：v4.4.3 升级至 `262,304 B / 7a98a707…`（新增 `selinux_inode_setxattr` 标签规范化 kretprobe，并在 v4.3.2 基础上保留 `enable_lsp` 入口与 `system_server/self` 单 bit `execmem` 清零）；App 侧开放用户可见开关与确认弹窗（`CompanionPolicy` + `CompanionWarning`），旧 O3 默认开、Beta 默认关、O1 固定关。
+- **App 架构收口（v4.3.3–v4.4.3）**：`KernelPolicy` 联合内核/链路门禁、`RunStatus` 单一全量同步状态机、无前台服务的进程级单例 `PayloadCoordinator`、`AssetStore`、`LogStore` / `LogWriter`、`CustomKoStore`、`CompanionPolicy` / `CompanionWarning`、`DiagnosticsTask`、`ClickSupportedDevices` 适配详情弹窗、双链与 Beta 对称角标，以及平板横屏 42/58 双栏与 `WindowInsets` / 竖屏 `640dp` 居中适配；内置 `tiann/KernelSU` 回退至 `v3.3.1（32680）`；详见下方 [App 封装](#app-封装)。
+- **早期公共版本注记**：v4.1.0–v4.4.2 历史细节见对应章节与 [`../../CHANGELOG.md`](../../CHANGELOG.md)，不再在文首堆叠跨版本说明。
 
 ## 目标 profile
 
 | 项 | 值 |
 |---|---|
 | 设备 | 小米 `yingtian`（Pad 9 Pro Max，M367FC）；`lhasa`（Xiaomi 18 Fold）共享同一内核 |
-| 固件 | HyperOS `OS4.0.16.0.XBMCNXM`（yingtian）/ `OS4.0.26.0.XPNCNXM`（lhasa），Android 17 |
-| 内核 | `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`，arm64，4 KB 页 |
+| 固件 | 旧 O3：HyperOS `OS4.0.16.0`–`4.0.21.0.XBMCNXM`（yingtian）/ `OS4.0.26.0.XPNCNXM`（lhasa）；Beta：HyperOS `OS4.0.100.1`（Android 17） |
+| 内核 | 旧 O3：`6.18.21-android17-5-g805aa6adea19-abogki565292102-4k`；Beta：`6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`（arm64，4 KB 页） |
 | bootloader | 锁定，verified boot green |
 | 入口 | **shell 模式**的 Shizuku server（`uid=2000`，`u:r:shell:s0`），由 App 驱动 |
-| 可选第二条链 | v4.2.0 起 wacom HID UAF（默认关闭）；仅本 profile 的 6.18.21 内核已适配，`lhasa` 未适配 |
+| 可选第二条链 | v4.2.0 起 wacom HID UAF（旧 O3 默认关闭；Beta 内核为唯一可行路径，`yingtian` beta 已本地实测，`lhasa` beta 仅静态候选） |
 
 内核镜像的 sha256 为
 `cde87cd70206f21db4359aa1148f5f68e693ffefb11108dffde99c07c8c5ad88`
@@ -333,7 +333,7 @@ v3.3.7.2 改用影子表，只有两代精确内核串会走这条路径：
    v4.1.0 默认传统模式保持该行为，新增的自适应模式与自定义 `.ko` 未真机验证；
    v4.1.1–v4.2.0 未改 O1 路径（v4.1.2 只修自定义 `.ko` 选择器）。
 
-### v4.0.1–v4.3.2 —— status companion（`o3selhide.ko`）
+### v4.0.1–v4.4.3 —— status companion（`o3selhide.ko`）
 
 v4.0.1 把 SELinux status companion 作为独立 LKM 放进 APK `assets/`，由 App 经
 Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_module`——顺序
@@ -371,7 +371,7 @@ Shizuku shell 暂存，载荷在提权后、加载 KernelSU **之前** `finit_mo
    yingtian/lhasa 内核传 1，O1/未知内核保持 0；门控打开后才改写 LSPosed 入口、
    清 apk_data execute 位。v4.3.1 修复 wacom 链漏传 `O3P_COMPANION_PARAM`；
    v4.3.2 把 `system_server/self` 的 target 替换改为只清 `PROCESS__EXECMEM`
-   单 bit（同宽十六进制回写），任一门控失败回退 v9 行为（见
+   单 bit（同宽十六进制回写），任一门控失败回退 v9 行为；v4.4.3 升级至 `262,304 B / 7a98a707…`，新增 `selinux_inode_setxattr` 标签规范化 kretprobe（`ksu`/`ksu_file` 始终生效，`enable_lsp=1` 时含 `lsposed_file`），并在 App 侧开放用户可见开关与确认弹窗（见
    [`COMPANION.md`](COMPANION.md)）。
 
 ### v4.1.0–v4.1.2 —— O1 内核模块模式与自定义 `.ko`
@@ -448,7 +448,7 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
 - **与默认链隔离**：`wacom_chain()` 在默认链的 stage 之前分流；未设置
   `O3P_ROOT_CHAIN` 时不会执行任何 wacom 代码。v4.3.3 起 App 在 O1 影子模式下显式禁用 Wacom（`effectiveWacomChain = false`）并隐藏对应开关，启用 Wacom 时忽略自定义 `.ko`。
 
-限制：目前只对 `yingtian`（`6.18.21-android17-5-…-4k`）做了常量/符号适配和真机端到端验证；`lhasa` 与 O1 需要逐内核重新推导符号（见 [`../guides/BUILD.md`](../guides/BUILD.md) 与 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)），尚未适配。仍是 per-boot root；失败通常需要一次重启。
+限制：目前支持旧 O3 `yingtian`（`g805aa6adea19`）与 HyperOS `OS4.0.100.1` Beta（`gc3cd730ba182`，`o3w` `34,720 B` 内置 `O3B_PROFILE`，`verified=0` 需 `O3W_ALLOW_UNVERIFIED=1`）；两者均已在 `yingtian` 本地完成端到端实测（Beta 仍保留实验候选定位并注明已知非致命 cred 窗口 Oops），`lhasa` beta 仅静态候选、O1 未适配（见 [`../guides/BUILD.md`](../guides/BUILD.md) 与 [`../research/CVE-2026-99491.md`](../research/CVE-2026-99491.md)）。仍是 per-boot root；失败通常需要一次重启。
 
 ## rootd
 
@@ -464,16 +464,17 @@ App 的“实验性 Wacom 内核链”开关（默认关闭，开启前有警告
 
 ## App 封装
 
-- **基础架构（`v4.4.2` / versionCode `40402`）**：App（`o3root2.apk`，包名 `o3.st.root1`，显示名 `Oxygen Root`）通过 `dev.rikka.shizuku:api/provider/aidl/shared` 与 Shizuku 通信。载荷以 `lib/arm64-v8a/libo3p.so`（可执行 ELF，`extractNativeLibs=true`）随包分发。
-- **进程级生命周期与状态机（v4.3.3–v4.4.2）**：
+- **基础架构（`v4.4.3` / versionCode `40403`）**：App（`o3root2.apk`，包名 `o3.st.root1`，显示名 `Oxygen Root`）通过 `dev.rikka.shizuku:api/provider/aidl/shared` 与 Shizuku 通信。载荷以 `lib/arm64-v8a/libo3p.so`（可执行 ELF，`extractNativeLibs=true`）随包分发；v4.4.3 内置 `tiann/KernelSU` 回退至 `v3.3.1（32680）` 以规避上游 `#4093`。
+- **进程级生命周期与状态机（v4.3.3–v4.4.3）**：
+  - `KernelPolicy` 统一判定旧 O3（默认链 + 可选 Wacom）与 HyperOS Beta `gc3cd730ba182`（Wacom-only，禁用默认链并阻止回退）两种 O3 内核模式，驱动角标、门禁提示与 `O3W_ALLOW_UNVERIFIED=1` 传参。
   - `PayloadCoordinator` 作为进程级单例持有同步化的 `RunStatus`、`LogStore`、按需在 `gate.wait()` 上唤醒的 `LogWriter` 后台写入线程、日志去重状态、`logFilter` 持久化、资产校验状态及运行中标志（记录 `o1Profile`）。启动后即与当前 `Main` Activity 解耦，**Activity 重建或退出后台绝不取消已启动的载荷**，重绑时通过 `bindAndSnapshot()` 原子恢复终态/运行态并回放日志。
   - `AssetStore` 通过逐个 `open()` / `close()` 探测 6 个固定资产（不依赖增量安装下可能失效的 `AssetManager.list("")`），并由后台线程按需读取，避免 `Main` 常驻多个 `byte[]`。
   - `CustomKoStore` 统一管理自定义 `.ko` 与 sidecar 元数据的读取、校验、持久化与长按删除；启用 Wacom 链时默认忽略自定义 `.ko`。
-  - `CompanionPolicy` 收口 companion 加载参数：`enable_lsp=1` 仅授予 `yingtian` / `lhasa` 精确内核，其余与 O1 维持 `min_uid=10000`（`enable_lsp=0`）。
+  - `CompanionPolicy` + `CompanionWarning` 管理用户可见「伴生 LSPosed / SELinux 隐藏」开关与按内核代际持久化的 `enable_lsp` 策略：旧 O3 默认开（可手动关）、Beta 默认关（确认弹窗后可开启）、O1 与未知机型/内核固定 `enable_lsp=0`。
   - `DiagnosticsTask` 异步打包状态摘要与完整日志并经只读 `ContentProvider`（`o3.st.root1.logs`，`exported=false`）导出。
-- **双栏布局与安全区（v4.4.0–v4.4.2）**：`screenWidthDp >= 720 && screenWidthDp > screenHeightDp`（横屏平板）启用设备标题全宽 + 左 42% 控制卡 / 右 58% 全高日志框的双栏布局；平板竖屏（`screenWidthDp >= 600`）居中限制最大内容宽度 `640dp`；根视图通过命名类 `RootInsetsListener` 监听系统栏与刘海 `WindowInsets`，宽度桶变化时自动 `recreate()`，`dialogBuilder()` 显式跟随系统深浅色切换弹窗主题。
+- **双栏布局与安全区（v4.4.0–v4.4.3）**：`screenWidthDp >= 720 && screenWidthDp > screenHeightDp`（横屏平板）启用设备标题全宽 + 左 42% 控制卡 / 右 58% 全高日志框的双栏布局；平板竖屏（`screenWidthDp >= 600`）居中限制最大内容宽度 `640dp`；根视图通过命名类 `RootInsetsListener` 监听系统栏与刘海 `WindowInsets`，宽度桶变化时自动 `recreate()`，`dialogBuilder()` 显式跟随系统深浅色切换弹窗主题。
 - **状态探测与收尾**：常规状态探测由 `StateProbe` 执行并在无权限时经 `probeNoPerm()` 切回 UI 线程刷新（运行中同时识别 Wacom 的 `selinux enforce=0` 同步 `Permissive` 状态）；`SAFE_ABORT reason=…` 持久化锁定并比对 `boot_id`，要求重启后才重新放行。
-- **固件门禁**：精确内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 配 `/yingtian/` 或 `/lhasa/` 走 O3 路径；`/dijun/`、`/jinghu/`、`/violin/` 配两代已分析 O1 内核（`O1Profile.O1_KERNELS`）启用影子模式（传统默认 tiann / 自适应实验模式 / 经 `O1LkmValidator` 校验的自定义 `.ko`，显式禁用 Wacom）；同系列其他 `6.18.21-android17…-4k` 构建走宽松模式并回退 skip-KSU rootd。旧代与新代 O1 影子证据参见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)。
+- **固件门禁**：由 `KernelPolicy` 与 `O1Profile` 协同判定——旧 O3 内核 `6.18.21-android17-5-g805aa6adea19-abogki565292102-4k` 配 `/yingtian/` 或 `/lhasa/` 允许默认链与可选 Wacom；Beta 内核 `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k` 仅放行 Wacom 链；`/dijun/`、`/jinghu/`、`/violin/` 配两代已分析 O1 内核（`O1Profile.O1_KERNELS`）启用影子模式（传统默认 tiann v3.3.1 / 自适应实验模式 / 经 `O1LkmValidator` 校验的自定义 `.ko`，显式禁用 Wacom）；同系列其他 `6.18.21-android17…-4k` 构建走宽松模式并回退 skip-KSU rootd。旧代与新代 O1 影子证据参见 [`../evidence/o1-shadow-success-2026-11-15/README.md`](../evidence/o1-shadow-success-2026-11-15/README.md)。
 
 ## 内核 profile
 

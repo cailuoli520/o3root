@@ -86,7 +86,7 @@ llvm-strip --strip-debug payload/shadow/o3ksu_shadow.ko
 
 ## 3.6 Status companion (`o3selhide.ko`)
 
-`payload/companion/o3selhide.ko` (256,344 B, sha256 `a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40`, shipped since v4.3.2 and unchanged in v4.3.3–v4.4.2) provides status faking, `hide_self`, `filter_ksu`, `access` seqno rewrite, and the gated `enable_lsp` handling (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)):
+`payload/companion/o3selhide.ko` (262,304 B, sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`, updated in v4.4.3; v4.3.2–v4.4.2 was 256,344 B, `a3989ffc…`) provides status faking, `hide_self`, `filter_ksu`, `access` seqno rewrite, `selinux_inode_setxattr` label normalization, and user-toggleable `enable_lsp` handling (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)):
 
 ```bash
 make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
@@ -97,7 +97,7 @@ make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
 
 ## 3.7 Optional Wacom chain assets
 
-`payload/o3w/prebuilt/` commits four prebuilt assets copied into `build/assets/` by `app/build.sh` (`WACOM_PRE=…` overrides): `o3w` (34,056 B, sha256 `feca62b7…`, built from `payload/o3w/o3w.c`), `fixcred.ko` (192,960 B, `f4f34e53…`), `fsfix.ko` (189,280 B, `d4f618a1…`), and `ksu_relink` (11,768 B, `5e1dffc0…`). See [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) and [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md) for porting and build notes.
+`payload/o3w/prebuilt/` commits four prebuilt assets copied into `build/assets/` by `app/build.sh` (`WACOM_PRE=…` overrides): `o3w` (34,720 B, sha256 `12066516…`, built from `payload/o3w/o3w.c` with `O3B_PROFILE` for HyperOS Beta `gc3cd730ba182`, `verified=0`), `fixcred.ko` (192,960 B, `f4f34e53…`), `fsfix.ko` (189,280 B, `d4f618a1…`), and `ksu_relink` (11,768 B, `5e1dffc0…`). See [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) and [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md) for porting and build notes.
 
 Direct on-device payload execution (root/shell):
 
@@ -138,12 +138,12 @@ keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
 2. Install the APK (prefer `adb install --no-incremental -r app/o3root2.apk` during testing). MIUI sometimes refuses with `INSTALL_FAILED_USER_RESTRICTED`: enable "Install via USB" in Developer options, or use `pm install -r -d /data/local/tmp/o3root2.apk` on a rooted device.
 3. Open **Oxygen Root**. The UI renders the 5-row status card and firmware gate; tapping the button to grant Shizuku permission refreshes state only — **tap the button again** to launch the payload.
 4. Press **Continue to UID 0** and wait (20–120 s typical).
-   - **Default chain (`yingtian` / `lhasa`)**: logs `★ UIDNOW uid=0`, `COMPANION load rc=0`, `KSU_INSMOD_OUT:[rc=0]`, `★ KSU_MODULE LIVE`, then opens the manager with SELinux `Enforcing`. Reclaim v2 may log `BAD_OFFSET_REPAIR … -> pipe coverage` or `SAFE_ABORT … reboot_required=1` (reboot required before retry).
-   - **Optional Wacom chain (default OFF, verified on `yingtian` only)**: runs `o3w`, disables custom `.ko` selection, and logs `FS_RESTORE OK`, `COMPANION_MODULE_LIVE=1`, `WACOM_CHAIN rc=0`, and `WACOM_KSU_LIVE=1`.
+   - **Default chain (legacy O3 `g805aa6adea19` on `yingtian` / `lhasa`)**: logs `★ UIDNOW uid=0`, `COMPANION load rc=0`, `KSU_INSMOD_OUT:[rc=0]`, `★ KSU_MODULE LIVE`, then opens the manager with SELinux `Enforcing`. Reclaim v2 may log `BAD_OFFSET_REPAIR … -> pipe coverage` or `SAFE_ABORT … reboot_required=1` (reboot required before retry). Automatically disabled with no silent fallback on HyperOS Beta kernel `gc3cd730ba182`.
+   - **Optional Wacom chain (default OFF on legacy O3; sole feasible path on Beta kernel `gc3cd730ba182`)**: runs `o3w`, disables custom `.ko` selection, and logs `FS_RESTORE OK`, `COMPANION_MODULE_LIVE=1`, `WACOM_CHAIN rc=0`, and `WACOM_KSU_LIVE=1` (locally hardware-tested on `yingtian` legacy and `yingtian` beta; `lhasa` beta stays static-only). The Options card also exposes a user-visible companion hiding switch (default ON on legacy O3, default OFF on Beta, locked OFF on O1).
    - **O1 profile (`dijun` / `jinghu` / `violin`)**: analysed kernels run shadow mode (**Wacom is disabled on O1 shadow mode since v4.3.3**); loose kernels or `O3SHADOW_ROLLBACK` fall back to `@o3p_rootd` (Permissive, no manager). See [`TESTING_O1.en.md`](TESTING_O1.en.md).
 5. If the built-in KernelSU manager is missing, the button becomes
-   **Install KernelSU manager** and installs the bundled APK (you must accept
-   the system installer prompts).
+   **Install KernelSU manager** and installs the bundled `v3.3.1 (32680)` APK (you must accept
+   the system installer prompts). If upgrading from v4.4.2 with KernelSU `v3.3.2 (32767)` manager already installed, uninstall `v3.3.2` manually first and then install the bundled `v3.3.1` manager (the mixed `3.3.2` manager + `3.3.1` LKM state shows a red banner with no navigation tabs).
 
 ## Verifying
 
@@ -174,11 +174,11 @@ The app's LogBox shows every payload stage; its `日志` filter (`全部` / `重
 
 ## Reproducibility & beta variants
 
-Current reference release (**v4.4.2**, [`release/o3root2-v4.4.2.apk`](../../release/o3root2-v4.4.2.apk)):
+Current reference release (**v4.4.3**, [`release/o3root2-v4.4.3.apk`](../../release/o3root2-v4.4.3.apk)):
 
-- APK `15,955,848` bytes, sha256 `64d22ff9d63850ffbb7cecd71d68467f888c6c92d5db2f7b1bfbd3bc18713fd0`, versionCode `40402` / versionName `4.4.2`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
-- Payload & unchanged native assets: `libo3p.so` (`2,200,868 B`, `515159c8…`, rebuilt in v4.4.2 with KernelSU v3.3.2); unchanged since v4.3.2: `assets/o3selhide.ko` (`256,344 B`, `a3989ffc…`), `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `assets/o3w` (`34,056 B`, `feca62b7…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`189,280 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
+- APK `14,698,376` bytes, sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`, versionCode `40403` / versionName `4.4.3`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
+- Payload & native assets: `libo3p.so` (`2,137,860 B`, `f164cca6…`, reverted to KernelSU v3.3.1 in v4.4.3, bit-identical to v4.4.1 with NDK r28c API 28); updated in v4.4.3: `assets/o3selhide.ko` (`262,304 B`, `7a98a707…`), `assets/o3w` (`34,720 B`, `12066516…`), `assets/ksu-manager.apk` (`13,637,206 B`, `b4a059ac…`, v3.3.1 / `32680`); unchanged: `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`189,280 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
 - Local test variant (with hidden root console, not published):
-  `BETA=1 BETA_VERSION=4.4.2-o1-test BETA_CODE=40403 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.3-o1-test BETA_CODE=40404 bash app/build.sh`
   Check both stable and beta builds via `VERIFY_BETA=1 bash scripts/verify.sh`.
 - Because `app/build.sh` re-zips with fresh timestamps and re-signs, compare `classes*.dex`, `lib/arm64-v8a/libo3p.so`, and `assets/` hashes rather than the outer APK hash when verifying a rebuild.

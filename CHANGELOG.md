@@ -3,6 +3,17 @@
 > English version: [`CHANGELOG.en.md`](CHANGELOG.en.md). 若中英文存在差异，以中文主版为准。
 > 本文件是**全版本演变与发布校验指纹的唯一记录处**，按版本号严格倒序排列。技术细节与设计分析见 [`docs/tech/`](docs/tech/ARCHITECTURE.md) 与 [`docs/research/`](docs/research/README.md)。
 
+## v4.4.3 — 2026-12-18（公开发布）
+
+> 简短对比（v4.4.2 → v4.4.3）：[`release/SHORT_CHANGELOG_v4.4.3.md`](release/SHORT_CHANGELOG_v4.4.3.md)
+
+- **HyperOS Beta 内核（`gc3cd730ba182`）Wacom-only 支持（`ebdedb6`、`09d1510`、`b18deed`、`c50a57c`）**：新增 `KernelPolicy` 联合门禁与 `o3w` 的 `O3B_PROFILE`（`verified=0`，`o3w` 更新为 `34,720 B` / `12066516…`），对 `OS4.0.100.1` Beta 内核禁用已修复的 `CVE-2026-98260` 默认链（绝不静默回退），仅允许经 `CVE-2026-99491` Wacom 实验链启动；UI 角标（`v4.4.3 · 仅 99491 链` / `v4.4.3 · 99491 实验`）、门禁提示与适配详情弹窗区分 `yingtian` beta（已本地实测、实验候选）与 `lhasa` beta（静态候选，未真机验证）。
+- **伴生隐藏升级与前端开关（`81ecc1c`、`08f2834`）**：`payload/companion/o3selhide.ko` 升级至 `262,304 B`（sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`），新增 `selinux_inode_setxattr` kretprobe 规范化实时策略探测（`ksu`/`ksu_file` 始终处理，`enable_lsp=1` 同时处理 `lsposed_file` 与 selinuxfs 探针），`yingtian` beta 实测消除 Duck Build 1200 与 Maple 的 SELinux / LSPosed 告警（第三方 Zygisk/HMA/无障碍/ADB 不在范围）；选项卡新增用户可见「伴生 LSPosed / SELinux 隐藏」开关（`CompanionPolicy` / `CompanionWarning`），按内核代际独立保存偏好（旧 O3 默认开可手动关、Beta 默认安全关由用户自选、O1 固定关）。
+- **内置 `tiann/KernelSU` 回退至官方 `v3.3.1（32680）`（`0ee9e73`）**：因上游 `tiann/KernelSU#4093`（`v3.3.2` `selinux_hide` 在玄戒平台引发 O1 Panic 与 18 Fold 软重启循环），将随包 `tiann` LKM（`375,328 B` / `d848bcbe…`）、管理器 APK（`13,637,206 B` / `b4a059ac…` / `32680`）与 `ksu_symtab.h`（248 项）回退至稳定版 `v3.3.1`；`libo3p.so` 经 NDK r28c API 28 重编逐字节回归 `v4.4.1`（`2,137,860 B` / `f164cca6…`）。
+- **产物**：`release/o3root2-v4.4.3.apk` `14,698,376 B`，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403` / versionName `4.4.3`，官方证书 `454260ca…09953`；`VERIFY_BETA=1`（`4.4.3-o1-test / 40404`）全项 `scripts/verify.sh` 与 `KernelPolicyTest` 29/29 通过。
+- **真机验证（2026-12-18，`yingtian` beta，`OS4.0.100.1` / `gc3cd730ba182`）**：官方 `v4.4.2 → v4.4.3` 覆盖安装通过（`firstInstallTime` 与 Wacom 偏好保留，设备 `base.apk` sha256 与发布 APK 一致），新 UI/门禁核对通过；clean boot `89e4a4bf…` 跑通 Wacom + `enable_lsp=1`（约 55s，`KSU_BLOB v2 tag=1 len=375328`、`FS_RESTORE OK`、`RELINK found=225 missing=0`、`COMPANION_MODULE_LIVE=1`、`WACOM_CHAIN rc=0`、`WACOM_KSU_LIVE=1`、最终 `Enforcing`）。**混配实测**：保留 `v3.3.2（32767）` 管理器混配 `v3.3.1` LKM 时，管理器首页可见「工作中 [越狱模式] / 32680-5」但顶部显示红条「需要更新内核」且无标签页；卸载后经 Oxygen Root 安装内置 `v3.3.1（32680）` 管理器后全部标签页恢复正常。
+- **边界**：该次开机 `tainted = 0x1080`（OOT_MODULE + DIE，`boot_id` 未变、无 panic），因早期 `dmesg` 被 `tp_marker` 日志冲出（保留窗口 146–558 s 内无 Oops/panic/WARNING/avc denied），未捕获早期 Oops 原始栈；`lhasa` beta、旧 O3 内核（`g805aa6adea19`）、`enable_lsp=0` 完整流程与 O1 未在本版另行真机复测。
+
 ## v4.4.2 — 2026-12-12（公开发布）
 
 > 简短对比（v4.4.1 → v4.4.2）：[`release/SHORT_CHANGELOG_v4.4.2.md`](release/SHORT_CHANGELOG_v4.4.2.md)
