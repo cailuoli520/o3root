@@ -65,6 +65,10 @@ static int norm_setprocattr = 1;
 module_param(norm_setprocattr, int, 0644);
 MODULE_PARM_DESC(norm_setprocattr,
                  "rewrite app-uid /proc/*/attr writes that mention ksu to an invalid type");
+static int norm_inode_xattr = 1;
+module_param(norm_inode_xattr, int, 0644);
+MODULE_PARM_DESC(norm_inode_xattr,
+                 "hide app-uid security.selinux setxattr probes for KSU/LSPosed types");
 static int debug_proc;
 module_param(debug_proc, int, 0644);
 MODULE_PARM_DESC(debug_proc, "expose read-only counters at /proc/o3sh (test only)");
@@ -329,11 +333,16 @@ static int third_token_int(const char *buf, size_t size)
 }
 
 static unsigned long sp_seen, sp_hits, tx_filtered;
+static unsigned long xattr_seen, xattr_hits;
 static int sp_reg_ret = -999;
+static int xattr_reg_ret = -999;
 module_param(sp_seen, ulong, 0444);
 module_param(sp_hits, ulong, 0444);
 module_param(tx_filtered, ulong, 0444);
 module_param(sp_reg_ret, int, 0444);
+module_param(xattr_seen, ulong, 0444);
+module_param(xattr_hits, ulong, 0444);
+module_param(xattr_reg_ret, int, 0444);
 
 /*
  * security_setprocattr() is the shared entry for /proc/<pid>/attr writes and
@@ -384,12 +393,67 @@ static struct kprobe sp_kp = {
     .pre_handler = sp_pre,
 };
 
+/* Duck Build 1200 and Maple v3.6.0 also probe policy labels without touching
+ * selinuxfs: they setxattr("security.selinux") on a fresh NETLINK_SELINUX
+ * socket in app_zygote.  selinux_inode_setxattr() parses a real type as EACCES
+ * and an unknown type as EINVAL.  For app-uid attempts only, turn the former
+ * into EINVAL in the return path.  Do not alter the value pointer (it is
+ * const and may be read-only); the stock app_zygote control remains EACCES. */
+struct o3sh_inode_inst { bool target; };
+
+static int inode_entry(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+    struct o3sh_inode_inst *d = (struct o3sh_inode_inst *)ri->data;
+    const char *name = (const char *)regs->regs[2];
+    const char *val = (const char *)regs->regs[3];
+    size_t size = (size_t)regs->regs[4];
+    size_t len;
+
+    d->target = false;
+    if (!norm_inode_xattr)
+        return 0;
+    if (!fake_all && (int)current_uid().val < min_uid)
+        return 0;
+    if (!name || !val || size < 3 || size > 256)
+        return 0;
+    if (strcmp(name, "security.selinux") != 0)
+        return 0;
+    if (val[0] != 'u' || val[1] != ':')
+        return 0;
+    xattr_seen++;
+    len = strnlen(val, size);
+    if (has_substr_ci(val, len, "ksu") ||
+        (lsp_state == LSP_ACTIVE && has_substr_ci(val, len, "lsposed")))
+        d->target = true;
+    return 0;
+}
+
+static int inode_ret(struct kretprobe_instance *ri, struct pt_regs *regs)
+{
+    struct o3sh_inode_inst *d = (struct o3sh_inode_inst *)ri->data;
+
+    if (d->target && (long)regs->regs[0] == -EACCES) {
+        regs->regs[0] = (unsigned long)(long)-EINVAL;
+        xattr_hits++;
+    }
+    return 0;
+}
+
+static struct kretprobe inode_krp = {
+    .kp.symbol_name = "selinux_inode_setxattr",
+    .entry_handler = inode_entry,
+    .handler = inode_ret,
+    .data_size = sizeof(struct o3sh_inode_inst),
+    .maxactive = 64,
+};
+static bool inode_krp_ok;
+
 static int o3sh_show(struct seq_file *m, void *v)
 {
     seq_printf(m,
-               "o3selhide sp_seen=%lu sp_hits=%lu sp_reg=%d tx_filtered=%lu lsp=%d lsp_reg=%d lsp_hits=%lu swaps=%d fake=%d\n",
+               "o3selhide sp_seen=%lu sp_hits=%lu sp_reg=%d tx_filtered=%lu lsp=%d lsp_reg=%d lsp_hits=%lu swaps=%d fake=%d xattr_seen=%lu xattr_hits=%lu xattr_reg=%d\n",
                sp_seen, sp_hits, sp_reg_ret, tx_filtered, lsp_state, lsp_reg_ret,
-               lsp_hits, swaps, fake_ready);
+               lsp_hits, swaps, fake_ready, xattr_seen, xattr_hits, xattr_reg_ret);
     return 0;
 }
 
@@ -773,6 +837,13 @@ static int __init o3selhide_init(void)
         pr_info("o3selhide: setprocattr normalizer ret=%d addr=%px\n", ret,
                 (void *)sp_kp.addr);
     }
+    if (norm_inode_xattr) {
+        ret = register_kretprobe(&inode_krp);
+        xattr_reg_ret = ret;
+        inode_krp_ok = (ret == 0);
+        pr_info("o3selhide: inode xattr normalizer ret=%d addr=%px\n", ret,
+                (void *)inode_krp.kp.addr);
+    }
     if (!enable_lsp) {
         lsp_state = LSP_DISABLED;
         lsp_reg_ret = 0;
@@ -801,6 +872,8 @@ static void __exit o3selhide_exit(void)
         unregister_kprobe(&wr_kp);
     if (norm_setprocattr && sp_kp.addr)
         unregister_kprobe(&sp_kp);
+    if (inode_krp_ok)
+        unregister_kretprobe(&inode_krp);
     if (acc_kp_ok)
         unregister_kprobe(&acc_kp);
     if (ctxlsp_kp_ok)

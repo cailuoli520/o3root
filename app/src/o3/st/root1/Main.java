@@ -1543,15 +1543,15 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
             flog("固件门禁通过（" + (lh ? "lhasa" : "yingtian")
                     + " / beta gc3cd730ba182；仅 Wacom 实验链）");
             flog("⚠ beta Wacom-only 静态候选：未在 beta 真机验证；默认链已禁用，"
-                    + (betaLspOn ? "已选 enable_lsp=1（仅隐藏 selinuxfs，不隐藏 Netlink 探针）"
-                                 : "伴生 LSPosed 隐藏默认关闭"));
+                    + (betaLspOn ? "已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；Maple 仍可能报侧信道可疑）"
+                                 : "伴生 LSPosed 隐藏默认关闭（lsposed_file 等标签不隐藏）"));
             if (!preserveRunStatus) {
                 status.clearGate();
                 status.clearWarning("firmware");
                 status.setWarning("firmware", 80,
                         betaLspOn
-                                ? "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（不隐藏 Netlink socket 探针）"
-                                : "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，伴生 LSPosed 隐藏默认关闭",
+                                ? "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，已选 enable_lsp=1（隐藏 selinuxfs 与 Netlink 标签；仍可能被侧信道标可疑）"
+                                : "Wacom-only 静态候选（未真机验证）：仅允许 Wacom 实验链；默认链已禁用，伴生 LSPosed 隐藏默认关闭（lsposed_file 等标签不隐藏）",
                         RunStatus.WARN);
                 status.setPhase("就绪", RunStatus.MUTED);
             }
@@ -2110,7 +2110,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 Build.FINGERPRINT, kvRun, companionEnableLsp);
         append("companion params: " + companionParam);
         if (CompanionPolicy.effectiveEnableLsp(Build.FINGERPRINT, kvRun, companionEnableLsp)) {
-            append("companion: enable_lsp=1 仅改写 selinuxfs 探针；Duck Build 1200 / Maple 3.6.0 的 Netlink socket 策略标签探针仍可见 ksu/ksu_file/lsposed_file");
+            append("companion: enable_lsp=1 同时隐藏 selinuxfs 探针与 Netlink 的 ksu/ksu_file/lsposed_file 标签；Maple 仍可能给出 SELinux 侧信道可疑提示");
         }
         runBootId = readBootId();
         if (runBootId != null) {
@@ -2895,7 +2895,7 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                         + (beta ? "⚠ 当前是新的 beta 内核（gc3cd730ba182）：\n"
                                 + "• 仅静态确认 Wacom/HID 代码与旧 O3 内核一致，尚未在 beta 真机验证；\n"
                                 + "• 默认链（CVE-2026-98260）在该内核已修复，本版已禁用，失败不会回退默认链；\n"
-                                + "• 伴生 LSPosed/SELinux 隐藏默认关闭，可按需在下方开关自选（仅隐藏 selinuxfs，不隐藏 Netlink socket 探针）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
+                                + "• 伴生 LSPosed/SELinux 隐藏默认关闭，可按需在下方开关自选（开启后同时隐藏 selinuxfs 与 Netlink 标签；仍可能被侧信道标可疑）；失败可能重启或 panic，请确认可恢复再试。\n\n" : "")
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")
                 .setPositiveButton("确认开启", new WacomEnable(this))
                 .setNegativeButton("取消", null)
@@ -2963,21 +2963,21 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (CompanionPolicy.isBetaO3Profile(fp, kv)) {
             if (eff) {
                 lspModeView.setText(lhasa
-                        ? "已开启（enable_lsp=1；lhasa beta 未真机验证，Netlink socket 探针仍可见，非全 CLEAN）"
-                        : "已开启（enable_lsp=1；仅隐藏 selinuxfs，Netlink socket 探针仍可见，非全 CLEAN）");
+                        ? "已开启（enable_lsp=1；lhasa beta 未真机验证，Netlink 标签已隐藏；仍可能被侧信道标可疑）"
+                        : "已开启（enable_lsp=1；Netlink 标签已隐藏；Maple 仍可能标侧信道可疑，非全 CLEAN）");
                 lspModeView.setTextColor(WARN);
             } else {
-                lspModeView.setText("已关闭（beta 默认关闭；开启仅隐藏 selinuxfs，不隐藏 Netlink socket 探针）");
+                lspModeView.setText("已关闭（beta 默认关闭；lsposed_file 等 Netlink 标签不隐藏）");
                 lspModeView.setTextColor(MUTED);
             }
         } else {
             if (eff) {
                 lspModeView.setText(lhasa
-                        ? "已开启（enable_lsp=1；lhasa 同内核默认开启，未单独验证；不隐藏 Netlink 探针）"
-                        : "已开启（enable_lsp=1；已验证默认开启；仅隐藏 selinuxfs，不隐藏 Netlink 探针）");
+                        ? "已开启（enable_lsp=1；lhasa 同内核默认开启，未单独验证；Netlink 标签已隐藏，仍可能被侧信道标可疑）"
+                        : "已开启（enable_lsp=1；已验证默认开启；Netlink 标签已隐藏，仍可能被侧信道标可疑）");
                 lspModeView.setTextColor(MUTED);
             } else {
-                lspModeView.setText("已关闭（enable_lsp=0；已手动关闭，保持 v9 状态页与 seqno 回退）");
+                lspModeView.setText("已关闭（enable_lsp=0；保持 v9 状态页与 seqno 回退，lsposed_file 标签不隐藏）");
                 lspModeView.setTextColor(WARN);
             }
         }
@@ -3026,10 +3026,10 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
         if (logChange) {
             String bootHint = (ksuOk || rootOk) ? "；模块参数仅加载期生效，需重启后重新提权才变更" : "";
             if (eff) {
-                append("伴生 LSPosed/SELinux 隐藏：已开启（enable_lsp=1；仅隐藏 selinuxfs，Netlink socket 探针仍可见 ksu/ksu_file/lsposed_file"
+                append("伴生 LSPosed/SELinux 隐藏：已开启（enable_lsp=1；隐藏 selinuxfs 与 Netlink 的 ksu/ksu_file/lsposed_file 标签；Maple 仍可能报侧信道可疑"
                         + bootHint + "）");
             } else {
-                append("伴生 LSPosed/SELinux 隐藏：已关闭（enable_lsp=0，保持 v9 状态页与 seqno 回退"
+                append("伴生 LSPosed/SELinux 隐藏：已关闭（enable_lsp=0，保持 v9 状态页与 seqno 回退；lsposed_file 等标签不隐藏"
                         + bootHint + "）");
             }
         }
@@ -3055,7 +3055,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 .setTitle("开启伴生 LSPosed / SELinux 隐藏（enable_lsp=1）")
                 .setMessage("开启后将在提权加载 o3selhide.ko 时传入 enable_lsp=1：\n\n"
                         + "• 对 uid≥10000 改写传统 selinuxfs / LSPosed 探针（apk_data execute、system_server/self execmem）；探针注册失败时自动回退 v9 行为；\n"
-                        + "• 如实说明：Duck Build 1200 / Maple v3.6.0 新增的 Netlink socket 策略标签探针直接查询实时策略、不经过 selinuxfs，开启本开关后仍可见 u:r:ksu:s0 / ksu_file / lsposed_file，不是检测器全 CLEAN。\n\n"
+                        + "• 同时规范化 selinux_inode_setxattr 的返回：ksu/ksu_file 标签始终处理，开启本开关还处理 lsposed_file；本地 Duck Build 1200 已验证 Netlink Socket DANGER 消失；\n"
+                        + "• 如实说明：Maple v3.6.0 仍可能报告『检测到Selinux修改（侧信道）/ SELinux 策略查询服务异常』（可疑），不是检测器全 CLEAN。\n\n"
                         + betaNote
                         + bootNote
                         + "确定要开启吗？开启后将保持生效，直到手动关闭。")

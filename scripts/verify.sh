@@ -263,7 +263,7 @@ echo "== wacom chain assets"
 for spec in \
   "payload/o3w/prebuilt/o3w:1206651648f8396924021d1862d58928138ead5c6175bdc0eb5eeb36a84da2d6" \
   "payload/o3w/prebuilt/ksu_relink:5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe" \
-  "payload/companion/o3selhide.ko:a3989ffcc8b11cca60c6c26d066bef59d0189f8448d5f47b63df49532b43ff40"; do
+  "payload/companion/o3selhide.ko:7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543"; do
   f=${spec%%:*}; want=${spec##*:}
   if [ -f "$f" ]; then
     got=$("$PY" -c "import hashlib;print(hashlib.sha256(open('$f','rb').read()).hexdigest())")
