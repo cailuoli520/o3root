@@ -5,7 +5,7 @@
 本仓库是安全研究工具。请只在你本人拥有的硬件上运行。仓库内置或构建时依赖的若干
 组件属于第三方软件，各有自己的许可证与再分发条件。
 
-> **状态基线（v4.4.2，2026-12-12）**：v4.4.2 将随包 `tiann/KernelSU` LKM（`437,176 B`）与管理器 APK（`v3.3.2` / `32767`，`14,877,611 B`）升级至官方 `v3.3.2` 并统一双链 UI 文案与角标；其余第三方 LKM、companion（v4.3.2 起固定为 `o3selhide.ko` 256,344 B，`a3989ffc…`）、O1 垫片、Wacom 资产与许可证范围均无变化。
+> **状态基线（v4.4.2，2026-12-12；当前工作树已将内置 tiann 回退至 v3.3.1）**：v4.4.2 曾将随包 `tiann/KernelSU` 升级至 `v3.3.2`（`32767`）；因上游 `tiann/KernelSU#4093` 在玄戒平台的 `selinux_hide` 崩溃回归，当前开发分支已将随包 `tiann/KernelSU` LKM（`375,328 B`）与管理器 APK（`v3.3.1` / `32680`，`13,637,206 B`）回退至 `v3.3.1`，其余第三方 LKM、O1 垫片与许可证范围不变。
 > v4.2.0（2026-11-25）新增可选、实验性的 wacom UAF 提权链：随 APK assets 多分发
 > `o3w`（本仓库 GPL-2.0 源码构建，源码 `payload/o3w/o3w.c`）、`fixcred.ko` / `fsfix.ko`
 > （本仓库自有 GPL-2.0 内核模块）与 `ksu_relink`（本仓库自有重链接工具）；后三者的源码由
@@ -36,7 +36,7 @@
 ## KernelSU（GPL-3.0）
 
 - 项目：KernelSU — https://github.com/tiann/KernelSU
-- 使用版本：v3.3.2（内核 API 32767）
+- 使用版本：v3.3.1（内核 API 32680）
 - 本仓库中源自 KernelSU 发布产物的文件：
   - `payload/lkm/lkm-aarch64-android17-6.18_kernelsu.ko` —— GKI
     `android17-6.18` 的官方预编译 LKM（release 资产，aarch64）。

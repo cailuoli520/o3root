@@ -66,11 +66,11 @@ PAYLOAD=.../payload/build/libo3p.so           # default is this
 ```bash
 bash payload/build-payload.sh
 # payload/build/o3p.bin      native payload ELF
-# payload/build/libo3p.so    2,200,868 B (payload + four LKMs, blob v2 trailer; sha256 515159c8…)
+# payload/build/libo3p.so    2,137,860 B (payload + four LKMs, blob v2 trailer; sha256 f164cca6…)
 #                            (companion and Wacom assets are packaged separately, see §3.6 / §3.7)
 ```
 
-`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.2 437,176 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97`, rebuilt in v4.4.2 with KernelSU v3.3.2 and the 265-symbol table; exploit logic unchanged). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
+`build-payload.sh` only needs `NDK_CC`. The four KernelSU-family LKMs live in `payload/lkm/` (tiann v3.3.1 375,328 B, KernelSU-Next 473,552 B, legacy SukiSU-Ultra 569,752 B, SukiSU-Nova 619,984 B); default `libo3p.so` matches the reference hash in `scripts/verify.sh` (`f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`, reverted to KernelSU v3.3.1 and the 248-symbol table to avoid upstream `tiann/KernelSU#4093`; exploit logic unchanged). Reclaim v2 stays frozen at 8/10 (`../research/SUCCESS_RATE.en.md`).
 
 ## 3.5 O1 shadow shim (`o3ksu_shadow.ko`)
 

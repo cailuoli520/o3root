@@ -187,7 +187,7 @@ s = open('payload/ksu/ksu_symtab.h', encoding='utf-8').read()
 print(len(re.findall(r'\{"[^"]+",\s*0x[0-9a-fA-F]+ULL\}', s)))
 PY
 )
-if [ "$cnt" = "265" ]; then ok "ksu_symtab.h has 265 entries"; else bad "ksu_symtab.h entries: ${cnt:-?} (expected 265)"; fi
+if [ "$cnt" = "248" ]; then ok "ksu_symtab.h has 248 entries"; else bad "ksu_symtab.h entries: ${cnt:-?} (expected 248)"; fi
 
 echo "== release checksums"
 "$PY" - <<'PY'
@@ -249,7 +249,7 @@ if [ -n "${NDK_CC:-}" ]; then
   log=$(mktemp)
   if bash payload/build-payload.sh >"$log" 2>&1; then
     got=$("$PY" -c "import hashlib;print(hashlib.sha256(open('payload/build/libo3p.so','rb').read()).hexdigest())")
-    want=515159c8053517f49ef0a4948f56ea020153a13761ab9d43ffadfd4b1d368a97
+    want=f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15
     if [ "$got" = "$want" ]; then ok "libo3p.so sha256 matches reference"; else bad "libo3p.so sha256 $got != $want"; fi
   else
     bad "payload build failed"; tail -20 "$log" | sed 's/^/        /'
