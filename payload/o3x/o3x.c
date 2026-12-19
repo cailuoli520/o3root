@@ -1058,6 +1058,27 @@ static int distinct_run_dual_race(const struct distinct_config *config,
 							   &victim_ooo_after);
 			rmem_error = read_socket_meminfo(victim_fd, &victim_rmem,
 							 &victim_backlog);
+			/* The old child's trigger purges asynchronously. rmem can still
+			 * show the queued skb for a few ticks after the join; poll briefly
+			 * before declaring this root gate missed (target-matched behavior). */
+			if (post_info_error == 0 && victim_ooo_after != 0U &&
+			    (rmem_error != 0 || victim_rmem != 0U || victim_backlog != 0U)) {
+				unsigned int settle_ms;
+				for (settle_ms = 1U; settle_ms <= 100U; settle_ms++) {
+					unsigned int ooo_probe = 0;
+					usleep(1000);
+					post_info_error = read_ooo_packets(victim_fd, &ooo_probe);
+					if (post_info_error == 0)
+						victim_ooo_after = ooo_probe;
+					rmem_error = read_socket_meminfo(victim_fd, &victim_rmem, &victim_backlog);
+					if (post_info_error == 0 && rmem_error == 0 && victim_ooo_after != 0U &&
+					    victim_rmem == 0U && victim_backlog == 0U)
+						break;
+				}
+				printf("GATE_SETTLE %u ms=%u ooo_after=%u rmem=%u backlog=%u perr=%d merr=%d\n",
+				       attempt, settle_ms, victim_ooo_after, victim_rmem, victim_backlog, post_info_error, rmem_error);
+				fflush(stdout);
+			}
 		}
 		root_gate = usable_gate && post_info_error == 0 &&
 			victim_ooo_after != 0U && rmem_error == 0 &&
