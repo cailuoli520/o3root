@@ -2175,22 +2175,16 @@ static void p2_trace_quiesce(void)
 	(void)p2_trace_write("/sys/kernel/tracing/tracing_on", "0");
 	/* Bulk-disable the irq group, which also turns off the built-in IRQ
 	 * events. Only sbr/pcr/pco are individually re-enabled below. */
-	(void)p2_trace_write("/sys/kernel/tracing/events/irq/enable", "0");
+	(void)p2_trace_write("/sys/kernel/tracing/events/cgroup/enable", "0");
 }
 
 static void p2_trace_clear_and_rearm(void)
 {
-	static const char *const own_events[] = {
-		"/sys/kernel/tracing/events/irq/sbr/enable",
-		"/sys/kernel/tracing/events/irq/pcr/enable",
-		"/sys/kernel/tracing/events/irq/pco/enable",
-	};
-	unsigned int i;
-
 	(void)p2_trace_write("/sys/kernel/tracing/tracing_on", "0");
 	(void)p2_trace_write("/sys/kernel/tracing/trace", "\n");
-	for (i = 0; i < sizeof(own_events) / sizeof(own_events[0]); i++)
-		(void)p2_trace_write(own_events[i], "1");
+	/* Per-event files are root-only on this device; the cgroup group switch is
+	 * writable and keeps the irq built-ins (and any leftovers there) off. */
+	(void)p2_trace_write("/sys/kernel/tracing/events/cgroup/enable", "1");
 	(void)p2_trace_write("/sys/kernel/tracing/tracing_on", "1");
 }
 
@@ -2200,19 +2194,15 @@ static void p2_trace_clear_and_rearm(void)
 static int p2_trace_setup(void)
 {
 	static const char *const remove_defs[] = {
-		"-:irq/cc\n", "-:irq/sbr\n", "-:irq/kf\n", "-:irq/shr\n", "-:irq/kfr\n", "-:irq/pcr\n", "-:irq/pco\n"
+		"-:irq/cc\n", "-:irq/sbr\n", "-:irq/kf\n", "-:irq/shr\n", "-:irq/kfr\n", "-:irq/pcr\n", "-:irq/pco\n",
+		"-:cgroup/sbr\n", "-:cgroup/pcr\n", "-:cgroup/pco\n"
 	};
 	static const char *const add_defs[] = {
-		"p:irq/sbr skb_rbtree_purge root=$arg1:u64 node=+0($arg1):u64\n",
-		"r:irq/pcr prepare_creds ret=$retval:u64\n",
-		"p:irq/pco __arm64_sys_getuid o0=@__per_cpu_offset:u64 o1=@__per_cpu_offset+8:u64 o2=@__per_cpu_offset+16:u64 o3=@__per_cpu_offset+24:u64 o4=@__per_cpu_offset+32:u64 o5=@__per_cpu_offset+40:u64 o6=@__per_cpu_offset+48:u64 o7=@__per_cpu_offset+56:u64 o8=@__per_cpu_offset+64:u64 o9=@__per_cpu_offset+72:u64\n"
+		"p:cgroup/sbr skb_rbtree_purge root=$arg1:u64 node=+0($arg1):u64\n",
+		"r:cgroup/pcr prepare_creds ret=$retval:u64\n",
+		"p:cgroup/pco __arm64_sys_getuid o0=@__per_cpu_offset:u64 o1=@__per_cpu_offset+8:u64 o2=@__per_cpu_offset+16:u64 o3=@__per_cpu_offset+24:u64 o4=@__per_cpu_offset+32:u64 o5=@__per_cpu_offset+40:u64 o6=@__per_cpu_offset+48:u64 o7=@__per_cpu_offset+56:u64 o8=@__per_cpu_offset+64:u64 o9=@__per_cpu_offset+72:u64\n"
 	};
 	const char *kp = "/sys/kernel/tracing/kprobe_events";
-	static const char *const own_events[] = {
-		"/sys/kernel/tracing/events/irq/sbr/enable",
-		"/sys/kernel/tracing/events/irq/pcr/enable",
-		"/sys/kernel/tracing/events/irq/pco/enable",
-	};
 	unsigned int i;
 	int rc = 0;
 
@@ -2233,17 +2223,13 @@ static int p2_trace_setup(void)
 		}
 	}
 	if ((rc = p2_trace_write("/sys/kernel/tracing/buffer_size_kb", "1024")) != 0 ||
-	    (rc = p2_trace_write("/sys/kernel/tracing/events/irq/enable", "0")) != 0) {
+	    (rc = p2_trace_write("/sys/kernel/tracing/events/cgroup/enable", "0")) != 0) {
 		fprintf(stderr, "O3X_TRACE enable rc=%d errno=%d\n", rc, errno);
 		return rc;
 	}
-	for (i = 0; i < sizeof(own_events) / sizeof(own_events[0]); i++) {
-		rc = p2_trace_write(own_events[i], "1");
-		if (rc != 0) {
-			fprintf(stderr, "O3X_TRACE own_enable[%u] rc=%d errno=%d\n",
-				i, rc, errno);
-			return rc;
-		}
+	if ((rc = p2_trace_write("/sys/kernel/tracing/events/cgroup/enable", "1")) != 0) {
+		fprintf(stderr, "O3X_TRACE group_enable rc=%d errno=%d\n", rc, errno);
+		return rc;
 	}
 	if ((rc = p2_trace_write("/sys/kernel/tracing/tracing_on", "1")) != 0) {
 		fprintf(stderr, "O3X_TRACE on rc=%d errno=%d\n", rc, errno);
@@ -2254,7 +2240,7 @@ static int p2_trace_setup(void)
 		return rc;
 	}
 	(void)syscall(SYS_getuid);
-	printf("O3X_TRACE probes=sbr,pcr,pco timing_extra=none comm=%s buffer_kb=1024 rc=0\n", g_trace_own_comm);
+	printf("O3X_TRACE group=cgroup probes=sbr,pcr,pco timing_extra=none comm=%s buffer_kb=1024 rc=0\n", g_trace_own_comm);
 	fflush(stdout);
 	return 0;
 }
