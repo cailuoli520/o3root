@@ -71,17 +71,17 @@ final class DeviceNames {
     }
 
     static String supportedDetail() {
-        return "O3 主力机型（CVE-2026-98260 默认链 / CVE-2026-99491 Wacom 实验链 + 伴生隐藏）：\n"
-                + "• Xiaomi Pad 9 Pro Max（yingtian）— 已完成 CVE-2026-98260 默认链与 CVE-2026-99491 实验链真机验证\n"
-                + "• Xiaomi 18 Fold（lhasa）— 与 yingtian 同一内核镜像，门禁放行（未单独真机验证）\n\n"
+        return "O3 主力机型（CVE-2026-98260 默认链 / CVE-2026-99491 Wacom 链 + 伴生隐藏）：\n"
+                + "• Xiaomi Pad 9 Pro Max（yingtian）— 旧 O3 默认链与 Wacom 链均已真机验证；beta 内核默认启用 Wacom 主链\n"
+                + "• Xiaomi 18 Fold（lhasa）— 与 yingtian 同一内核镜像（未单独真机验证）\n\n"
                 + "O1 实验性机型（dijun / jinghu / violin）：\n"
                 + "• Xiaomi Pad 7 Ultra（jinghu）— 社区实测通过（影子表 / skip-KSU）\n"
                 + "• Xiaomi 15S Pro（dijun）/ Xiaomi Pad 7S Pro（violin）— 同系列门禁放行（未真机验证）\n\n"
-                + "O3 目标内核（默认链 + Wacom 实验链）：\n" + Main.EXPECT_KERNEL
-                + "\n\nO3 beta 候选内核（仅 CVE-2026-99491 Wacom 实验链；默认链已禁用）：\n"
+                + "O3 正式内核（默认链 + Wacom 可选链）：\n" + Main.EXPECT_KERNEL
+                + "\n\nO3 beta 内核（默认链已禁用，仅 CVE-2026-99491 Wacom 链）：\n"
                 + KernelPolicy.BETA_O3_KERNEL + "\n"
-                + "• yingtian beta — 已完成 Wacom 实验链与伴生隐藏本地实测（仍为实验候选，含已知非致命 cred 窗口 Oops）\n"
-                + "• lhasa beta — 同内核静态候选，未真机验证";
+                + "• yingtian beta — Wacom 主链默认启用（含已知非致命 cred 窗口 Oops；伴生 LSPosed 隐藏默认关闭，可按需开启）\n"
+                + "• lhasa beta — 未验证静态候选，需手动开启开关（未单独真机验证）";
     }
 
     static String friendlyFork(String fork) {

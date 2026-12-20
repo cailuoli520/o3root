@@ -79,6 +79,16 @@ public class PayloadRunner implements Runnable {
         this.wacomAllowUnverified = allowUnverified;
     }
 
+    static String buildWacomEnv(String wd, String handoff, boolean allowUnverified) {
+        String env = "export O3P_ROOT_CHAIN='wacom'; "
+                + "export O3P_WACOM_DIR='" + wd + "'; "
+                + "export O3P_WACOM_HANDOFF='" + handoff + "'; ";
+        if (allowUnverified) {
+            env = env + "export O3W_ALLOW_UNVERIFIED=1; ";
+        }
+        return env;
+    }
+
     public void run() {
         try {
             loadAssets();
@@ -146,13 +156,14 @@ public class PayloadRunner implements Runnable {
                 String fsPath = stageKoBlob(wacomFsfix, wd + "/fsfix.ko", "fsfix.ko");
                 String rlPath = stageExecBlob(wacomRelink, wd + "/ksu_relink", "ksu_relink");
                 if (o3wPath != null && fcPath != null && fsPath != null && rlPath != null) {
-                    env = env + "export O3P_ROOT_CHAIN='wacom'; "
-                            + "export O3P_WACOM_DIR='" + wd + "'; "
-                            + "export O3P_WACOM_HANDOFF='" + payloadPath + "'; ";
-                    if (wacomAllowUnverified) {
-                        env = env + "export O3W_ALLOW_UNVERIFIED=1; ";
+                    env = env + buildWacomEnv(wd, payloadPath, wacomAllowUnverified);
+                    if (wacomOnly && !wacomAllowUnverified) {
+                        sink.onLine("wacom chain: 本次使用 CVE-2026-99491 Wacom 主链");
+                    } else if (wacomAllowUnverified) {
+                        sink.onLine("wacom chain: 本次使用实验性 wacom 路径（未验证候选放行）");
+                    } else {
+                        sink.onLine("wacom chain: 本次使用实验性 wacom 路径");
                     }
-                    sink.onLine("wacom chain: 本次使用实验性 wacom 路径");
                 } else {
                     sink.onLine(wacomOnly
                             ? "wacom chain: 资产推送失败（Wacom-only 模式不回退默认链）"
