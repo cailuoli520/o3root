@@ -1,10 +1,10 @@
-# Companion Compatibility and Fallbacks (`v4.4.3` Baseline / `262,304 B` Binary)
+# Companion Compatibility and Fallbacks (`v4.4.4` Baseline / `262,304 B` Binary)
 
 > Chinese primary: [`COMPANION.md`](COMPANION.md). If the two versions differ, the Chinese primary document is authoritative.
 >
 > This document covers the mainline status companion [`payload/companion/o3selhide.c`](../../payload/companion/o3selhide.c) and its app-side policy & user switch ([`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java), [`CompanionWarning.java`](../../app/src/o3/st/root1/CompanionWarning.java)).
 >
-> **Status**: **v4.4.3** (`release/o3root2-v4.4.3.apk`, `14,698,376 B`, sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`, versionCode `40403`) updates the status companion to **`262,304 B`** (sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`), adding a `selinux_inode_setxattr` label-normalization kretprobe and exposing `enable_lsp` as a user-visible switch with per-generation persistence. Signed with the official project certificate (`CN=Ennea O3V2 Patched`, SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`) for in-place upgrades; see [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) and [`../../release/RELEASE_NOTES_v4.4.3.md`](../../release/RELEASE_NOTES_v4.4.3.md).
+> **Status**: **v4.4.4** (`release/o3root2-v4.4.4.apk`, `14,702,472 B`, sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`, versionCode `40404`) updates the status companion to **`262,304 B`** (sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`), adding a `selinux_inode_setxattr` label-normalization kretprobe and exposing `enable_lsp` as a user-visible switch with per-generation persistence. Signed with the official project certificate (`CN=Ennea O3V2 Patched`, SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`) for in-place upgrades; see [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) and [`../../release/RELEASE_NOTES_v4.4.3.md`](../../release/RELEASE_NOTES_v4.4.3.md).
 
 ## 1. Design boundaries
 

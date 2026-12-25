@@ -3,6 +3,16 @@
 > English version: [`CHANGELOG.en.md`](CHANGELOG.en.md). 若中英文存在差异，以中文主版为准。
 > 本文件是**全版本演变与发布校验指纹的唯一记录处**，按版本号严格倒序排列。技术细节与设计分析见 [`docs/tech/`](docs/tech/ARCHITECTURE.md) 与 [`docs/research/`](docs/research/README.md)。
 
+## v4.4.4 — 2026-12-25（公开发布）
+
+> 简短对比（v4.4.3 → v4.4.4）：[`release/SHORT_CHANGELOG_v4.4.4.md`](release/SHORT_CHANGELOG_v4.4.4.md)
+
+- **修复 Wacom 链下 AVF Linux 终端 `vsock` 创建失败（`-13 Permission denied`）（`a8c5bcb`）**：定位 `payload/o3w/o3w.c` 临时清零 `selinux_state.enforcing` 时附带清零相邻的 `selinux_state.policycap[0..4]` 缓存字节（含 `extended_socket_class`、`open_perms`、`network_peer_controls`），而 KernelSU 仅恢复 `enforcing=1` 导致新建 `AF_VSOCK` 回退成通用 `socket` 类。现由 `o3w`（`36,792 B` / `a0cc2e94…`）读取 14 项 `/sys/fs/selinux/policy_capabilities/*` 并经模块参数 `sel_addr`/`polcap_mask`/`polcap_valid` 传给升级后的 `fsfix.ko`（`192,024 B` / `008d958a…`），同步写回 `selinux_state.policycap[0..13]` 并输出 `POLCAP_RESTORE` 日志（UI 日志白名单同步放行 `POLCAP_RESTORE` 与 `FS_RESTORE`）。
+- **`yingtian` Beta（`OS4.0.100.1` / `gc3cd730ba182`）Wacom 链转正为主链、`lhasa` Beta 隔离为未验证候选（`d08ece0`、`a8c5bcb`）**：`o3w` 新增 `ro.product.device` 机型门控，Beta 内核下仅 `yingtian` 自动晋升为 `O3-beta-gc3cd730ba182-yingtian-wacom`（`verified=1`，无需 `O3W_ALLOW_UNVERIFIED=1`），`lhasa` 及其他机型保持 `verified=0`；App 前端（`KernelPolicy` / `DeviceNames` / `WacomWarning` / `PayloadRunner` / `Main`）同步将 `yingtian` beta 设为默认启用主链（角标 `v4.4.4 · 99491 主链`），`lhasa` beta 保留独立偏好键与未验证确认弹窗；`m3sh` 调用改用 `log_file=0` 避免截断 `o3w.log`。
+- **产物**：`release/o3root2-v4.4.4.apk` `14,702,472 B`，sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`，versionCode `40404` / versionName `4.4.4`，官方证书 `454260ca…09953`；`libo3p.so`（`f164cca6…`）、`ksu-manager.apk`（`b4a059ac…`）、`o3selhide.ko`（`7a98a707…`）、`ksu_relink`（`5e1dffc0…`）与 `o3ksu_shadow.ko`（`1acab527…`）均与 `v4.4.3` 逐字节一致。`KernelPolicyTest` 29/29、`PayloadRunnerGateTest`、`WacomPromotionPolicyTest` 15/15 与 `VERIFY_BETA=1`（`4.4.4-o1-test / 40405`）全项通过。
+- **真机验证（2026-12-25，`yingtian` beta，`OS4.0.100.1` / `gc3cd730ba182`）**：同签名原位覆盖升级通过（`firstInstallTime` 与 `enable_lsp=1` 保留，设备 `base.apk` 回读哈希一致）；冷重启 `371efe01-…` 实测 `O3W_PROFILE name=O3-beta-gc3cd730ba182-yingtian-wacom device=yingtian is_o1=0 verified=1`、`POLCAP_RESTORE valid=0x3fff mask=0x3a27`、`FS_RESTORE OK`、`COMPANION_MODULE_LIVE=1`、`kernelsu` 在线、`SukiSU Nova` 工作中、全程 `Enforcing`、`boot_id` 未变；AVF Linux 终端（`com.android.virtualization.terminal`）在 `Enforcing` 下第 1 次启动 → `force-stop`（2 秒退出）→ 第 2 次启动均拉起 `crosvm_debian` 并进入 `droid@debian: ~`（`errors_13=0`）。
+- **边界**：因 `adb shell` 未获 `su` 授权，`dmesg` 权限受限，未直接捕获内核 `o3fsfix:` 原文；`lhasa` beta 仍为 `verified=0` 静态候选；旧 O3（`g805aa6adea19`）、`enable_lsp=0` 完整流程与 O1 未在本版另行复测。
+
 ## v4.4.3 — 2026-12-18（公开发布）
 
 > 简短对比（v4.4.2 → v4.4.3）：[`release/SHORT_CHANGELOG_v4.4.3.md`](release/SHORT_CHANGELOG_v4.4.3.md)

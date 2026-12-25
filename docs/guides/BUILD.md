@@ -127,9 +127,9 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
 
 | 资产 | 大小 | sha256 | 来源 |
 |---|---|---|---|
-| `o3w` | 34,720 B | `12066516…` | `payload/o3w/o3w.c`（GPL-2.0），含 `O3B_PROFILE`（`verified=0`），用 payload 的 NDK 交叉编译器构建 |
+| `o3w` | 36,792 B | `a0cc2e94…` | `payload/o3w/o3w.c`（GPL-2.0），含 `O3B_PROFILE`（`verified=0`），用 payload 的 NDK 交叉编译器构建 |
 | `fixcred.ko` | 192,960 B | `f4f34e530975a94a440625107b555de014be7e324301d0b9a610f0b11799cfc9` | 自研内核模块：在内核上下文把当前进程的 `cred` / `real_cred` 修到一致 |
-| `fsfix.ko` | 189,280 B | `d4f618a1fec0a575e6768bbe57a3e54efcd88adb1ddffc7474c2f77ede25e6a8` | 自研内核模块：还原本链临时改写的 `file_systems` 全局 |
+| `fsfix.ko` | 192,024 B | `008d958a4b9409e5452fed8ee295f354e7c75133e33465558e0cf95d68c6b177` | 自研内核模块（v4.4.4 更新）：还原本链临时改写的 `file_systems` 全局与 `selinux_state.policycap[]` 缓存位 |
 | `ksu_relink` | 11,768 B | `5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe` | 自研 ELF 重链接 + `finit_module` 工具 |
 
 构建与更新时：
@@ -138,7 +138,7 @@ v4.2.0 起发布 APK 还带一条默认关闭的 wacom UAF 链所需资产。`ap
 - `fixcred.ko` / `fsfix.ko` 是内核模块，必须用与目标内核一致的 DDK/clang 与
   vermagic 构建；`ksu_relink` 的调用形式是
   `ksu_relink <ko-in> <ko-out> [module-args...]`，在设备上按运行时 kallsyms 重链接
-  后再 `finit_module`（`fsfix.ko` 需要 `fs_addr=… sysfs_addr=…` 参数）。
+  后再 `finit_module`（`fsfix.ko` 需要 `fs_addr=… sysfs_addr=…` 参数，v4.4.4 起另支持 `sel_addr=… polcap_mask=… polcap_valid=…`）。
 - 四个资产必须与 APK `assets/` 内文件逐字节一致；`payload/o3w/prebuilt/` 随仓库
   提交，`payload/o3w/build/` 是本地构建目录（已 `.gitignore`）。参考 APK 内四个
   资产的哈希见“可复现性”。
@@ -230,11 +230,11 @@ App 的运行日志区支持三档展示过滤（全部 / 重要 / 关键）；*
 
 ## 可复现性与测试变体
 
-当前参考发布（**v4.4.3**，[`release/o3root2-v4.4.3.apk`](../../release/o3root2-v4.4.3.apk)）：
+当前参考发布（**v4.4.4**，[`release/o3root2-v4.4.4.apk`](../../release/o3root2-v4.4.4.apk)）：
 
-- APK：`14,698,376` 字节，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403` / versionName `4.4.3`，官方发布证书 `CN=Ennea O3V2 Patched`（SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`）。
-- 载荷与原生资产：`libo3p.so`（`2,137,860 B`，`f164cca6…`，v4.4.3 回退 KSU v3.3.1，NDK r28c API 28 重建与 v4.4.1 逐字节一致）；v4.4.3 更新资产：`assets/o3selhide.ko`（`262,304 B`，`7a98a707…`）、`assets/o3w`（`34,720 B`，`12066516…`）、`assets/ksu-manager.apk`（`13,637,206 B`，`b4a059ac…`，v3.3.1 / `32680`）；沿用资产：`assets/o3ksu_shadow.ko`（`19,288 B`，`1acab527…`）、`fixcred.ko`（`192,960 B`）、`fsfix.ko`（`189,280 B`）、`ksu_relink`（`11,768 B`）。历史各版本指纹见 [`../../CHANGELOG.md`](../../CHANGELOG.md) 与 [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt)。
+- APK：`14,702,472` 字节，sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`，versionCode `40404` / versionName `4.4.4`，官方发布证书 `CN=Ennea O3V2 Patched`（SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`）。
+- 载荷与原生资产：`libo3p.so`（`2,137,860 B`，`f164cca6…`，v4.4.3 回退 KSU v3.3.1，NDK r28c API 28 重建与 v4.4.1 逐字节一致）；v4.4.3 更新资产：`assets/o3selhide.ko`（`262,304 B`，`7a98a707…`）、`assets/o3w`（`36,792 B`，`a0cc2e94…`）、`assets/ksu-manager.apk`（`13,637,206 B`，`b4a059ac…`，v3.3.1 / `32680`）；沿用资产：`assets/o3ksu_shadow.ko`（`19,288 B`，`1acab527…`）、`fixcred.ko`（`192,960 B`）、`fsfix.ko`（`192,024 B`）、`ksu_relink`（`11,768 B`）。历史各版本指纹见 [`../../CHANGELOG.md`](../../CHANGELOG.md) 与 [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt)。
 - 测试变体构建（带隐藏控制台，不对外发布）：
-  `BETA=1 BETA_VERSION=4.4.3-o1-test BETA_CODE=40404 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.4-o1-test BETA_CODE=40405 bash app/build.sh`
   同时校验正式版与测试版：`VERIFY_BETA=1 bash scripts/verify.sh`（Windows Git Bash 下加 `PY=python`）。
 - `app/build.sh` 每次重打包并签名会产生不同的整包 APK 哈希；离线复现请直接比对包内 `classes*.dex`、`lib/arm64-v8a/libo3p.so` 与 `assets/` 字节哈希。

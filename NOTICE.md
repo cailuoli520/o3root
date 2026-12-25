@@ -5,7 +5,7 @@
 本仓库是安全研究工具。请只在你本人拥有的硬件上运行。仓库内置或构建时依赖的若干
 组件属于第三方软件，各有自己的许可证与再分发条件。
 
-> **状态基线（v4.4.3，2026-12-18）**：v4.4.3 新增 HyperOS `OS4.0.100.1` Beta 内核 Wacom-only 候选支持（`o3w` `34,720 B`，`12066516…`）、升级 companion（`o3selhide.ko` `262,304 B`，`7a98a707…`，新增 `selinux_inode_setxattr` 实时标签规范化与前端可见开关），并因上游 `tiann/KernelSU#4093` 将随包 `tiann/KernelSU` LKM（`375,328 B`）与管理器 APK（`v3.3.1` / `32680`，`13,637,206 B`）回退至稳定版 `v3.3.1`；其余第三方 LKM、O1 垫片与许可证范围均无变化。
+> **状态基线（v4.4.4，2026-12-25）**：v4.4.3 新增 HyperOS `OS4.0.100.1` Beta 内核 Wacom-only 候选支持（`o3w` `36,792 B`，`a0cc2e94…`）、升级 companion（`o3selhide.ko` `262,304 B`，`7a98a707…`，新增 `selinux_inode_setxattr` 实时标签规范化与前端可见开关），并因上游 `tiann/KernelSU#4093` 将随包 `tiann/KernelSU` LKM（`375,328 B`）与管理器 APK（`v3.3.1` / `32680`，`13,637,206 B`）回退至稳定版 `v3.3.1`；其余第三方 LKM、O1 垫片与许可证范围均无变化。
 > v4.2.0（2026-11-25）新增可选、实验性的 wacom UAF 提权链：随 APK assets 多分发
 > `o3w`（本仓库 GPL-2.0 源码构建，源码 `payload/o3w/o3w.c`）、`fixcred.ko` / `fsfix.ko`
 > （本仓库自有 GPL-2.0 内核模块）与 `ksu_relink`（本仓库自有重链接工具）；后三者的源码由
@@ -104,10 +104,10 @@
   `filter_ksu` + `access` 响应 `seqno` 改写 + `selinux_inode_setxattr` 标签规范化 + 受门控/可切换 `enable_lsp` 入口处理）；v4.0.1 起随 APK assets 分发（v4.0.1 为
   status-only 版 211,440 B，v4.1.0 为 222,256 B）。
 - `payload/o3w/prebuilt/`（v4.2.0 可选 wacom 链，均为本仓库自有、GPL-2.0）：
-  - `o3w`（v4.4.3：34,720 B，sha256 `12066516…`，含 `O3B_PROFILE`；v4.3.1–v4.4.2 为 34,056 B，`feca62b7…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
+  - `o3w`（v4.4.4：36,792 B，sha256 `a0cc2e94…`，含 `yingtian` beta `verified=1` 门控与 `policycap` 读取；v4.3.1–v4.4.2 为 34,056 B，`feca62b7…`）—— 链实现，由 `payload/o3w/o3w.c` 构建；
   - `fixcred.ko`（192,960 B，sha256 `f4f34e53…`）—— 在内核上下文把当前进程的
     `cred` / `real_cred` 修到一致；
-  - `fsfix.ko`（189,280 B，sha256 `d4f618a1…`）—— 还原被临时改写的 `file_systems` 全局；
+  - `fsfix.ko`（v4.4.4：192,024 B，sha256 `008d958a…`）—— 还原被临时改写的 `file_systems` 全局与 `selinux_state.policycap[]` 缓存位；
   - `ksu_relink`（11,768 B，sha256 `5e1dffc0…`）—— ELF 重链接 + `finit_module` 工具。
   以上四个资产随 APK assets 分发（`o3w.c` 源码在本仓库内；其余源码由维护者持有）。
   再分发这些二进制时请按 GPL-2.0 满足对应的源码提供义务。

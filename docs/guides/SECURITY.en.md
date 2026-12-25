@@ -2,9 +2,9 @@
 
 > Chinese primary: [`SECURITY.md`](SECURITY.md). If the two versions differ, the Chinese primary document is authoritative.
 
-**Scope:** current public release **v4.4.3** (2026-12-18, `release/o3root2-v4.4.3.apk`, 14,698,376 B, sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`, versionCode `40403`, official signer `CN=Ennea O3V2 Patched`). v4.4.3 adds HyperOS `OS4.0.100.1` Beta (`gc3cd730ba182`) Wacom-only candidate support, updates `o3selhide.ko` (`262,304 B`, `7a98a707…`, adding `selinux_inode_setxattr` label normalization) and exposes `enable_lsp` as a user-visible switch (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)), and reverts bundled `tiann/KernelSU` to official `v3.3.1` (`32680`) due to upstream `tiann/KernelSU#4093`. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
+**Scope:** current public release **v4.4.4** (2026-12-25, `release/o3root2-v4.4.4.apk`, 14,702,472 B, sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`, versionCode `40404`, official signer `CN=Ennea O3V2 Patched`). v4.4.3 adds HyperOS `OS4.0.100.1` Beta (`gc3cd730ba182`) Wacom-only candidate support, updates `o3selhide.ko` (`262,304 B`, `7a98a707…`, adding `selinux_inode_setxattr` label normalization) and exposes `enable_lsp` as a user-visible switch (see [`../tech/COMPANION.en.md`](../tech/COMPANION.en.md)), and reverts bundled `tiann/KernelSU` to official `v3.3.1` (`32680`) due to upstream `tiann/KernelSU#4093`. Earlier release deltas live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md).
 
-> **v4.3.3–v4.4.3 UI & safety clarifications:**
+> **v4.3.3–v4.4.4 UI & safety clarifications:**
 > - On HyperOS Beta kernel `gc3cd730ba182` (default `CVE-2026-98260` patched upstream), the app disables the default chain with zero silent fallback and runs only via the user-enabled Wacom chain (`O3B_PROFILE`, `verified=0`, explicit `O3W_ALLOW_UNVERIFIED=1`);
 > - A user-visible companion hiding switch + confirmation dialog is now exposed per kernel generation (legacy O3 default ON, Beta default OFF, O1 locked OFF);
 > - O1 shadow mode **explicitly disables the Wacom chain toggle** (ignores any saved `wacom_chain` preference without clearing it);

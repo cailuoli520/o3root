@@ -2,9 +2,9 @@
 
 > English version: [`SECURITY.en.md`](SECURITY.en.md). 若中英文存在差异，以中文主版为准。
 
-**适用范围：** 当前正式版 **v4.4.3**（2026-12-18，`release/o3root2-v4.4.3.apk`，14,698,376 B，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403`，官方证书 `CN=Ennea O3V2 Patched`）。v4.4.3 新增 HyperOS `OS4.0.100.1` Beta 内核（`gc3cd730ba182`）Wacom-only 候选支持、升级伴生模块 `o3selhide.ko`（`262,304 B` / `7a98a707…`，新增 `selinux_inode_setxattr` 标签规范化）并将 `enable_lsp` 开放为用户可见开关（见 [`../tech/COMPANION.md`](../tech/COMPANION.md)），同时因上游 `tiann/KernelSU#4093` 将内置 `tiann/KernelSU` 回退至官方 `v3.3.1`（`32680`）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
+**适用范围：** 当前正式版 **v4.4.4**（2026-12-25，`release/o3root2-v4.4.4.apk`，14,702,472 B，sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`，versionCode `40404`，官方证书 `CN=Ennea O3V2 Patched`）。v4.4.3 新增 HyperOS `OS4.0.100.1` Beta 内核（`gc3cd730ba182`）Wacom-only 候选支持、升级伴生模块 `o3selhide.ko`（`262,304 B` / `7a98a707…`，新增 `selinux_inode_setxattr` 标签规范化）并将 `enable_lsp` 开放为用户可见开关（见 [`../tech/COMPANION.md`](../tech/COMPANION.md)），同时因上游 `tiann/KernelSU#4093` 将内置 `tiann/KernelSU` 回退至官方 `v3.3.1`（`32680`）。历史版本行为差异见 [`../../CHANGELOG.md`](../../CHANGELOG.md)。
 
-> **v4.3.3–v4.4.3 交互与安全边界更新**：
+> **v4.3.3–v4.4.4 交互与安全边界更新**：
 > - HyperOS Beta 内核（`gc3cd730ba182`）已合入默认 `CVE-2026-98260` 修复，App 自动禁用默认链且绝不静默回退，仅在用户主动开启「Wacom 实验链（`CVE-2026-99491`）」后经 `O3B_PROFILE`（`verified=0`，由 App 显式传入 `O3W_ALLOW_UNVERIFIED=1`）执行；
 > - 选项卡新增用户可见「伴生 LSPosed / SELinux 隐藏」开关与边界确认弹窗（旧 O3 默认开、Beta 默认关、O1 固定关）；
 > - O1 影子模式**明确禁用实验性 Wacom 内核链**（忽略持久化的 `wacom_chain` 偏好，不再展示或允许触发）；

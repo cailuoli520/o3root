@@ -3,7 +3,7 @@
 > Chinese primary: [`ARCHITECTURE.md`](ARCHITECTURE.md). If the two versions differ, the Chinese primary document is authoritative.
 
 This document describes the exploit chains and the Android/KernelSU packaging
-baseline as of **v4.4.3** (versionCode `40403`). Everything here is specific to
+baseline as of **v4.4.4** (versionCode `40404`). Everything here is specific to
 the target profiles below; see [Kernel profile](#kernel-profile) for the
 constants and porting steps.
 
@@ -13,7 +13,7 @@ constants and porting steps.
   `gc3cd730ba182` (upstream fix applied).
 - **Optional Wacom HID UAF chain (`v4.2.0+`; Beta extended in `v4.4.3`)**:
   supports legacy O3 `yingtian` (default OFF) and HyperOS `OS4.0.100.1` Beta
-  kernel `gc3cd730ba182` (sole feasible path via `o3w` `34,720 B` `O3B_PROFILE`
+  kernel `gc3cd730ba182` (sole feasible path via `o3w` `36,792 B` `O3B_PROFILE`
   with `O3W_ALLOW_UNVERIFIED=1`; locally hardware-tested on `yingtian` beta,
   static-only on `lhasa` beta); ignores custom `.ko` when enabled; explicitly
   disabled in O1 shadow mode since v4.3.3.
@@ -21,7 +21,7 @@ constants and porting steps.
   adding `selinux_inode_setxattr` label normalization kretprobe on top of v4.3.2
   `enable_lsp` + `system_server/self` single-bit `execmem` clear); app-side
   user-visible toggle and boundary dialog live in `CompanionPolicy` + `CompanionWarning`.
-- **App architecture (`v4.3.3–v4.4.3`)**: `KernelPolicy` joint kernel/chain gate, synchronized single-source `RunStatus`, process-wide `PayloadCoordinator` preserving execution/logs/`logFilter` across Activity recreation and deduplicating status lines, probe-based `AssetStore`, lock-guarded `LogStore` / on-demand `LogWriter`, `CustomKoStore`, `CompanionPolicy` / `CompanionWarning`, async `DiagnosticsTask`, `ClickSupportedDevices` popup, symmetric dual-chain & Beta header badges, tablet landscape 42/58 two-column UI + portrait `640dp` max-width centering with `WindowInsets`, and bundled `tiann/KernelSU` reverted to `v3.3.1 (32680)` (see [App packaging](#app-packaging)).
+- **App architecture (`v4.3.3–v4.4.4`)**: `KernelPolicy` joint kernel/chain gate, synchronized single-source `RunStatus`, process-wide `PayloadCoordinator` preserving execution/logs/`logFilter` across Activity recreation and deduplicating status lines, probe-based `AssetStore`, lock-guarded `LogStore` / on-demand `LogWriter`, `CustomKoStore`, `CompanionPolicy` / `CompanionWarning`, async `DiagnosticsTask`, `ClickSupportedDevices` popup, symmetric dual-chain & Beta header badges, tablet landscape 42/58 two-column UI + portrait `640dp` max-width centering with `WindowInsets`, and bundled `tiann/KernelSU` reverted to `v3.3.1 (32680)` (see [App packaging](#app-packaging)).
 
 ## Target profile
 
@@ -658,7 +658,7 @@ unsupported elsewhere. Root is per-boot. Artifacts:
 a7e9746acd94303e4c98bfa8d6e87630247f0140db8e0b2b66e0b0fa2d5e3f85`,
 versionCode 40200 / versionName `4.2.0`, tag `v4.2.0`; wacom assets `o3w`
 34,416 B `sha256 5aeaa02b…`, `fixcred.ko` 192,960 B `sha256 f4f34e53…`,
-`fsfix.ko` 189,280 B `sha256 d4f618a1…`, `ksu_relink` 11,768 B `sha256
+`fsfix.ko` 192,024 B `sha256 008d958a…`, `ksu_relink` 11,768 B `sha256
 5e1dffc0…`; design, porting log and the M5 result are in
 [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md).
 
@@ -726,13 +726,13 @@ alive for the rest of the boot:
 
 ## App packaging
 
-- **Core packaging (`v4.4.3` / versionCode `40403`)**: The app (`o3root2.apk`,
+- **Core packaging (`v4.4.4` / versionCode `40404`)**: The app (`o3root2.apk`,
   package `o3.st.root1`, display name `Oxygen Root`) talks to Shizuku via
   `dev.rikka.shizuku:api/provider/aidl/shared`. The payload ships as
   `lib/arm64-v8a/libo3p.so` (`extractNativeLibs=true` keeps it executable) and is
   copied to `/data/local/tmp/o3p_<millis>.bin` on launch; bundled `tiann/KernelSU`
   is reverted to `v3.3.1 (32680)` in v4.4.3 due to upstream `#4093`.
-- **Process-level coordination & Activity rebinding (`v4.3.3–v4.4.3`)**:
+- **Process-level coordination & Activity rebinding (`v4.3.3–v4.4.4`)**:
   - `KernelPolicy` decides legacy O3 (default + optional Wacom) vs. HyperOS Beta
     `gc3cd730ba182` (Wacom-only, default chain blocked with no silent fallback),
     driving badges, gate hints, and explicit `O3W_ALLOW_UNVERIFIED=1`.
@@ -756,7 +756,7 @@ alive for the rest of the boot:
   - `DiagnosticsTask` builds the diagnostic archive off the UI thread and shares
     it through the read-only `ContentProvider` (`o3.st.root1.logs`,
     `exported=false`).
-- **Two-column tablet UI & `WindowInsets` (`v4.4.0–v4.4.3`)**:
+- **Two-column tablet UI & `WindowInsets` (`v4.4.0–v4.4.4`)**:
   `screenWidthDp >= 720 && screenWidthDp > screenHeightDp` switches to a full-width
   header + left-42% control panel + right-58% full-height log panel; portrait
   tablets (`>= 600dp`) center within a `640dp` max width and narrow phones stay

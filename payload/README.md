@@ -13,7 +13,7 @@ wacom UAF 链（默认关闭，见下文“可选的 wacom 链”）。
 export NDK_CC=/path/to/ndk/toolchains/llvm/prebuilt/<host>/bin/aarch64-linux-android35-clang
 bash build-payload.sh
 # -> build/o3p.bin      （载荷可执行文件）
-# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；v4.4.3 基线 2,137,860 B，sha256 f164cca6…）
+# -> build/libo3p.so    （载荷 + 四种 KernelSU 系 LKM + 条目表/trailer；v4.4.4 基线 2,137,860 B，sha256 f164cca6…）
 #                       （status companion o3selhide.ko 与 wacom 链资产不在容器内，
 #                        均由 APK assets 单独打包，见下文）
 ```
@@ -187,12 +187,12 @@ timer 树引用未拥有页面的任务，而是打印
 | `shadow/o3ksu_shadow.ko` | `android17-6.18` 预编译垫片（19,288 B），影子模式下由载荷加载。 |
 | `shadow/Makefile`、[`shadow/README.md`](shadow/README.md) | 垫片构建方法与集成说明。 |
 | `companion/o3selhide.c` | status companion（GPL-2.0）：SELinux status 页伪造、`hide_self`、`filter_ksu`、`enable_lsp` 门控；不在 `libo3p.so` 容器内。 |
-| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.4.3：`262,304 B`，`sha256 7a98a707…`），随公开 APK（`release/o3root2-v4.4.3.apk`，`14,698,376 B` / versionCode `40403`）的 `assets` 分发，载荷在 KSU 之前加载。 |
+| `companion/o3selhide.ko` | `android17-6.18` 预编译 companion（v4.4.3 起沿用至 v4.4.4：`262,304 B`，`sha256 7a98a707…`），随公开 APK（`release/o3root2-v4.4.4.apk`，`14,702,472 B` / versionCode `40404`）的 `assets` 分发，载荷在 KSU 之前加载。 |
 | `companion/Makefile` | companion 构建方法（`make -C payload/companion`，与 shadow 用同一个 DDK 树）。 |
 | `o3w/o3w.c` | 可选 wacom UAF 链实现（GPL-2.0，约 51 KB C）：UHID anchor 泄漏 slide、三次 UAF 写（`panic_on_oops` / SELinux permissive / `file_systems` 任意读）、cred 替换、`fixcred`/`fsfix`/companion/KSU 加载；v4.4.3 新增 Beta 内核 `O3B_PROFILE`（`verified=0`）。 |
-| `o3w/prebuilt/o3w` | `android17-6.18` 预编译链（v4.4.3：`34,720 B`，sha256 `12066516…`，含旧 O3 / O1 / Beta `O3B_PROFILE`），随 APK `assets` 分发。 |
+| `o3w/prebuilt/o3w` | `android17-6.18` 预编译链（v4.4.4：`36,792 B`，sha256 `a0cc2e94…`，含旧 O3 / O1 / Beta `O3B_PROFILE`），随 APK `assets` 分发。 |
 | `o3w/prebuilt/fixcred.ko` | 内核上下文修复 `cred`/`real_cred` 的模块（192,960 B，sha256 `f4f34e53…`），wacom 链经 memfd `finit_module` 加载。 |
-| `o3w/prebuilt/fsfix.ko` | 还原被临时改写的 `file_systems` 全局（189,280 B，sha256 `d4f618a1…`），wacom 链经 `ksu_relink` 加载并校验。 |
+| `o3w/prebuilt/fsfix.ko` | 还原被临时改写的 `file_systems` 全局与 `selinux_state.policycap[]` 缓存位（v4.4.4：192,024 B，sha256 `008d958a…`），wacom 链经 `ksu_relink` 加载并校验。 |
 | `o3w/prebuilt/ksu_relink` | ELF 重链接 + `finit_module` 工具（11,768 B，sha256 `5e1dffc0…`）；`fsfix.ko`、companion 与 KernelSU LKM 都经它加载。 |
 | `lkm/lkm-aarch64-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU v3.3.1 LKM（GPL-3.0） |
 | `lkm/aarch64-next-…kernelsu.ko` | `android17-6.18` 的官方 KernelSU-Next v3.4.2 LKM（GPL-3.0） |
@@ -213,7 +213,7 @@ timer 树引用未拥有页面的任务，而是打印
   pending/tail 字节），`initialized`/`policycap[]` 原样保留，所以重新开启 Enforcing 是安全的，App
   不再带恢复守护。只有旧 `O3P_SELDIRTY=1` 路径会破坏 `policycap[]`（第 2..7
   字节），并在 Enforcing 回来时可能弄坏网络；见 [`../docs/guides/SECURITY.md`](../docs/guides/SECURITY.md)。
-- **v4.4.3 参考构建**：`libo3p.so` `2,137,860 B`（sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`，与 v4.4.1 逐字节一致）、status companion `262,304 B`（`7a98a707…`）、shadow shim `19,288 B`（`1acab527…`）、Wacom 预编译资产 `o3w` `34,720 B`（`12066516…`）/ `fixcred.ko` `192,960 B` / `fsfix.ko` `189,280 B` / `ksu_relink` `11,768 B`。早期历史版本哈希见 [`../CHANGELOG.md`](../CHANGELOG.md)。
+- **v4.4.4 参考构建**：`libo3p.so` `2,137,860 B`（sha256 `f164cca6d2cffd5cae961318042c6f4c292fee15f7a29178997a7c5cca45ec15`，与 v4.4.1 逐字节一致）、status companion `262,304 B`（`7a98a707…`）、shadow shim `19,288 B`（`1acab527…`）、Wacom 预编译资产 `o3w` `36,792 B`（`a0cc2e94…`）/ `fixcred.ko` `192,960 B` / `fsfix.ko` `192,024 B` / `ksu_relink` `11,768 B`。早期历史版本哈希见 [`../CHANGELOG.md`](../CHANGELOG.md)。
   影子模式下载荷先把内置 tiann v3.3.1 LKM 的 `tracepoint_probe_register_prio`
   调用改写成 `mov w0,#0` 并清除该 `CALL26` 重定位（`R_AARCH64_NONE`）（日志 `KSU_TP_NOP n=1`），加载 LKM 后再加载垫片：垫片把 469
   项表复制进模块内存、把 dispatcher 槽指向 KernelSU 的 dispatcher、kprobe

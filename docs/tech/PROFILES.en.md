@@ -2,7 +2,7 @@
 
 > Chinese primary: [`PROFILES.md`](PROFILES.md). If the two versions differ, the Chinese primary document is authoritative.
 
-Oxygen Root (`v4.4.3` / versionCode `40403`) ships one APK for two very different
+Oxygen Root (`v4.4.4` / versionCode `40404`) ships one APK for two very different
 flows. This note records where they diverge, which one is verified, and when
 (not) to split them into separate build flavors or branches. Since v4.2.0 the O3
 flow has carried a second, **optional, experimental** Wacom root chain (default
@@ -22,7 +22,7 @@ companion switch and reverts bundled `tiann/KernelSU` to `v3.3.1 (32680)`.
 | Custom `.ko` | supported on default CVE-2026-98260 chain (`CustomKoStore` + `CustomKo`); ignored when wacom chain is enabled (including Beta Wacom-only) | supported in shadow mode since v4.1.0, after `O1LkmValidator` (OK/WARN/FAIL; FAIL can be forced); the v4.1.2 picker fix routes the shadow flow to that validator again |
 | Expected end state | `uid=0`, `KSU_MODULE LIVE` / `WACOM_KSU_LIVE=1`, Enforcing, network OK | shadow: `O3SHADOW_LOAD rc=0` + Enforcing, status companion loaded before KSU; fallback: rootd only, Permissive |
 | Hardware status | legacy O3 verified on `yingtian` (default reclaim-v2 8/10 + Wacom/companion regressions); `yingtian` beta (`OS4.0.100.1`) locally tested in v4.4.3 with official APK overwrite, Wacom + `enable_lsp=1` + reverted `v3.3.1` LKM (mixed `v3.3.2` manager shows red banner & no tabs, pure `v3.3.1` restores tabs; `tainted=0x1080`); `lhasa` beta stays static-only | shadow mode: community-tested once (`jinghu` / OS4.0.5.0, 2026-11-15; maintainer has not repeated it); the v4.1.0 Adaptive/custom-`.ko` paths are not O1-hardware-verified; legacy rootd: one community report (issue #2). The wacom chain is explicitly disabled in O1 shadow mode since v4.3.3 |
-| Code | default chain frozen since v3.3.7.4; v4.4.3 adds `KernelPolicy`, `CompanionWarning` user toggle, `o3selhide.ko` (`262,304 B`), `o3w` `O3B_PROFILE` (`34,720 B`), and reverts bundled KernelSU to `v3.3.1`; keeps `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, `ClickSupportedDevices` | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
+| Code | default chain frozen since v3.3.7.4; v4.4.3 adds `KernelPolicy`, `CompanionWarning` user toggle, `o3selhide.ko` (`262,304 B`), `o3w` `O3B_PROFILE` (`36,792 B`), and reverts bundled KernelSU to `v3.3.1`; keeps `PayloadCoordinator`, `AssetStore`, `LogStore`, `LogWriter`, `CustomKoStore`, `CompanionPolicy`, `DiagnosticsTask`, `ClickSupportedDevices` | payload `o3_shadow_*()`, `payload/shadow/`, `payload/companion/`, app O1 gate (`O1Profile`) + module-mode / `O1LkmValidator` UI |
 
 ## Paths and their markers
 
@@ -47,11 +47,11 @@ companion switch and reverts bundled `tiann/KernelSU` to `v3.3.1 (32680)`.
 
 ## Version and channel policy
 
-- **One stable APK** (`v4.4.3`, versionCode `40403`) carries all five paths; the
+- **One stable APK** (`v4.4.4`, versionCode `40404`) carries all five paths; the
   gate (`KernelPolicy` / `O1Profile`) decides automatically, so users never pick a profile. The optional wacom
   chain is operator-selected (App toggle: default OFF on legacy O3, sole feasible path on HyperOS Beta `gc3cd730ba182`; explicitly disabled on O1 shadow mode since v4.3.3, and ignores custom
   `.ko`). The reclaim stage / `SAFE_ABORT` configuration has remained frozen
-  since v3.3.7.4 (`8/10` on `yingtian`), while v4.4.3 updates `o3selhide.ko` (`262,304 B`) with a user-visible switch, adds Beta Wacom-only support (`o3w` `34,720 B`), and reverts bundled `tiann/KernelSU` to `v3.3.1 (32680)`.
+  since v3.3.7.4 (`8/10` on `yingtian`), while v4.4.3 updates `o3selhide.ko` (`262,304 B`) with a user-visible switch, adds Beta Wacom-only support (`o3w` `36,792 B`), and reverts bundled `tiann/KernelSU` to `v3.3.1 (32680)`.
 - O1 status is stated per path in [`../../README.en.md`](../../README.en.md),
   [`../guides/TESTING_O1.en.md`](../guides/TESTING_O1.en.md), and the release
   notes. One community run exists for O1 shadow (`jinghu` / OS4.0.5.0,

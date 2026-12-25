@@ -1,10 +1,10 @@
-# Companion 兼容性与回退（`v4.4.3` 基线 / companion `262,304 B`）
+# Companion 兼容性与回退（`v4.4.4` 基线 / companion `262,304 B`）
 
 > English version: [`COMPANION.en.md`](COMPANION.en.md). 若中英文存在差异，以中文主版为准。
 >
 > 本文描述 [`payload/companion/o3selhide.c`](../../payload/companion/o3selhide.c) 主线 status companion 与 App 策略控制（[`CompanionPolicy.java`](../../app/src/o3/st/root1/CompanionPolicy.java)、[`CompanionWarning.java`](../../app/src/o3/st/root1/CompanionWarning.java)）。
 >
-> **状态**：当前 `v4.4.3`（`release/o3root2-v4.4.3.apk`，14,698,376 B，sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`，versionCode `40403`）升级内置 status companion 至 **`262,304 B`**（sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`），新增 `selinux_inode_setxattr` 标签规范化 kretprobe 并将 `enable_lsp` 开放为用户可见开关（按内核代际独立保存偏好）；相关归档见 [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) 与 [`../../release/RELEASE_NOTES_v4.4.3.md`](../../release/RELEASE_NOTES_v4.4.3.md)。使用项目官方签名证书（`CN=Ennea O3V2 Patched`，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖升级。
+> **状态**：当前 **v4.4.4**（`release/o3root2-v4.4.4.apk`，14,702,472 B，sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`，versionCode `40404`）升级内置 status companion 至 **`262,304 B`**（sha256 `7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543`），新增 `selinux_inode_setxattr` 标签规范化 kretprobe 并将 `enable_lsp` 开放为用户可见开关（按内核代际独立保存偏好）；相关归档见 [`../../release/RELEASE_NOTES_v4.3.2.md`](../../release/RELEASE_NOTES_v4.3.2.md) 与 [`../../release/RELEASE_NOTES_v4.4.3.md`](../../release/RELEASE_NOTES_v4.4.3.md)。使用项目官方签名证书（`CN=Ennea O3V2 Patched`，证书 SHA-256 `454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`），可直接覆盖升级。
 
 ## 1. 设计边界
 

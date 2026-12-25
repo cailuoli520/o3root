@@ -97,7 +97,7 @@ make -C payload/companion KDIR=/path/to/ddk/kdir/android17-6.18 \
 
 ## 3.7 Optional Wacom chain assets
 
-`payload/o3w/prebuilt/` commits four prebuilt assets copied into `build/assets/` by `app/build.sh` (`WACOM_PRE=…` overrides): `o3w` (34,720 B, sha256 `12066516…`, built from `payload/o3w/o3w.c` with `O3B_PROFILE` for HyperOS Beta `gc3cd730ba182`, `verified=0`), `fixcred.ko` (192,960 B, `f4f34e53…`), `fsfix.ko` (189,280 B, `d4f618a1…`), and `ksu_relink` (11,768 B, `5e1dffc0…`). See [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) and [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md) for porting and build notes.
+`payload/o3w/prebuilt/` commits four prebuilt assets copied into `build/assets/` by `app/build.sh` (`WACOM_PRE=…` overrides): `o3w` (36,792 B, sha256 `a0cc2e94…`, built from `payload/o3w/o3w.c` with `O3B_PROFILE` for HyperOS Beta `gc3cd730ba182`, `verified=0`), `fixcred.ko` (192,960 B, `f4f34e53…`), `fsfix.ko` (192,024 B, `008d958a…`), and `ksu_relink` (11,768 B, `5e1dffc0…`). See [`../tech/ARCHITECTURE.en.md`](../tech/ARCHITECTURE.en.md) and [`../research/CVE-2026-99491.en.md`](../research/CVE-2026-99491.en.md) for porting and build notes.
 
 Direct on-device payload execution (root/shell):
 
@@ -174,11 +174,11 @@ The app's LogBox shows every payload stage; its `日志` filter (`全部` / `重
 
 ## Reproducibility & beta variants
 
-Current reference release (**v4.4.3**, [`release/o3root2-v4.4.3.apk`](../../release/o3root2-v4.4.3.apk)):
+Current reference release (**v4.4.4**, [`release/o3root2-v4.4.4.apk`](../../release/o3root2-v4.4.4.apk)):
 
-- APK `14,698,376` bytes, sha256 `603fbf683029048e4d2fca0870bb82fe06e0f2f6d4ac2093fc32cd762177b2b2`, versionCode `40403` / versionName `4.4.3`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
-- Payload & native assets: `libo3p.so` (`2,137,860 B`, `f164cca6…`, reverted to KernelSU v3.3.1 in v4.4.3, bit-identical to v4.4.1 with NDK r28c API 28); updated in v4.4.3: `assets/o3selhide.ko` (`262,304 B`, `7a98a707…`), `assets/o3w` (`34,720 B`, `12066516…`), `assets/ksu-manager.apk` (`13,637,206 B`, `b4a059ac…`, v3.3.1 / `32680`); unchanged: `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`189,280 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
+- APK `14,702,472` bytes, sha256 `c99d215a64fd0c4ee344192b9e8758204b7c214f248c0a8eb8091a4c46ada58b`, versionCode `40404` / versionName `4.4.4`, official signer `CN=Ennea O3V2 Patched` (`454260ca9c4d6b5b5b457acff29344c29f4ca559c594860347e861c6f1c09953`).
+- Payload & native assets: `libo3p.so` (`2,137,860 B`, `f164cca6…`, reverted to KernelSU v3.3.1 in v4.4.3, bit-identical to v4.4.1 with NDK r28c API 28); updated in v4.4.3: `assets/o3selhide.ko` (`262,304 B`, `7a98a707…`), `assets/o3w` (`36,792 B`, `a0cc2e94…`), `assets/ksu-manager.apk` (`13,637,206 B`, `b4a059ac…`, v3.3.1 / `32680`); unchanged: `assets/o3ksu_shadow.ko` (`19,288 B`, `1acab527…`), `fixcred.ko` (`192,960 B`), `fsfix.ko` (`192,024 B`), `ksu_relink` (`11,768 B`). Older release hashes live in [`../../CHANGELOG.en.md`](../../CHANGELOG.en.md) and [`../../release/SHA256SUMS.txt`](../../release/SHA256SUMS.txt).
 - Local test variant (with hidden root console, not published):
-  `BETA=1 BETA_VERSION=4.4.3-o1-test BETA_CODE=40404 bash app/build.sh`
+  `BETA=1 BETA_VERSION=4.4.4-o1-test BETA_CODE=40405 bash app/build.sh`
   Check both stable and beta builds via `VERIFY_BETA=1 bash scripts/verify.sh`.
 - Because `app/build.sh` re-zips with fresh timestamps and re-signs, compare `classes*.dex`, `lib/arm64-v8a/libo3p.so`, and `assets/` hashes rather than the outer APK hash when verifying a rebuild.
