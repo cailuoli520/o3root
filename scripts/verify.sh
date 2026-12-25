@@ -261,7 +261,8 @@ fi
 
 echo "== wacom chain assets"
 for spec in \
-  "payload/o3w/prebuilt/o3w:1206651648f8396924021d1862d58928138ead5c6175bdc0eb5eeb36a84da2d6" \
+  "payload/o3w/prebuilt/o3w:a0cc2e94aeaa3818e98b65ddb1bd150a644f225b09d8eee172af2061ecc9a952" \
+  "payload/o3w/prebuilt/fsfix.ko:008d958a4b9409e5452fed8ee295f354e7c75133e33465558e0cf95d68c6b177" \
   "payload/o3w/prebuilt/ksu_relink:5e1dffc0aa4e5f3c0241ae31f865cc05235a4af692cbd0bf70231661fd4fd0fe" \
   "payload/companion/o3selhide.ko:7a98a70737ee7270ab9dd39d65e3e26964e7f1b0e6a4850706c99f3fa1a0a543"; do
   f=${spec%%:*}; want=${spec##*:}

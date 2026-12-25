@@ -1132,6 +1132,8 @@ public class Main extends Activity implements PayloadSink, PayloadCoordinator.Li
                 || line.startsWith("\u7ec4\u4ef6\u5c31\u7eea\uff1a")
                 || line.startsWith("Wacom \u94fe") || line.startsWith("wacom chain")
                 || line.startsWith("O3W_PROFILE")
+                || line.startsWith("POLCAP_RESTORE")
+                || line.startsWith("FS_RESTORE")
                 || line.startsWith("COMPANION_PARAM=") || line.startsWith("companion params:")
                 || line.startsWith("=== running payload")
                 || line.startsWith("binder ") || line.startsWith("KSU_")
